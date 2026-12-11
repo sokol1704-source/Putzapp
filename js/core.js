@@ -512,7 +512,9 @@ function render(title, html, { tab = '', back = true } = {}) {
   $$('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   currentTab = back ? -1 : TABS.findIndex((t) => t.name === tab);
   moveTabIndicator(TABS.findIndex((t) => t.name === tab));
-  view.innerHTML = html;
+  // Großer Seitenkopf (außer Startseite, die hat die Begrüßung)
+  const kopf = tab === 'start' ? '' : `<div class="seite-kopf"><div class="hero-bubbles"><span></span><span></span><span></span></div><h2>${esc(title)}</h2></div>`;
+  view.innerHTML = kopf + html;
   view.style.transform = view.style.opacity = view.style.transition = '';
   view.classList.remove('enter-forward', 'enter-back', 'enter-tab', 'enter-next', 'enter-prev');
   void view.offsetWidth; // Animation neu starten

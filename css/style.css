@@ -1481,3 +1481,34 @@ input, select, textarea { border-radius: 16px; }
 .aktion span .ic { width: 21px; height: 21px; }
 .qa.qa-3 span { width: 40px !important; height: 40px !important; min-width: 40px; border-radius: 13px !important; }
 .qa.qa-3 span .ic { width: 20px !important; height: 20px !important; }
+
+/* =====================================================================
+   Design 6b – Mutiger Seitenkopf auf allen Seiten
+   Dunkler, randloser Kopf mit großem Titel; Karten überlappen ihn.
+   ===================================================================== */
+.seite-kopf {
+  position: relative; overflow: hidden; color: #fff;
+  margin: calc(-16px - var(--kopf)) -16px 0; padding: calc(var(--kopf) + 2px) 22px 54px;
+  border-radius: 0 0 36px 36px;
+  background:
+    radial-gradient(60% 90% at 105% -10%, rgba(233, 213, 164, .38), transparent 60%),
+    radial-gradient(70% 100% at -10% 120%, rgba(45, 212, 191, .3), transparent 60%),
+    linear-gradient(140deg, #052a27, var(--brand-deep) 40%, var(--brand) 100%);
+  box-shadow: 0 26px 50px -30px rgba(5, 42, 39, .85);
+}
+.seite-kopf h2 { position: relative; z-index: 1; margin: 0; font-size: 31px; line-height: 1.1; font-weight: 800; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.seite-kopf h2::after { content: ''; display: block; width: 36px; height: 3px; margin-top: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--gold-hell), var(--gold)); }
+.seite-kopf .hero-bubbles span:nth-child(1) { width: 140px; height: 140px; right: -40px; top: 10px; }
+/* Karten, Knöpfe und Steuerelemente schieben sich über den Kopf */
+.seite-kopf + :is(.card, .btn, .seg, .tiles, .qa, .kpi-grid, .form, .quick, .grp-schnell, .doc-wrap, .stat-grid, .row, .empty, details, a.card, .tabs) { position: relative; z-index: 2; margin-top: -34px !important; }
+.seite-kopf:not(:has(+ :is(.card, .btn, .seg, .tiles, .qa, .kpi-grid, .form, .quick, .grp-schnell, .doc-wrap, .stat-grid, .row, .empty, details, a.card, .tabs))) { padding-bottom: 26px; margin-bottom: 16px; }
+.seite-kopf + .row, .seite-kopf + .empty { background: var(--card); border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); }
+.seite-kopf + .seg { background: var(--card) !important; box-shadow: var(--shadow-lg); }
+/* Kopfzeile: auf allen Seiten durchsichtig, bis gescrollt wird; kleiner Titel erst dann */
+body:not(.gescrollt) .topbar { background: transparent !important; box-shadow: none !important; }
+body:not([data-seite="start"]):not(.gescrollt) .topbar h1 { opacity: 0; }
+.topbar h1 { transition: opacity .25s; }
+@media print { .seite-kopf { display: none !important; } }
+body:not([data-seite="start"]):not(.gescrollt) .topbar h1 { visibility: hidden; }
+body.gescrollt .topbar h1 { visibility: visible; }
+.seite-kopf + .form { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow-lg); border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
