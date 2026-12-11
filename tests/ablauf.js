@@ -189,6 +189,26 @@ const anzahl = (p, store) => p.evaluate((s) => DB.all(s).then((r) => r.length), 
     else ok.push(`Ratenrechnung ${rInv.nummer}: 12 Raten, erste Rate abgehakt, Rechnung bleibt offen`);
   }
 
+  // 4c2) Jahresrechnung mit Beginn mitten im Monat: erster Monat anteilig, Raten = Monatsbeträge
+  const jahrAnteil = String(new Date().getFullYear() + 1);
+  const hausAnteil = await p.evaluate(async (j) => {
+    const k = (await DB.all('customers'))[0];
+    return (await DB.put('objects', { kundeId: k.id, strasse: 'Anteilweg 1', plzOrt: 'X', aktiv: true, aufgaben: [], intervallTage: 14, abrechnung: 'monat', monatspauschale: 25000, vertrag: { zyklus: 'voraus', beginn: `${j}-01-18` } })).id;
+  }, jahrAnteil);
+  await geh(`/objekt/${hausAnteil}/jahresrechnung?jahr=${jahrAnteil}&modus=voraus`);
+  await p.selectOption('#jzahlung', 'raten');
+  await p.fill('#jf input[name=ersteRate]', `${jahrAnteil}-01-18`);
+  await p.click('#jsave'); await p.waitForTimeout(800);
+  const anteil = await p.evaluate(async (j) => (await DB.all('invoices')).find((i) => i.zeitraum === j && i.objekte?.[0]?.name?.includes('Anteilweg')), jahrAnteil);
+  if (!anteil) report.push('Anteilige Jahresrechnung: nicht erstellt');
+  else {
+    const erwartet = Math.round((25000 * 14) / 31);
+    const okAnteil = anteil.positionen.length === 12 && anteil.positionen[0].betrag === erwartet && anteil.raten?.length === 12
+      && anteil.raten[0].betrag === erwartet && anteil.raten[1].betrag === 25000 && anteil.summe === erwartet + 11 * 25000 && anteil.raten[1].faellig === `${jahrAnteil}-02-18`;
+    if (!okAnteil) report.push(`Anteilige Jahresrechnung falsch: ${JSON.stringify({ n: anteil.positionen.length, p0: anteil.positionen[0].betrag, r0: anteil.raten?.[0], r1: anteil.raten?.[1], summe: anteil.summe })}`);
+    else ok.push(`Jahresrechnung ab 18.01.: Januar anteilig ${erwartet / 100} €, danach 11 × 250 €, Summe ${anteil.summe / 100} €`);
+  }
+
   // 4d) Monatsabschluss zeigt offene Raten zum Abhaken
   await geh('/monatsabschluss');
   const zahlTxt = await p.evaluate(() => document.body.innerText);

@@ -57,6 +57,7 @@ route('/', async () => {
     ueberfaellig.length && ['💶', `${ueberfaellig.length} ${ueberfaellig.length === 1 ? 'Rechnung ist' : 'Rechnungen sind'} überfällig`, '#/rechnungen'],
     morgenPlan.length && ['📨', `Morgen ${morgenPlan.length} ${morgenPlan.length === 1 ? 'Termin' : 'Termine'} – Auftraggeber Bescheid geben`, '#/bestaetigen'],
     ...jahresrechnungen.map((j) => ['📅', `Jahresrechnung ${j.jahr} für ${esc(objLabel(j.o))} ${j.modus === 'nach' ? `stellen – Frist Mitte Juni ${jahrJetzt}` : 'im Voraus stellen'}`, `#/objekt/${j.o.id}/jahresrechnung?jahr=${j.jahr}&modus=${j.modus}`]),
+    monatJetzt <= 7 && data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1)) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
     vertragOffen.length && ['✍️', `${vertragOffen.length} ${vertragOffen.length === 1 ? 'Vertrag wartet' : 'Verträge warten'} auf die Unterschrift des Auftraggebers`, `#/objekt/${vertragOffen[0].id}/vertrag`],
     preisAlt.length && ['📈', `${preisAlt.length} ${preisAlt.length === 1 ? 'Haus ohne' : 'Häuser ohne'} Preisanpassung seit über einem Jahr`, '#/preise'],
     akquiseDue && ['🎯', `${akquiseDue} ${akquiseDue === 1 ? 'Interessent wartet' : 'Interessenten warten'} auf Nachfassen`, '#/akquise'],

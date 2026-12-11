@@ -73,8 +73,9 @@ async function analyticsData(jahr) {
     f.objektIds.forEach((id) => { fahrtProHaus[id] = (fahrtProHaus[id] || 0) + anteil; });
   });
   const ausgabenY = ausgaben.filter((a) => yearOf(a.datum) === jahr);
-  const materialJahr = ausgabenY.filter((a) => ['Reinigungsmittel', 'Arbeitsmaterial & Geräte'].includes(a.kategorie)).reduce((s, a) => s + betrieblich(a), 0);
-  const streuJahr = ausgabenY.filter((a) => a.kategorie === 'Streumittel').reduce((s, a) => s + betrieblich(a), 0);
+// Einem Haus zugeordnete Ausgaben zählen direkt dort, der Rest wird verteilt
+  const materialJahr = ausgabenY.filter((a) => !a.objektId && ['Reinigungsmittel', 'Arbeitsmaterial & Geräte'].includes(a.kategorie)).reduce((s, a) => s + betrieblich(a), 0);
+  const streuJahr = ausgabenY.filter((a) => !a.objektId && a.kategorie === 'Streumittel').reduce((s, a) => s + betrieblich(a), 0);
 
   const houses = data.objects.map((o) => {
     const vs = visitsY.filter((v) => v.objektId === o.id);
@@ -85,8 +86,9 @@ async function analyticsData(jahr) {
     const fahrt = Math.round(fahrtProHaus[o.id] || 0);
     const material = stunden ? Math.round((materialJahr * h) / stunden) : 0;
     const streu = winterY.length ? Math.round((streuJahr * winterY.filter((w) => w.objektId === o.id).length) / winterY.length) : 0;
-    const ergebnis = u - fahrt - material - streu;
-    return { o, umsatz: u, hours: h, count: vs.length, wage: h ? Math.round(u / h) : null, hoursPerMonth, months, fahrt, material: material + streu, ergebnis, wageNetto: h ? Math.round(ergebnis / h) : null };
+    const direkt = ausgabenY.filter((a) => a.objektId === o.id).reduce((s, a) => s + betrieblich(a), 0);
+    const ergebnis = u - fahrt - material - streu - direkt;
+    return { o, umsatz: u, hours: h, count: vs.length, wage: h ? Math.round(u / h) : null, hoursPerMonth, months, fahrt, material: material + streu + direkt, direkt, ergebnis, wageNetto: h ? Math.round(ergebnis / h) : null };
   }).filter((r) => r.umsatz || r.count).sort((a, b) => (b.wage ?? -1) - (a.wage ?? -1));
 
   return { data, jahr, isCurrent, umsatzM, kostenM, umsatz, kosten, umsatzVJ, umsatzBisher, stunden, visitsY, visitsVJ, winterY, perKunde, fest, monthly, prognose, houses };
@@ -165,7 +167,7 @@ route('/auswertung', async (_, q) => {
       <div class="ku-bar"><span class="ku-now" style="width:${grenze}%"></span><span class="ku-prog" style="width:${prog}%"></span><i style="left:100%"></i></div>
       <div class="small">Bisher <b>${money(a.umsatz)}</b> Einnahmen (nach Zahlungseingang) · grobe Hochrechnung bis Dezember <b>${money(a.prognose)}</b></div>
       ${a.prognose > KU_GRENZE
-        ? `<div class="status-note critical">⚠️ <b>Achtung:</b> Liegen deine Einnahmen ${jahr} über 25.000 €, gilt ab ${Number(jahr) + 1} die Kleinunternehmerregelung nicht mehr – dann musst du Umsatzsteuer berechnen. Sprich rechtzeitig mit deinem Steuerbüro.</div>`
+        ? `<div class="status-note critical">⚠️ <b>Achtung:</b> Liegen deine Einnahmen ${jahr} über 25.000 €, gilt ab ${Number(jahr) + 1} die Kleinunternehmerregelung nicht mehr – dann musst du Umsatzsteuer berechnen. Kläre das rechtzeitig mit deinem Finanzamt.</div>`
         : `<div class="status-note good">✓ Noch ${money(KU_GRENZE - a.prognose)} Luft bis zur Grenze.</div>`}
     </div>` : ''}
 
@@ -201,7 +203,7 @@ route('/auswertung', async (_, q) => {
         <div class="wbar"><span class="${cls}" style="width:${r.wage ? Math.min(100, (r.wage / maxWage) * 100) : 0}%"></span><i style="left:${(2500 / maxWage) * 100}%" title="Ziel 25 €/Std."></i></div>
         <div class="muted small">${money(r.umsatz)} berechnet · ${r.count} Einsätze · ${fmtNum(r.hours)} Std.${cls ? ` · <span class="st ${cls}">${cls === 'ok' ? '✓ gut' : cls === 'warn' ? '◐ geht so' : '✕ zu niedrig'}</span>` : ''}</div>
         ${r.fahrt || r.material ? `<div class="small mt">Nach Kosten: <b>${money(r.ergebnis)}</b>${r.wageNetto != null ? ` · <b>${money(r.wageNetto)}/Std.</b>` : ''}</div>
-        <div class="muted small">− Fahrt ${money(r.fahrt)} · − Material ${money(r.material)} (anteilig geschätzt)</div>` : ''}
+        <div class="muted small">− Fahrt ${money(r.fahrt)} · − Material ${money(r.material)}${r.direkt ? ` (davon ${money(r.direkt)} direkt zugeordnet)` : ' (anteilig geschätzt)'}</div>` : ''}
         ${need && need > (r.o.monatspauschale || 0) ? `<div class="small mt">💡 Für 25 €/Std. wären ca. <b>${money(need)}/Monat</b> nötig (+${money(need - (r.o.monatspauschale || 0))}).</div>` : ''}
       </a>`;
     }).join('') || '<div class="empty">Noch keine Daten für dieses Jahr.</div>'}

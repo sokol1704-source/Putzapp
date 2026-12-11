@@ -228,7 +228,7 @@ route('/objekt/:id', async ({ id }) => {
       <a href="#/objekt/${id}/vertrag"><span>📜</span>Vertrag</a>
       <a href="#/rechnung/neu?kunde=${o.kundeId}&objekt=${id}"><span>🧾</span>Rechnung</a>
       <a href="#/objekt/${id}/aushang"><span>📌</span>Aushang</a>
-      <a href="#/objekt/${id}/qr"><span>${icon('qr')}</span>QR-Code</a>
+      <a href="#/objekt/${id}/qr"><span>${icon('qr')}</span>QR</a>
     </div>
     ${o.aktiv === false ? `<button class="btn ghost block" id="danke">💌 Dankeschön an ${esc(k?.ansprechpartner || k?.name || 'den Auftraggeber')}</button>` : ''}
     <h3 class="section">Anstehend</h3>

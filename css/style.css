@@ -1300,3 +1300,13 @@ details.grp { border-radius: var(--radius); }
 .view .section { position: static; padding-left: 0; }
 .view .section::before { position: static; transform: none; left: auto; top: auto; }
 .btn.light .ic { color: currentColor; }
+
+/* Jahresabschluss: Prüfpunkte */
+.pruefpunkt { display: flex; align-items: flex-start; gap: 12px; }
+.pruefpunkt .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pruef-icon { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
+.pruef-icon .ic { width: 18px; height: 18px; }
+.pruefpunkt.ok .pruef-icon { background: var(--ok-bg); color: var(--ok); }
+.pruefpunkt.warn .pruef-icon { background: var(--gold-soft); color: #8a6a1f; }
+.pruefpunkt.offen .pruef-icon { background: var(--bad-bg); color: var(--bad); }
+.pruefpunkt .card .ic, .pruefpunkt .pruef-icon .ic { color: currentColor; }

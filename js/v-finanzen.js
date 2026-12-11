@@ -37,7 +37,7 @@ const fahrtMaengel = (f) => {
 };
 function steuerHinweis(kategorie, betrag) {
   if (kategorie === 'Computer, Handy & Software') return '💻 Computer, Zubehör und Software sind im Kaufjahr komplett absetzbar (Nutzungsdauer 1 Jahr).';
-  if (betrag > 80000 && /Geräte|Fahrzeug|Sonstiges/.test(kategorie)) return '📆 Über 800 €: wird in der Regel über mehrere Jahre abgeschrieben – kurz mit dem Steuerbüro klären.';
+  if (betrag > 80000 && /Geräte|Fahrzeug|Sonstiges/.test(kategorie)) return '📆 Über 800 €: wird in der Regel über mehrere Jahre abgeschrieben – siehe Buchhaltung → Tipps & Infos.';
   if (betrag > 0 && betrag <= 80000 && /Geräte/.test(kategorie)) return '✓ Bis 800 € (brutto, da Kleinunternehmer) sofort voll absetzbar.';
   return '';
 }
@@ -57,6 +57,7 @@ route('/ausgaben', async (_, q) => {
   const list = (await DB.all('ausgaben')).filter((a) => yearOf(a.datum) === jahr).sort((a, b) => b.datum.localeCompare(a.datum));
   const sum = list.reduce((s, a) => s + a.betrag, 0);
   const months = [...new Set(list.map((a) => a.datum.slice(0, 7)))];
+  const omapA = Object.fromEntries((await DB.all('objects')).map((o) => [o.id, o]));
   render('Ausgaben', `
     <a class="btn block" href="#/ausgabe/neu">+ Ausgabe mit Beleg erfassen</a>
     <div class="mt">${yearSeg('#/ausgaben', jahr, lastYears())}</div>
@@ -65,7 +66,7 @@ route('/ausgaben', async (_, q) => {
       const items = list.filter((a) => a.datum.startsWith(m));
       return `<h3 class="section">${esc(monthLabel(m))} · ${money(items.reduce((s, a) => s + a.betrag, 0))}</h3>${items.map((a) => `<a class="card link" href="#/ausgabe/${a.id}">
         <div class="row between"><b>${esc(a.beschreibung || a.kategorie)}</b><b>${money(betrieblich(a))}</b></div>
-        <div class="muted small">${fmtDate(a.datum)} · ${esc(a.kategorie)}${a.privat ? ` · ${a.privat} % privat (von ${money(a.betrag)})` : ''}${a.fotoAnzahl ? ' · 🧾 Beleg' : ' · <span class="danger-text">kein Beleg</span>'}</div></a>`).join('')}`;
+        <div class="muted small">${fmtDate(a.datum)} · ${esc(a.kategorie)}${a.privat ? ` · ${a.privat} % privat (von ${money(a.betrag)})` : ''}${a.objektId && omapA[a.objektId] ? ` · 🏢 ${esc(objLabel(omapA[a.objektId]))}` : ''}${a.fotoAnzahl ? ' · 🧾 Beleg' : ' · <span class="danger-text">kein Beleg</span>'}</div></a>`).join('')}`;
     }).join('') || '<div class="empty">Noch keine Ausgaben.<br><span class="small">Putzmittel, Streusalz, Werkzeug … mit Foto vom Kassenzettel erfassen.</span></div>'}
   `);
 });
@@ -78,6 +79,7 @@ async function ausgabeForm(a) {
   a = a || { id: DB.uid(), datum: today(), betrag: 0, kategorie: KATEGORIEN[0], beschreibung: '', zahlung: 'Karte' };
   const existing = isNew ? [] : await DB.by('photos', 'visitId', a.id);
   const pending = [];
+  const haeuser = (await DB.all('objects')).filter((o) => o.aktiv !== false || o.id === a.objektId).sort((x, y) => objLabel(x).localeCompare(objLabel(y), 'de'));
   render(isNew ? 'Neue Ausgabe' : 'Ausgabe', `
     <form id="f" class="form">
       <div class="label">Beleg fotografieren</div>
@@ -88,6 +90,7 @@ async function ausgabeForm(a) {
       </div>
       <label>Kategorie<select name="kategorie">${KATEGORIEN.map((k) => `<option ${k === a.kategorie ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <label>Was / wo gekauft?<input name="beschreibung" value="${esc(a.beschreibung)}" placeholder="z. B. Bodenreiniger, Mikrofasertücher – Großhandel"></label>
+      ${haeuser.length ? `<label>Für welches Haus? <span class="muted small">(optional – macht den Gewinn pro Haus genau)</span><select name="objektId"><option value="">– für alle / allgemein –</option>${haeuser.map((o) => `<option value="${o.id}" ${o.id === a.objektId ? 'selected' : ''}>${esc(objLabel(o))}</option>`).join('')}</select></label>` : ''}
       <label>Privater Anteil <span class="muted small">(z. B. Laptop oder Handy auch privat genutzt)</span><select name="privat">${[0, 10, 20, 25, 30, 40, 50, 60, 70, 75].map((pct) => `<option value="${pct}" ${Number(a.privat || 0) === pct ? 'selected' : ''}>${pct ? `${pct} % privat – ${100 - pct} % absetzbar` : 'rein beruflich – 100 % absetzbar'}</option>`).join('')}</select></label>
       <div class="card ok-note small" id="steuerHint" hidden></div>
       <label>Bezahlt mit<select name="zahlung">${['Karte', 'Bar', 'Überweisung', 'PayPal'].map((z) => `<option ${z === a.zahlung ? 'selected' : ''}>${z}</option>`).join('')}</select></label>
@@ -113,7 +116,7 @@ async function ausgabeForm(a) {
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    Object.assign(a, { betrag: toCents(fd.get('betrag')), datum: fd.get('datum'), kategorie: fd.get('kategorie'), beschreibung: fd.get('beschreibung').trim(), zahlung: fd.get('zahlung'), privat: Number(fd.get('privat')) || 0 });
+    Object.assign(a, { betrag: toCents(fd.get('betrag')), datum: fd.get('datum'), kategorie: fd.get('kategorie'), beschreibung: fd.get('beschreibung').trim(), zahlung: fd.get('zahlung'), privat: Number(fd.get('privat')) || 0, objektId: fd.get('objektId') || '' });
     if (!a.betrag) return alert('Bitte einen Betrag eintragen.');
     $('#save').disabled = true;
     await savePhotos(a.id, pending);
@@ -253,7 +256,7 @@ route('/finanzen', async (_, q) => {
     </div>
     <h3 class="section">Für die Steuer</h3>
     <div class="card">
-      <p class="small">Die Datei enthält alle Einnahmen, Ausgaben und Fahrten ${jahr} – öffnet sich in Excel, Numbers oder Google Tabellen. Ideal für die Anlage EÜR oder dein Steuerbüro.</p>
+      <p class="small">Die Datei enthält alle Einnahmen, Ausgaben und Fahrten ${jahr} – öffnet sich in Excel, Numbers oder Google Tabellen. Ideal zum Übertragen in die Anlage EÜR bei ELSTER.</p>
       <div class="quick"><button class="btn" id="csv">📊 Excel-Datei (CSV) teilen</button><button class="btn ghost" id="belege">🧾 Alle Belege teilen</button></div>
       <p class="muted small">Kleinunternehmergrenze: ${money(d.umsatz)} Einnahmen ${jahr} nach Zahlungseingang. Grenze im laufenden Jahr 100.000 €, für ${Number(jahr) + 1} zählen 25.000 €. Vereinfachte Übersicht – ersetzt keine Steuerberatung.</p>
     </div>
@@ -339,7 +342,8 @@ route('/buchhaltung', async () => {
       <div class="profit-value ${d.gewinn < 0 ? 'neg' : ''}" ${d.gewinn > 0 ? `data-count="${d.gewinn}" data-money` : ''}>${money(d.gewinn)}</div>
       <div class="row between small"><span>Einnahmen (bezahlt)</span><b>${money(d.sumE)}</b></div>
       <div class="row between small"><span>Ausgaben inkl. Fahrten</span><b>− ${money(d.sumA)}</b></div>
-      ${offen.length ? `<div class="row between small"><span>Offene Rechnungen</span><b>${money(offen.reduce((s, i) => s + i.summe, 0))}</b></div>` : ''}
+      ${offen.length ? `<div class="row between small"><span>Offene Rechnungen</span><b>${money(offen.reduce((s, i) => s + restBetrag(i), 0))}</b></div>` : ''}
+      ${d.ruecklage ? `<div class="row between small mt"><span>Für die Steuer zurücklegen (${S.steuerRuecklage ?? 25} %)</span><b>${money(d.ruecklage)}</b></div>` : ''}
     </div>
     ${overdue.length ? `<a class="card hint" href="#/rechnungen?filter=offen">⏰ <b>${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} überfällig</b> – jetzt Zahlungserinnerung schicken.</a>` : ''}
     ${belegeFehlen ? `<a class="card hint" href="#/ausgaben">🧾 Bei <b>${belegeFehlen} Ausgabe${belegeFehlen === 1 ? '' : 'n'}</b> fehlt noch das Belegfoto.</a>` : ''}
@@ -348,6 +352,7 @@ route('/buchhaltung', async () => {
       <a class="btn ghost" href="#/fahrt/neu">🚗 Fahrt eintragen</a>
     </div>
     <div class="tiles">
+      ${tile('#/jahresabschluss', '✅', 'Jahresabschluss', 'Schritt für Schritt zur EÜR')}
       ${tile('#/finanzen', '📒', 'Finanzen & Steuer', 'Gewinn, EÜR-Export, Belege')}
       ${tile('#/auswertung', '📊', 'Auswertung', 'Was bringt welches Haus?')}
       ${tile('#/ausgaben', '🧾', 'Ausgaben', `${d.aus.length} in ${jahr} · ${money(d.aus.reduce((s, a) => s + betrieblich(a), 0))}`, belegeFehlen || '')}
@@ -381,7 +386,7 @@ route('/buchhaltung/tipps', () => {
       <p class="muted small">Für 2027 gibt es einen Entwurf, die Grenze auf 1.200 € anzuheben. Das ist noch nicht beschlossen.</p>`)}
     ${punkt('🧮 Kleinunternehmer: Umsatzsteuer und Vorsteuer', `<p>Als Kleinunternehmer weist du keine Umsatzsteuer aus. Dafür kannst du auch keine Vorsteuer aus Einkäufen abziehen. Ausgaben zählen daher mit dem <b>vollen Bruttobetrag</b>. Die Umsatzgrenzen sind 25.000 € im Vorjahr und 100.000 € im laufenden Jahr.</p>`)}
     ${punkt('🏛️ Gewerbesteuer', `<p>Für Einzelunternehmer gibt es einen <b>Freibetrag von 24.500 € Gewinn</b> im Jahr. Liegt dein Gewinn darunter, fällt keine Gewerbesteuer an. Der Freibetrag gilt auch im Nebenberuf.</p>`)}
-    ${punkt('💰 Steuer-Rücklage', `<p>Lege laufend einen Teil des Gewinns zurück. Die App rechnet dir den Richtwert im Finanzen-Tab aus. Die tatsächliche Steuer hängt von deinem Gesamteinkommen ab, deshalb gern mit dem Steuerbüro abstimmen.</p>`)}
+    ${punkt('💰 Steuer-Rücklage', `<p>Lege laufend einen Teil des Gewinns zurück. Die App rechnet dir den Richtwert im Finanzen-Tab aus. Die tatsächliche Steuer hängt von deinem Gesamteinkommen ab, also auch von deinem Hauptjob. Nach dem ersten Steuerbescheid kannst du den Prozentsatz anpassen.</p>`)}
     ${punkt('📅 Fristen und Ablauf', `<ul>
       <li>Fragebogen zur steuerlichen Erfassung nach der Gewerbeanmeldung (über ELSTER)</li>
       <li>Einkommensteuererklärung mit <b>Anlage EÜR</b>. Ohne Steuerberater ist die Abgabe in der Regel bis 31. Juli des Folgejahres fällig.</li>
@@ -418,7 +423,83 @@ route('/buchhaltung/tipps', () => {
       <li>Belege fehlen oder sind nicht mit dem Betrag und Datum vollständig</li>
       <li>Private Ausgaben vermischt mit betrieblichen</li>
       <li>Fahrten ohne Datum, km-Stand oder Ziel – das Finanzamt verlangt diese Angaben</li>
-      <li>Zahlungen vor dem Gewerbebeginn nicht zuordnen (Vorlaufkosten mit dem Steuerbüro klären)</li>
+      <li>Kosten vor dem Gewerbebeginn vergessen (z. B. Gewerbeanmeldung, erste Reinigungsmittel – sie zählen als vorweggenommene Betriebsausgaben)</li>
     </ul>`)}
   `, { tab: '', back: true });
+});
+
+/* ---------- Jahresabschluss-Assistent: Schritt für Schritt zur EÜR ---------- */
+// Prüft das Jahr auf typische Lücken, bevor die Werte in die Anlage EÜR (ELSTER) übertragen werden.
+function jahresabschlussPruefung(jahr, d, invoices, visits) {
+  const luecken = nummernLuecken(invoices).filter((l) => l.key.endsWith(`-${jahr}`));
+  const ohneBeleg = d.aus.filter((a) => !a.fotoAnzahl && a.kategorie !== KFZ_KATEGORIE);
+  const offen = invoices.filter((i) => i.status === 'offen' && yearOf(i.datum) === jahr);
+  const unbilled = visits.filter((v) => yearOf(v.datum) === jahr && !v.rechnungId);
+  const fahrtenFehler = d.fa.filter((f) => fahrtMaengel(f).length);
+  const gross = d.abzug.filter((a) => betrieblich(a) > 80000);
+  const ku = d.umsatz <= KU_GRENZE_VORJAHR;
+  return [
+    { ok: !luecken.length, titel: 'Rechnungsnummern lückenlos',
+      text: luecken.length ? `Es fehlen: ${luecken.map((l) => `${l.key}-${l.fehlend.map((n) => String(n).padStart(3, '0')).join(', ')}`).join('; ')}. Halte fest, warum (z. B. „Entwurf, nie versendet“).` : 'Alle Nummern sind fortlaufend vergeben.',
+      href: '#/rechnungen' },
+    { ok: !ohneBeleg.length, titel: 'Belege vollständig',
+      text: ohneBeleg.length ? `Bei ${ohneBeleg.length} Ausgabe${ohneBeleg.length === 1 ? '' : 'n'} fehlt das Belegfoto (${money(ohneBeleg.reduce((s, a) => s + betrieblich(a), 0))}). Belege 10 Jahre aufbewahren.` : 'Zu jeder Ausgabe gibt es ein Belegfoto.',
+      href: '#/ausgaben' },
+    { ok: !offen.length, titel: 'Offene Rechnungen geklärt', warn: true,
+      text: offen.length ? `${offen.length} Rechnung${offen.length === 1 ? '' : 'en'} aus ${jahr} noch offen (${money(offen.reduce((s, i) => s + restBetrag(i), 0))}). Sie zählen erst im Jahr der Zahlung als Einnahme.` : 'Alle Rechnungen des Jahres sind bezahlt oder storniert.',
+      href: '#/rechnungen?filter=offen' },
+    { ok: !unbilled.length, titel: 'Alle Einsätze abgerechnet', warn: true,
+      text: unbilled.length ? `${unbilled.length} Einsatz${unbilled.length === 1 ? '' : 'e'} aus ${jahr} ohne Rechnung. Prüfe im Monatsabschluss, ob etwas vergessen wurde.` : 'Jeder Einsatz steckt in einer Rechnung.',
+      href: '#/monatsabschluss' },
+    { ok: !fahrtenFehler.length, titel: 'Fahrtenbuch vollständig',
+      text: fahrtenFehler.length ? `${fahrtenFehler.length} von ${d.fa.length} Fahrten sind unvollständig (Datum, km-Stand, Strecke, Zweck, Ziel).` : `${d.fa.length} Fahrten, ${fmtNum(d.km)} km = ${money(d.fahrtkosten)} Fahrtkosten.`,
+      href: `#/fahrten?jahr=${jahr}` },
+    { ok: ku, titel: 'Kleinunternehmergrenze', warn: !ku,
+      text: ku ? `Einnahmen ${jahr}: ${money(d.umsatz)} – unter 25.000 €, damit bleibst du ${Number(jahr) + 1} Kleinunternehmer.` : `Einnahmen ${jahr}: ${money(d.umsatz)} – über 25.000 €. Ab ${Number(jahr) + 1} gilt die Kleinunternehmerregelung nicht mehr. Bitte mit Finanzamt oder Steuerberater klären.`,
+      href: '#/rechnungen' },
+    { ok: !gross.length, titel: 'Größere Anschaffungen geprüft', warn: true,
+      text: gross.length ? `${gross.map((a) => `${esc(a.beschreibung || a.kategorie)} (${money(betrieblich(a))})`).join(', ')}: über 800 € netto werden meist über mehrere Jahre abgeschrieben.` : 'Keine Anschaffung über 800 €.',
+      href: '#/buchhaltung/tipps' },
+  ];
+}
+
+route('/jahresabschluss', async (_, q) => {
+  const jetzt = new Date();
+  const jahr = q.jahr || String(jetzt.getMonth() < 7 ? jetzt.getFullYear() - 1 : jetzt.getFullYear());
+  const [d, invoices, visits] = await Promise.all([financeData(jahr), DB.all('invoices'), DB.all('visits')]);
+  const checks = jahresabschlussPruefung(jahr, d, invoices, visits);
+  const fertig = checks.filter((c) => c.ok).length;
+  const pos = euerPositionen(d);
+  const erledigt = S.jahresabschluss?.[jahr];
+  const jahre = [...new Set([...lastYears(), Number(jahr)])].sort();
+  render(`Jahresabschluss ${jahr}`, `
+    ${yearSeg('#/jahresabschluss', jahr, jahre)}
+    <div class="card mt">
+      <div class="row between"><b>${fertig} von ${checks.length} Punkten in Ordnung</b>${erledigt ? `<span class="badge ok">abgeschlossen am ${fmtDate(erledigt)}</span>` : ''}</div>
+      <div class="bar"><div style="width:${Math.round((fertig / checks.length) * 100)}%"></div></div>
+      <div class="muted small">Abgabe der Steuererklärung ${jahr} ohne Steuerberater in der Regel bis 31. Juli ${Number(jahr) + 1}.</div>
+    </div>
+    <h3 class="section">Prüfen</h3>
+    ${checks.map((c, i) => `<a class="card link pruefpunkt ${c.ok ? 'ok' : c.warn ? 'warn' : 'offen'}" href="${c.href}">
+      <span class="pruef-icon">${icon(c.ok ? 'check' : c.warn ? 'info' : 'alert')}</span>
+      <span class="grow"><b>${i + 1}. ${c.titel}</b><span class="small muted">${c.text}</span></span>
+    </a>`).join('')}
+    <h3 class="section">Werte für die Anlage EÜR</h3>
+    <div class="card">
+      <div class="row between"><span>Betriebseinnahmen</span><b>${money(pos.einnahmen)}</b></div>
+      ${pos.ausgaben.map(([name, v]) => `<div class="row between small"><span>${esc(name)}</span><span>− ${money(v)}</span></div>`).join('') || '<div class="muted small">Keine Ausgaben erfasst.</div>'}
+      <div class="row between mt"><span>Summe Betriebsausgaben</span><b>− ${money(pos.sumA)}</b></div>
+      <div class="row between mt"><b>Gewinn</b><b>${money(pos.gewinn)}</b></div>
+      <p class="muted small mt">Einnahmen nach Zahlungseingang, privater Anteil abgezogen, Fahrzeugkosten über die km-Pauschale. Die Zeilennummern stehen im ELSTER-Formular des Jahres. Vereinfachte Übersicht, ersetzt keine Steuerberatung.</p>
+      <a class="btn block" href="#/finanzen?jahr=${jahr}">📊 Zur EÜR-Datei und den Belegen</a>
+    </div>
+    <button class="btn ghost block" id="abschluss">${erledigt ? 'Abschluss zurücknehmen' : `✓ Jahresabschluss ${jahr} als erledigt markieren`}</button>
+  `, { tab: '', back: true });
+  $('#abschluss').addEventListener('click', async () => {
+    S.jahresabschluss = { ...(S.jahresabschluss || {}) };
+    if (erledigt) delete S.jahresabschluss[jahr];
+    else { S.jahresabschluss[jahr] = today(); confetti(); }
+    await saveSettings();
+    router();
+  });
 });

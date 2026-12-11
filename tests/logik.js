@@ -132,6 +132,20 @@ const BASE = process.env.APP_URL || 'http://localhost:8765/';
     pruefe('Gewinn pro Haus: Ergebnis nach Kosten', r1.ergebnis, 10000 - 1500 - 3000);
     pruefe('Gewinn pro Haus: Stundenlohn nach Kosten', r1.wageNetto, Math.round(5500 / 3));
 
+    /* Ausgabe einem Haus zugeordnet: zählt direkt dort, wird nicht verteilt */
+    await DB.put('ausgaben', { datum: `${j}-02-05`, betrag: 2000, kategorie: 'Reinigungsmittel', privat: 0, objektId: h2.id, fotoAnzahl: 1 });
+    const an2 = await analyticsData(j);
+    pruefe('Haus-Zuordnung: Ausgabe zählt direkt beim Haus', an2.houses.find((h) => h.o.id === h2.id).direkt, 2000);
+    pruefe('Haus-Zuordnung: anderes Haus unverändert', an2.houses.find((h) => h.o.id === h1.id).material, 3000);
+
+    /* Jahresabschluss-Assistent */
+    const pr = jahresabschlussPruefung(j, await financeData(j), await DB.all('invoices'), await DB.all('visits'));
+    pruefe('Jahresabschluss: sieben Prüfpunkte', pr.length, 7);
+    pruefe('Jahresabschluss: Rechnungsnummern lückenlos erkannt', pr[0].ok, true);
+    pruefe('Jahresabschluss: fehlendes Belegfoto erkannt', pr[1].ok, false);
+    pruefe('Jahresabschluss: unvollständiges Fahrtenbuch erkannt', pr[4].ok, false);
+    pruefe('Jahresabschluss: unter der Kleinunternehmergrenze', pr[5].ok, true);
+
     for (const s of DB.stores) await DB.clear(s);
     return out;
   });

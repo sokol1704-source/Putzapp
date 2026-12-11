@@ -65,7 +65,7 @@ route('/objekt/:id/nachweis', async ({ id }, q) => {
         <thead><tr><th>Datum</th><th>Zeit</th><th>Erledigte Arbeiten</th><th class="r">Dauer</th></tr></thead>
         <tbody>${visits.map((v) => `<tr>
           <td class="nowrap">${fmtDateLong(v.datum)}</td>
-          <td class="nowrap">${v.von ? `${esc(v.von)}–${esc(v.bis || '')}` : '–'}</td>
+          <td class="nowrap">${v.von ? `${esc(v.von)}–${esc(v.bis || '')}` : '–'}${v.qrCheckin ? '<br><span class="doc-muted">✓ vor Ort bestätigt</span>' : ''}</td>
           <td>${esc((v.aufgaben || []).filter((t) => t.erledigt).map((t) => t.text).join(', '))}${v.extras?.length ? `<br><i>Zusätzlich: ${esc(v.extras.map((x) => x.name).join(', '))}</i>` : ''}${v.notiz ? `<br><span class="doc-muted">${esc(v.notiz)}</span>` : ''}${v.qualitaet?.length ? `<br><span class="doc-muted">Qualitätscheck: ${v.qualitaet.filter((q) => q.ok).length} von ${v.qualitaet.length} geprüft</span>` : ''}</td>
           <td class="r">${v.stunden ? `${fmtNum(v.stunden)} Std.` : '–'}</td></tr>`).join('') || '<tr><td colspan="4">Keine Einsätze in diesem Monat.</td></tr>'}
         </tbody>
@@ -77,6 +77,7 @@ route('/objekt/:id/nachweis', async ({ id }, q) => {
       </table>` : ''}
       ${maengel.length ? `<h3 class="doc-h3">⚠️ Gemeldete Mängel</h3><ul class="doc-list">${maengel.map((x) => `<li>${fmtDate(x.datum)} · ${esc(x.ort)}: ${esc(x.text)} ${x.status === 'erledigt' ? '(behoben)' : ''}</li>`).join('')}</ul>` : ''}
       ${photos.length ? `<h3 class="doc-h3">📷 Fotodokumentation</h3><div class="doc-photos">${photos.map((p) => `<figure><img src="${objUrl(p.blob)}" alt=""><figcaption>${fmtDate(p.datum)}</figcaption></figure>`).join('')}</div>` : ''}
+      ${visits.some((v) => v.qrCheckin) ? `<p class="inv-note">„Vor Ort bestätigt“: Der Beginn wurde per QR-Code im Objekt erfasst (${visits.filter((v) => v.qrCheckin).length} von ${visits.length} Reinigungen).</p>` : ''}
       <p class="inv-note">Die Arbeiten wurden ordnungsgemäß gemäß Leistungsverzeichnis ausgeführt.</p>
       <div class="sign-row">${signSlot(null, 'Ort, Datum')}${signSlot(sig, 'Bestätigung Auftraggeber / Hausmeister')}</div>
       ${docFooter()}

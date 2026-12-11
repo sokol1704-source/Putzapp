@@ -940,10 +940,21 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
   const vorhanden = (await DB.all('invoices')).find((i) => i.zeitraum === jahr && i.status !== 'storniert' && i.objekte?.some((x) => x.id === o.id));
   const positionen = [];
   const hinweise = [];
+  // Leistungsbeginn im Jahr: Monate davor entfallen, der erste Monat wird taggenau anteilig berechnet
+  const vorschlag = [o.vertrag?.beginn, o.startdatum].find((dt) => dt && dt.startsWith(jahr)) || `${jahr}-01-01`;
+  const beginn = q.beginn && q.beginn.startsWith(jahr) ? q.beginn : vorschlag;
   if (isMonthly(o)) {
-    for (let mm = 1; mm <= 12; mm++) {
+    for (let mm = Number(beginn.slice(5, 7)); mm <= 12; mm++) {
       const m = `${jahr}-${String(mm).padStart(2, '0')}`;
-      positionen.push({ beschreibung: `Treppenhausreinigung – Monatspauschale ${monthLabel(m)}`, datum: `${m}-01`, datumBis: lastOfMonth(m), menge: 1, einheit: 'Monat', preis: priceFor(o, m), art: 'arbeit', objektId: o.id });
+      const tageImMonat = Number(lastOfMonth(m).slice(8, 10));
+      const abTag = m === beginn.slice(0, 7) ? Number(beginn.slice(8, 10)) : 1;
+      const tage = tageImMonat - abTag + 1;
+      const anteilig = abTag > 1;
+      positionen.push({
+        beschreibung: `Treppenhausreinigung – Monatspauschale ${monthLabel(m)}${anteilig ? ` (anteilig ab ${fmtDate(beginn)}: ${tage} von ${tageImMonat} Tagen)` : ''}`,
+        datum: anteilig ? beginn : `${m}-01`, datumBis: lastOfMonth(m), menge: 1, einheit: 'Monat',
+        preis: anteilig ? Math.round((priceFor(o, m) * tage) / tageImMonat) : priceFor(o, m), art: 'arbeit', objektId: o.id,
+      });
     }
   }
   if (modus === 'nach') {
@@ -967,12 +978,13 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
     ${vorhanden ? `<div class="card hint">Für ${jahr} gibt es schon Rechnung ${esc(vorhanden.nummer)}. Trotzdem eine neue erstellen?</div>` : ''}
     ${hinweise.map((h) => `<div class="card hint">${esc(h)}</div>`).join('')}
     <form id="jf" class="form mt">
+      ${isMonthly(o) ? `<label>Leistungsbeginn <span class="muted small">(Beginn mitten im Monat wird anteilig berechnet)</span><input type="date" name="beginn" id="jbeginn" min="${jahr}-01-01" max="${jahr}-12-31" value="${beginn}"></label>` : ''}
       <div class="grid2">
         <label>Rechnungsdatum<input type="date" name="datum" required value="${today()}"></label>
         <label id="jziel">Zahlungsziel (Tage)<input type="number" name="zahlungsziel" min="0" value="${S.zahlungsziel}"></label>
       </div>
-      <label>Zahlung<select name="zahlung" id="jzahlung"><option value="einmal">in einer Summe</option><option value="raten">in 12 Monatsraten</option></select></label>
-      <label id="jrate" hidden>Erste Rate fällig am<input type="date" name="ersteRate" value="${isoDate(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1))}"></label>
+      <label>Zahlung<select name="zahlung" id="jzahlung"><option value="einmal">in einer Summe</option><option value="raten">${isMonthly(o) ? `in ${positionen.length} Monatsraten (je Monatsbetrag)` : 'in 12 Monatsraten'}</option></select></label>
+      <label id="jrate" hidden>Erste Rate fällig am<input type="date" name="ersteRate" value="${beginn > today() ? beginn : isoDate(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1))}"></label>
       <div class="label">Positionen</div>
       ${positionen.length ? `<table class="inv-items"><thead><tr><th>Leistung</th><th class="r">Betrag</th></tr></thead><tbody>${positionen.map((p) => `<tr><td>${esc(p.beschreibung)}</td><td class="r">${money(Math.round((p.preis || 0) * (p.menge || 0)))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty small">Im Zeitraum gibt es nichts abzurechnen.</div>'}
       <div class="total">Gesamt: <b>${money(summe)}</b> <span class="muted small">(ohne Umsatzsteuer, Kleinunternehmer)</span></div>
@@ -981,6 +993,9 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
     </form>
   `, { tab: '', back: true });
 
+  $('#jbeginn')?.addEventListener('change', (e) => {
+    if (e.target.value) go(`#/objekt/${id}/jahresrechnung?jahr=${jahr}&modus=${modus}&beginn=${e.target.value}`, true);
+  });
   $('#jzahlung').addEventListener('change', (e) => {
     const raten = e.target.value === 'raten';
     $('#jrate').hidden = !raten;
@@ -995,7 +1010,10 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
     const datum = fd.get('datum');
     const pos = positionen.map((p) => ({ ...p, betrag: Math.round((p.preis || 0) * (p.menge || 0)) }));
     const summeNeu = pos.reduce((s, p) => s + p.betrag, 0);
-    const raten = fd.get('zahlung') === 'raten' && fd.get('ersteRate') ? ratenPlan(summeNeu, 12, fd.get('ersteRate')) : null;
+    // Bei Monatspauschale entspricht jede Rate dem Monatsbetrag (erster Monat ggf. anteilig), sonst gleich große Raten
+    const raten = fd.get('zahlung') === 'raten' && fd.get('ersteRate')
+      ? (isMonthly(o) ? ratenPlan(summeNeu, pos.length, fd.get('ersteRate')).map((r, i) => ({ ...r, betrag: pos[i].betrag })) : ratenPlan(summeNeu, 12, fd.get('ersteRate')))
+      : null;
     const inv = {
       nummer: await nextNumber('invoices', S.nrPrefix || 'RE', datum, S.nrStart),
       datum,
