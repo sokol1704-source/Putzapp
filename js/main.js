@@ -255,6 +255,8 @@ function entsperrtVerlassen() {
 
 /* ---------- Start ---------- */
 window.addEventListener('hashchange', router);
+// Kopfzeile bekommt beim Scrollen ihren Hintergrund (Startseite: Begrüßung liegt darunter)
+window.addEventListener('scroll', () => document.body.classList.toggle('gescrollt', scrollY > 24), { passive: true });
 
 (async () => {
   await loadSettings();

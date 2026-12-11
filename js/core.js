@@ -507,6 +507,7 @@ function render(title, html, { tab = '', back = true } = {}) {
     titleEl.classList.add('swap');
   }
   $('#backBtn').hidden = !back;
+  document.body.dataset.seite = back ? 'unter' : (tab || 'unter');
   $('#brandLogo').hidden = back;
   $$('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   currentTab = back ? -1 : TABS.findIndex((t) => t.name === tab);
