@@ -12,7 +12,7 @@ const BASE = process.env.APP_URL || 'http://localhost:8765/';
 const ROUTES = [
   '/', '/abwesenheit', '/angebot/:id', '/angebot/:id/bearbeiten', '/angebot/neu', '/angebote', '/ausgabe/:id', '/ausgabe/neu', '/ausgaben',
   '/auswertung', '/bestaetigen', '/buchhaltung', '/buchhaltung/tipps', '/einsaetze', '/einsatz/:id', '/einsatz/:id/bearbeiten', '/einsatz/neu',
-  '/einstellungen', '/fahrt/:id', '/fahrt/neu', '/fahrten', '/finanzen', '/gruendung', '/kunde/:id', '/kunde/:id/bearbeiten',
+  '/einstellungen', '/fahrt/:id', '/fahrt/neu', '/fahrten', '/finanzen', '/kunde/:id', '/kunde/:id/bearbeiten',
   '/kunde/neu', '/kunden', '/leistungen', '/maengel', '/mangel/:id', '/mangel/:id/bearbeiten', '/mangel/neu', '/material',
   '/material/:id', '/material/neu', '/mehr', '/monatsabschluss', '/nachweise', '/objekt/:id', '/objekt/:id/aushang',
   '/objekt/:id/bearbeiten', '/objekt/:id/jahr', '/objekt/:id/nachweis', '/objekt/:id/plan', '/objekt/:id/vertrag', '/objekt/:id/zusatz', '/objekt/:id/jahresrechnung', '/objekt/:id/qr', '/jahresabschluss', '/leistungsverzeichnis',

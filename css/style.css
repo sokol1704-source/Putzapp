@@ -1310,3 +1310,101 @@ details.grp { border-radius: var(--radius); }
 .pruefpunkt.warn .pruef-icon { background: var(--gold-soft); color: #8a6a1f; }
 .pruefpunkt.offen .pruef-icon { background: var(--bad-bg); color: var(--bad); }
 .pruefpunkt .card .ic, .pruefpunkt .pruef-icon .ic { color: currentColor; }
+
+/* =====================================================================
+   Design 5 – Kraftvoll
+   Dunkle Smaragd-Navigation mit Goldglanz, farbige Symbol-Chips je Bereich,
+   Fortschrittsring in der Begrüßung, kräftigere Zahlen.
+   ===================================================================== */
+:root {
+  --c-gruen: #0f9f8f; --c-gold: #c08a1e; --c-blau: #2f7ae5; --c-lila: #7c5cdb;
+  --c-rot: #e0475b; --c-orange: #e8772e; --c-cyan: #0ea5c6; --c-indigo: #4f5bd5;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --c-gruen: #34d3bf; --c-gold: #e5b453; --c-blau: #6aa6ff; --c-lila: #a78bfa; --c-rot: #fb7185; --c-orange: #fb9a56; --c-cyan: #4fd1ea; --c-indigo: #8b96ff; }
+}
+body { background: radial-gradient(130% 50% at 100% -10%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 60%) fixed, var(--bg); }
+
+/* Kopfzeile: glänzender, ohne harte Kante */
+.topbar { background: linear-gradient(118deg, #062e2b, var(--brand-deep) 35%, var(--brand) 100%) !important; }
+.topbar h1 { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+
+/* Navigation: dunkles Glas mit leuchtender Markierung */
+.tabbar {
+  background: color-mix(in srgb, #06211f 90%, transparent) !important; border-color: rgba(255, 255, 255, .08) !important;
+  box-shadow: 0 18px 40px -16px rgba(4, 30, 28, .75), inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+}
+.tabbar a { color: rgba(255, 255, 255, .55) !important; }
+.tabbar a.active { color: #fff !important; }
+.tabbar a .ico .ic { color: currentColor; }
+.tab-indicator::before { background: linear-gradient(135deg, rgba(23, 163, 150, .55), rgba(15, 118, 110, .35)) !important; box-shadow: 0 0 18px rgba(45, 212, 191, .35), inset 0 1px 0 rgba(255, 255, 255, .15); }
+.tab-indicator::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+
+/* Begrüßung: tiefer, mit Lichtflecken und Ring */
+.hero {
+  padding: 22px 20px 20px !important; border-radius: 28px;
+  background:
+    radial-gradient(60% 80% at 105% -5%, rgba(233, 213, 164, .42), transparent 60%),
+    radial-gradient(70% 90% at -10% 110%, rgba(45, 212, 191, .35), transparent 60%),
+    linear-gradient(140deg, #052a27, var(--brand-deep) 40%, var(--brand) 100%) !important;
+  box-shadow: 0 24px 50px -24px rgba(5, 42, 39, .9), inset 0 1px 0 rgba(255, 255, 255, .12) !important;
+}
+.hero-title { font-size: 29px; line-height: 1.1; padding-right: 92px; }
+.hero-date { padding-right: 92px; }
+.hero .btn.light { background: #fff; color: var(--brand-deep); }
+.hero .btn.glass { background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.hero-ring { position: absolute; top: 18px; right: 18px; width: 78px; height: 78px; z-index: 1; }
+.hero-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.hero-ring circle { fill: none; stroke-width: 6; }
+.hero-ring .ring-bg { stroke: rgba(255, 255, 255, .14); }
+.hero-ring .ring-fg { stroke: var(--gold-hell); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p)); filter: drop-shadow(0 0 4px rgba(233, 213, 164, .6)); animation: ring-lauf 1.3s var(--ease) .3s both; }
+@keyframes ring-lauf { from { stroke-dashoffset: 100; } }
+.hero-ring > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1; }
+.hero-ring b { font-size: 20px; font-weight: 800; color: #fff; }
+.hero-ring b small { font-size: 11px; opacity: .65; font-weight: 700; }
+.hero-ring span { margin-top: 3px; font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-hell); }
+
+/* Farbige Symbol-Chips */
+.kpi-ic, .c-gruen, .c-gold, .c-blau, .c-lila { --c: var(--c-gruen); }
+.c-gold { --c: var(--c-gold); } .c-blau { --c: var(--c-blau); } .c-lila { --c: var(--c-lila); }
+.kpi { position: relative; overflow: hidden; }
+.kpi-ic { display: inline-grid; place-items: center; width: 32px; height: 32px; margin-bottom: 8px; border-radius: 10px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.kpi-ic .ic { width: 18px; height: 18px; color: currentColor; }
+.kpi:has(.kpi-ic)::after { content: ''; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c, var(--c-gruen)) 16%, transparent), transparent 70%); pointer-events: none; }
+.kpi:has(.c-gold)::after { --c: var(--c-gold); } .kpi:has(.c-blau)::after { --c: var(--c-blau); } .kpi:has(.c-lila)::after { --c: var(--c-lila); }
+.kpi-grid:not(.kpi-klein) .kpi b { font-size: 24px; }
+.kpi .kpi-label { display: block; }
+
+/* Kacheln und Schnellaktionen: jede Kachel eigene Farbe */
+.tiles > :nth-child(8n+1), .qa > :nth-child(4n+1), .aktionen > :nth-child(6n+1) { --c: var(--c-gruen); }
+.tiles > :nth-child(8n+2), .qa > :nth-child(4n+2), .aktionen > :nth-child(6n+2) { --c: var(--c-blau); }
+.tiles > :nth-child(8n+3), .qa > :nth-child(4n+3), .aktionen > :nth-child(6n+3) { --c: var(--c-orange); }
+.tiles > :nth-child(8n+4), .qa > :nth-child(4n+4), .aktionen > :nth-child(6n+4) { --c: var(--c-lila); }
+.tiles > :nth-child(8n+5), .aktionen > :nth-child(6n+5) { --c: var(--c-indigo); }
+.tiles > :nth-child(8n+6), .aktionen > :nth-child(6n+6) { --c: var(--c-gold); }
+.tiles > :nth-child(8n+7) { --c: var(--c-rot); }
+.tiles > :nth-child(8n+8) { --c: var(--c-cyan); }
+.tile-icon, .tiles .tile .tile-icon, .aktion:not(.primary) span {
+  background: linear-gradient(140deg, color-mix(in srgb, var(--c, var(--c-gruen)) 78%, #fff), var(--c, var(--c-gruen)) 55%, color-mix(in srgb, var(--c, var(--c-gruen)) 75%, #000)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 20px -10px var(--c, var(--c-gruen)) !important; color: #fff !important;
+}
+.tile { position: relative; overflow: hidden; }
+.tile::after { content: ''; position: absolute; right: -40px; bottom: -40px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c, var(--c-gruen)) 12%, transparent), transparent 70%); pointer-events: none; }
+.qa span { background: color-mix(in srgb, var(--c, var(--c-gruen)) 14%, transparent) !important; color: var(--c, var(--c-gruen)) !important; }
+.qa span .ic { color: currentColor; }
+
+/* Zu erledigen: Symbole in farbigen Chips */
+.hinweise a.hinweis span:first-child { flex: none; width: 34px !important; height: 34px; display: grid; place-items: center; border-radius: 11px; background: color-mix(in srgb, var(--c-gold) 14%, transparent); color: var(--c-gold) !important; }
+.hinweise a.hinweis:nth-of-type(3n+2) span:first-child { background: color-mix(in srgb, var(--c-blau) 13%, transparent); color: var(--c-blau) !important; }
+.hinweise a.hinweis:nth-of-type(3n) span:first-child { background: color-mix(in srgb, var(--c-lila) 13%, transparent); color: var(--c-lila) !important; }
+.hinweise a.hinweis span:first-child .ic { width: 18px !important; height: 18px !important; color: currentColor; }
+.hinweise a.hinweis { border-top-color: color-mix(in srgb, var(--border) 70%, transparent); font-weight: 600; font-size: 14.5px; }
+.hinweise .badge.warn { background: var(--c-gold); color: #fff; }
+
+/* Nächster Einsatz: Akzentkante als Verlauf */
+.card.next { border-left: 0 !important; position: relative; overflow: hidden; }
+.card.next::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(var(--c-gruen), var(--gold)); }
+
+/* Primärknöpfe: etwas mehr Glanz */
+.btn:not(.ghost):not(.light):not(.glass) { background: linear-gradient(135deg, #1bb3a4, var(--brand) 50%, var(--brand-deep)); }
+@media (prefers-reduced-motion: reduce) { .hero-ring .ring-fg { animation: none; } }

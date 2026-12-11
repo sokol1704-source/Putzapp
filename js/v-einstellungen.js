@@ -14,8 +14,7 @@ route('/einstellungen', async () => {
   render('Einstellungen', `
     <div class="grp-schnell">
       <a class="card link" href="#/leistungen"><b>💶 Leistungen & Preise</b><div class="muted small">${S.leistungen.length} Zusatzleistungen</div></a>
-      <a class="card link" href="#/gruendung"><b>🚀 Gründung</b><div class="muted small">Checkliste für den Start</div></a>
-      <button class="card link" type="button" id="einfZeigen"><b>📖 Einführung</b><div class="muted small">Noch einmal anzeigen</div></button>
+      <a class="card link" href="#/buchhaltung/tipps"><b>💡 Tipps & Infos</b><div class="muted small">Steuer, ELSTER, Fristen</div></a>
     </div>
 
     <form id="f" class="form">
@@ -23,7 +22,7 @@ route('/einstellungen', async () => {
         ${unter('Firma (erscheint auf Rechnungen)')}
         ${field('firma', 'Firmenname *', 'required')}
         ${field('slogan', 'Slogan (unter dem Namen)')}
-        ${field('inhaber', 'Inhaber/in (Vor- und Nachname) *')}
+        ${field('inhaber', 'Inhaber (Vor- und Nachname) *')}
         ${field('strasse', 'Straße & Hausnr. *')}
         ${field('plzOrt', 'PLZ & Ort *')}
         <div class="grid2">${field('telefon', 'Telefon', 'type="tel"')}${field('email', 'E-Mail', 'type="email"')}</div>
@@ -93,11 +92,7 @@ route('/einstellungen', async () => {
       <button class="btn danger block" type="button" id="factoryReset">Alles löschen und neu beginnen</button>
     `, { klasse: 'gefahr' })}
 
-    ${NATIVE ? '' : gruppe('📱 App auf den Startbildschirm', `
-      <p><b>iPhone (Safari):</b> Teilen-Symbol → „Zum Home-Bildschirm“.</p>
-      <p><b>Android (Chrome):</b> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.</p>
-    `)}
-    <p class="muted small center">PURE TOTH · Version 2.62</p>
+    <p class="muted small center">PURE TOTH · Version 2.63</p>
   `);
 
   $('#f').addEventListener('submit', async (e) => {
@@ -136,7 +131,6 @@ route('/einstellungen', async () => {
   });
   $('#import').addEventListener('change', (e) => e.target.files[0] && importBackup(e.target.files[0]));
   $('#factoryReset').addEventListener('click', factoryReset);
-  $('#einfZeigen').addEventListener('click', () => zeigeEinfuehrung(true));
   $('#fotoStempel')?.addEventListener('change', async (e) => { S.fotoStempel = e.target.checked; await saveSettings(); });
   $('#appSperre')?.addEventListener('change', async (e) => { S.appSperre = e.target.checked; await saveSettings(); toast(S.appSperre ? '🔒 Sperre aktiv' : 'Sperre aus'); });
 });

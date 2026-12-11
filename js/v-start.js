@@ -17,6 +17,14 @@ route('/', async () => {
   const einsaetzeMonat = data.visits.filter((v) => v.datum.startsWith(t.slice(0, 7)));
   const stundenMonat = einsaetzeMonat.reduce((s, v) => s + num(v.stunden), 0);
   const naechster = plan.find((p) => p.datum >= t && p.objektId);
+  // Monatsfortschritt: erledigte Einsätze gegenüber allen in diesem Monat (erledigt + noch geplant)
+  const nochGeplant = plan.filter((p) => p.objektId && p.datum >= t && p.datum.startsWith(t.slice(0, 7))).length;
+  const monatGesamt = einsaetzeMonat.length + nochGeplant;
+  const fortschritt = monatGesamt ? Math.round((einsaetzeMonat.length / monatGesamt) * 100) : 0;
+  const ring = `<div class="hero-ring" style="--p:${fortschritt}" title="Einsätze im Monat">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="ring-bg"/><circle cx="32" cy="32" r="27" class="ring-fg" pathLength="100"/></svg>
+      <div><b>${einsaetzeMonat.length}<small>/${monatGesamt}</small></b><span>Monat</span></div>
+    </div>`;
 
   // Auftraggeber mit nicht abgerechneten Einsätzen im Vormonat → Monatsrechnung fällig
   const pm = prevMonth();
@@ -74,6 +82,7 @@ route('/', async () => {
   render(S.firma, `
     <div class="hero">
       <div class="hero-bubbles"><span></span><span></span><span></span><span></span></div>
+      ${monatGesamt ? ring : ''}
       <div class="hero-date">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <div class="hero-title">${greet}${firstName ? `, ${esc(firstName)}` : ''} 👋</div>
       <div class="hero-sub">${todayCount ? `Heute stehen <b>${todayCount} ${todayCount === 1 ? 'Haus' : 'Häuser'}</b> an${overdue.length ? ` (davon ${overdue.length} überfällig)` : ''}.` : 'Heute ist nichts geplant – Zeit für Büroarbeit ☕'}</div>
@@ -83,16 +92,6 @@ route('/', async () => {
       </div>
     </div>
     ${hinweisKarte}
-    ${data.objects.length ? '' : `<div class="card">
-      <b>👋 So fängst du an</b>
-      <ol class="small">
-        <li><a href="#/einstellungen">Firmendaten</a> eintragen (für Rechnungen Pflicht)</li>
-        <li><a href="#/kunde/neu">Auftraggeber</a> anlegen, z. B. die Hausverwaltung</li>
-        <li><a href="#/objekt/neu">Haus</a> mit Adresse, Intervall und Preis anlegen</li>
-        <li><a href="#/einsatz/neu">Einsatz</a> erfassen oder mit „Start“ die Zeit messen</li>
-      </ol>
-      <div class="muted small">Für eine Vertretung: Im Haus stehen Zugang, Aufgaben und die Fotopflicht. Alles bleibt auf diesem Handy, mach deshalb regelmäßig eine Sicherung.</div>
-    </div>`}
     ${fastLeer.length ? `<a class="card link shop-hint" href="#/material?tab=einkauf"><div class="row between"><b>🛒 ${fastLeer.length} ${fastLeer.length === 1 ? 'Sache' : 'Sachen'} fast leer</b><span class="muted">›</span></div>
       <div class="muted small">${esc(fastLeer.map((m) => m.name).join(', '))}</div></a>` : ''}
     <div id="weather"></div>
@@ -104,10 +103,10 @@ route('/', async () => {
     </div>
     <h3 class="section">Dein Überblick</h3>
     <div class="kpi-grid">
-      <a class="kpi" href="#/rechnungen"><span class="kpi-label">Einnahmen ${new Date().toLocaleDateString('de-DE', { month: 'long' })}</span><b data-count="${umsatzMonat}" data-money>${money(umsatzMonat)}</b></a>
-      <a class="kpi" href="#/rechnungen?filter=offen"><span class="kpi-label">Offen</span><b data-count="${offenSumme}" data-money>${money(offenSumme)}</b><small>${offen.length} Rechnung${offen.length === 1 ? '' : 'en'}</small></a>
-      <a class="kpi" href="#/einsaetze"><span class="kpi-label">Einsätze diesen Monat</span><b data-count="${einsaetzeMonat.length}">${einsaetzeMonat.length}</b></a>
-      <a class="kpi" href="#/einsaetze"><span class="kpi-label">Arbeitszeit</span><b>${fmtNum(stundenMonat)} h</b></a>
+      <a class="kpi" href="#/rechnungen"><span class="kpi-ic c-gruen">${icon('trendUp')}</span><span class="kpi-label">Einnahmen ${new Date().toLocaleDateString('de-DE', { month: 'long' })}</span><b data-count="${umsatzMonat}" data-money>${money(umsatzMonat)}</b></a>
+      <a class="kpi" href="#/rechnungen?filter=offen"><span class="kpi-ic c-gold">${icon('euro')}</span><span class="kpi-label">Offen</span><b data-count="${offenSumme}" data-money>${money(offenSumme)}</b><small>${offen.length} Rechnung${offen.length === 1 ? '' : 'en'}</small></a>
+      <a class="kpi" href="#/einsaetze"><span class="kpi-ic c-blau">${icon('checkSquare')}</span><span class="kpi-label">Einsätze diesen Monat</span><b data-count="${einsaetzeMonat.length}">${einsaetzeMonat.length}</b></a>
+      <a class="kpi" href="#/einsaetze"><span class="kpi-ic c-lila">${icon('clock')}</span><span class="kpi-label">Arbeitszeit</span><b>${fmtNum(stundenMonat)} h</b></a>
     </div>
     <div class="kpi-grid kpi-klein">
       <a class="kpi" href="#/einsaetze?filter=offen"><span class="kpi-label">Nicht abgerechnet</span><b data-count="${unbilled}">${unbilled}</b></a>

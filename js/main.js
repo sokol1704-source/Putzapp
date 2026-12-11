@@ -216,55 +216,6 @@ function setupBackButton() {
   });
 }
 
-/* ---------- Einführung: beim ersten Start und nach den Werkseinstellungen ---------- */
-// Bei neuen Inhalten erhöhen: die Einführung erscheint dann einmal erneut
-const EINFUEHRUNG_VERSION = 2;
-const EINFUEHRUNG = [
-  ['home', 'Willkommen bei PURE TOTH', 'Häuser, Einsätze, Angebote, Rechnungen und Buchhaltung an einem Ort. Alle Daten bleiben auf diesem Handy.'],
-  ['qr', 'Ankommen und loslegen', 'Scanne beim Haus den QR-Aufkleber (Startseite → QR-Check-in) oder tippe beim Haus auf „Start“. Die Zeit läuft im Hintergrund weiter, „Fertig“ geht auch direkt in der Benachrichtigung.'],
-  ['camera', 'Fotos als Nachweis', 'Mach Fotos vorher und nachher – Datum, Uhrzeit und Haus stehen automatisch im Bild. Aufgaben hakst du ab, Mängel meldest du mit Foto an den Auftraggeber.'],
-  ['fileEdit', 'Angebote und Verträge', 'Das Angebot entsteht in fünf Schritten, mit Stundenlohn-Check und auf Wunsch zwei Varianten. Die App erinnert dich ans Nachfassen. Nach der Zusage legst du Haus und Vertrag mit einem Tipp an.'],
-  ['receipt', 'Rechnungen', 'Der Monatsabschluss zeigt, was abzurechnen ist. Häuser mit Jahresvertrag bekommen eine Jahresrechnung, auf Wunsch in zwölf Raten. Zahlungseingänge hakst du dort ab.'],
-  ['barChart', 'Buchhaltung', 'Einnahmen zählen nach Zahlungseingang. Ausgaben erfasst du mit Foto vom Bon, Fahrten mit 0,30 €/km. Die Übersicht passt zur Anlage EÜR für ELSTER, und die Kleinunternehmergrenze hast du im Blick.'],
-  ['bell', 'Nichts vergessen', 'Unter „Zu erledigen“ auf der Startseite stehen überfällige Rechnungen, Fristen und offene Angebote. Vor jedem Einsatz erinnert dich die App, mit Knopf zum Starten.'],
-  ['download', 'Sicherung nicht vergessen', 'Die App sichert jede Woche automatisch in den Dokumente-Ordner. Schick dir die Sicherung zusätzlich regelmäßig selbst zu (E-Mail oder Google Drive) – sonst sind die Daten weg, wenn das Handy verloren geht.'],
-];
-function zeigeEinfuehrung(erneut = false) {
-  let i = 0;
-  const huelle = document.createElement('div');
-  huelle.className = 'einfuehrung';
-  huelle.setAttribute('role', 'dialog');
-  huelle.setAttribute('aria-modal', 'true');
-  const zeichne = () => {
-    const [symbol, titel, text] = EINFUEHRUNG[i];
-    const letzte = i === EINFUEHRUNG.length - 1;
-    huelle.innerHTML = `<div class="einf-card">
-      <div class="einf-icon">${window.icon ? window.icon(symbol) : ''}</div>
-      <h2>${titel}</h2>
-      <p>${text}</p>
-      <div class="einf-dots">${EINFUEHRUNG.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
-      <div class="row gap">
-        ${letzte ? '' : '<button class="btn ghost" type="button" data-skip>Überspringen</button>'}
-        <button class="btn" type="button" data-next>${letzte ? 'Los geht’s' : 'Weiter'}</button>
-      </div>
-    </div>`;
-  };
-  const schliessen = async () => {
-    huelle.remove();
-    if (!erneut) { S.einfuehrung = true; S.einfuehrungVersion = EINFUEHRUNG_VERSION; await saveSettings(); }
-  };
-  huelle.addEventListener('click', (e) => {
-    if (e.target.closest('[data-skip]')) return schliessen();
-    if (e.target.closest('[data-next]')) {
-      if (i === EINFUEHRUNG.length - 1) return schliessen();
-      i++;
-      zeichne();
-    }
-  });
-  zeichne();
-  document.body.appendChild(huelle);
-}
-
 /* ---------- App-Sperre mit Fingerabdruck (nur Android) ---------- */
 const SPERRE_NACH_MS = 30000; // nach 30 Sekunden im Hintergrund wieder sperren
 let entsperrtUm = Date.now();
@@ -319,7 +270,6 @@ window.addEventListener('hashchange', router);
   router();
   updateTimerPill();
   setupBackButton();
-  if (!S.einfuehrung || (S.einfuehrungVersion || 1) < EINFUEHRUNG_VERSION) zeigeEinfuehrung();
   if (S.timer) zeigeTimerBenachrichtigung(S.timer.objektId);
   sperrenWennNoetig(true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sperrenWennNoetig(); });
