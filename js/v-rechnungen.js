@@ -409,9 +409,9 @@ function invoiceDoc(inv) {
         <tr><td>Steuernummer</td><td>${esc(a.steuernummer)}</td></tr>
       </table>
     </div>
-    <h2 class="inv-title">${inv.monat ? `Monatsrechnung <span>${esc(monthLabel(inv.monat))}</span>` : 'Rechnung'}${inv.status === 'storniert' ? ' – STORNIERT' : ''}</h2>
+    <h2 class="inv-title">${inv.monat ? `Monatsrechnung <span>${esc(monthLabel(inv.monat))}</span>` : inv.zeitraum ? `Jahresrechnung <span>${esc(inv.zeitraum)}</span>` : 'Rechnung'}${inv.status === 'storniert' ? ' – STORNIERT' : ''}</h2>
     ${inv.objekte?.length ? `<p class="inv-object">🏢 <b>Objekt${inv.objekte.length > 1 ? 'e' : ''}:</b> ${esc(inv.objekte.map((o) => o.adresse || o.name).join(' · '))}</p>` : ''}
-    <p>für die erbrachten Leistungen stelle ich Ihnen folgende Beträge in Rechnung:</p>
+    <p>${inv.vorauszahlung ? 'für die Reinigung im genannten Leistungszeitraum stelle ich Ihnen vorab folgende Beträge in Rechnung:' : 'für die erbrachten Leistungen stelle ich Ihnen folgende Beträge in Rechnung:'}</p>
     ${itemsTable(inv.positionen, inv.summe)}
     <p class="inv-note">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).</p>
     ${k.privat
@@ -1021,6 +1021,7 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
       ...(raten ? { raten } : {}),
       monat: null,
       zeitraum: jahr,
+      vorauszahlung: modus === 'voraus',
       kundeId: o.kundeId,
       kunde: { name: k.name, ansprechpartner: k.ansprechpartner || '', strasse: k.strasse || '', plzOrt: k.plzOrt || '', privat: !!k.privat },
       objekte: [{ id: o.id, name: objLabel(o), adresse: objAddress(o) }],
