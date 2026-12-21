@@ -338,20 +338,35 @@ const kundenSeg = (aktiv) => `<div class="seg mt">
   <a href="#/akquise" class="${aktiv === 'akquise' ? 'active' : ''}">🎯 Akquise</a>
 </div>`;
 
+const kundeInitialen = (name) => (name || '').replace(/^(Hausverwaltung|HV|Immobilien(verwaltung)?|WEG)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+
 route('/kunden', async () => {
   const data = await loadAll();
+  const aktiv = data.objects.filter((o) => o.aktiv !== false);
+  const pauschaleVon = (kid) => aktiv.filter((o) => o.kundeId === kid && isMonthly(o)).reduce((s, o) => s + (o.monatspauschale || 0), 0);
+  const offenVon = (kid) => data.invoices.filter((i) => i.kundeId === kid && i.status === 'offen').reduce((s, i) => s + restBetrag(i), 0);
+  const kunden = [...data.customers].sort((a, b) => pauschaleVon(b.id) - pauschaleVon(a.id) || a.name.localeCompare(b.name));
+  const pauschaleGesamt = kunden.reduce((s, c) => s + pauschaleVon(c.id), 0);
+  const offenGesamt = kunden.reduce((s, c) => s + offenVon(c.id), 0);
   render('Auftraggeber', `
     ${kundenSeg('kunden')}
+    ${kunden.length ? `<div class="card haus-stats mt">
+      <div><small>Kunden</small><b>${kunden.length}</b></div>
+      <div><small>Im Monat</small><b>${money(pauschaleGesamt).replace(',00', '')}</b></div>
+      <div class="${offenGesamt ? 'rot' : ''}"><small>Offen</small><b>${money(offenGesamt).replace(',00', '')}</b></div>
+    </div>` : ''}
     <a class="btn block mt" href="#/kunde/neu">+ Auftraggeber</a>
-    <div class="mt">${data.customers.map((c) => {
+    <div class="mt">${kunden.map((c) => {
       const objs = data.objects.filter((o) => o.kundeId === c.id);
-      const offen = data.invoices.filter((i) => i.kundeId === c.id && i.status === 'offen');
-      const initialen = c.name.replace(/^(Hausverwaltung|HV|Immobilien(verwaltung)?|WEG)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+      const offen = offenVon(c.id);
+      const pauschale = pauschaleVon(c.id);
+      const anteil = pauschaleGesamt ? Math.round((pauschale / pauschaleGesamt) * 100) : 0;
       return `<a class="card link obj-card kunde-card" href="#/kunde/${c.id}">
-        <span class="liste-av initialen">${esc(initialen)}</span>
+        <span class="liste-av initialen">${esc(kundeInitialen(c.name))}</span>
         <div class="grow">
-        <div class="row between"><b>${esc(c.name)}</b>${offen.length ? `<span class="badge warn">${money(offen.reduce((s, i) => s + restBetrag(i), 0))} offen</span>` : ''}</div>
-        <div class="muted small">${objs.length} ${objs.length === 1 ? 'Haus' : 'Häuser'}${c.ansprechpartner ? ` · ${esc(c.ansprechpartner)}` : ''}</div>
+        <div class="row between"><b>${esc(c.name)}</b>${offen ? `<span class="badge warn">${money(offen)} offen</span>` : ''}</div>
+        <div class="muted small">${objs.length} ${objs.length === 1 ? 'Haus' : 'Häuser'}${pauschale ? ` · ${money(pauschale)}/Monat` : ''}${c.ansprechpartner ? ` · ${esc(c.ansprechpartner)}` : ''}</div>
+        ${pauschale && kunden.length > 1 ? `<div class="anteil" title="Anteil am Monatsumsatz"><div style="width:${anteil}%"></div></div>` : ''}
         </div>
       </a>`;
     }).join('') || '<div class="empty">Noch keine Auftraggeber.<br><span class="small">Lege zuerst die Hausverwaltung oder den Eigentümer an, danach das Haus.</span><br><a class="btn small mt" href="#/kunde/neu">+ Auftraggeber anlegen</a></div>'}</div>
@@ -411,30 +426,41 @@ route('/kunde/:id', async ({ id }) => {
   const pauschale = objs.filter((o) => o.aktiv !== false && isMonthly(o)).reduce((s, o) => s + (o.monatspauschale || 0), 0);
   const letzterEinsatz = data.visits.filter((v) => objs.some((o) => o.id === v.objektId)).map((v) => v.datum).sort().pop();
   const maengelOffen = data.maengel.filter((m) => objs.some((o) => o.id === m.objektId) && m.status !== 'erledigt').length;
+  const tel = (c.telefon || '').replace(/\s/g, '');
+  const zeile = (ic, farbe, titel, unter, href = '', extern = false) => `<${href ? `a href="${href}"${extern ? ' target="_blank" rel="noopener"' : ''}` : 'div'} class="info-zeile"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${href ? '<span class="muted">›</span>' : ''}</${href ? 'a' : 'div'}>`;
+  const offenSumme = offen.reduce((s, i) => s + restBetrag(i), 0);
   render(c.name, `
+    <div class="card kunde-hero">
+      <span class="kunde-hero-av">${esc(kundeInitialen(c.name))}</span>
+      <div class="grow"><small>${c.privat ? 'Privatperson' : 'Hausverwaltung / Firma'}</small><b>${money(pauschale)}<i>/Monat</i></b>
+        <span>${objs.length} ${objs.length === 1 ? 'Haus' : 'Häuser'}${letzterEinsatz ? ` · zuletzt ${fmtDate(letzterEinsatz)}` : ''}</span></div>
+      <div class="kunde-hero-knoepfe">
+        ${tel ? `<a class="rund" href="tel:${esc(tel)}">${icon('phone')}Anrufen</a>` : ''}
+        ${c.email ? `<a class="rund" href="mailto:${esc(c.email)}">${icon('mail')}E-Mail</a>` : ''}
+        <a class="rund" href="#/kunde/${id}/bearbeiten">${icon('edit')}Bearbeiten</a>
+      </div>
+    </div>
+    <div class="card haus-stats">
+      <div><small>Häuser</small><b>${objs.length}</b></div>
+      <div class="${offenSumme ? 'rot' : ''}"><small>${offen.length} offen</small><b>${money(offenSumme).replace(',00', '')}</b></div>
+      <div class="${maengelOffen ? 'rot' : ''}"><small>Mängel</small><b>${maengelOffen}</b></div>
+    </div>
     <div class="card">
-      ${c.ansprechpartner ? `<div>👤 ${esc(c.ansprechpartner)}</div>` : ''}
-      ${addr ? `<div>📍 ${esc(addr)}</div>` : ''}
-      ${c.telefon ? `<div>📞 <a href="tel:${esc(c.telefon.replace(/\s/g, ''))}">${esc(c.telefon)}</a></div>` : ''}
-      ${c.email ? `<div>✉️ <a href="mailto:${esc(c.email)}">${esc(c.email)}</a></div>` : ''}
-      <div class="muted small mt">${c.privat ? 'Privatperson' : 'Hausverwaltung / Firma'}</div>
-      ${c.notizen ? `<div class="small mt">📝 ${nl2br(c.notizen)}</div>` : ''}
-      <a class="btn small ghost mt" href="#/kunde/${id}/bearbeiten">Bearbeiten</a>
+      ${c.ansprechpartner ? zeile('user', 'c-lila', esc(c.ansprechpartner), 'Ansprechpartner') : ''}
+      ${addr ? zeile('pin', 'c-blau', esc(addr), 'Rechnungsadresse') : ''}
+      ${c.telefon ? zeile('phone', 'c-gruen', esc(c.telefon), 'Anrufen', `tel:${esc(tel)}`) : ''}
+      ${c.email ? zeile('mail', 'c-gold', esc(c.email), 'E-Mail schreiben', `mailto:${esc(c.email)}`) : ''}
+      ${c.notizen ? zeile('fileEdit', 'c-orange', nl2br(c.notizen), 'Notiz') : ''}
+      ${!c.ansprechpartner && !addr && !c.telefon && !c.email && !c.notizen ? `<a class="info-zeile" href="#/kunde/${id}/bearbeiten"><span class="liste-av c-gold">${icon('edit')}</span><span class="grow"><b>Kontaktdaten ergänzen</b><small>Telefon, E-Mail, Adresse</small></span><span class="muted">›</span></a>` : ''}
     </div>
-    <div class="stats mt">
-      <div class="stat"><b>${objs.length}</b><span>Häuser</span></div>
-      <div class="stat"><b data-money>${money(pauschale)}</b><span>Pauschale im Monat</span></div>
-      <div class="stat"><b data-money>${money(offen.reduce((s, i) => s + restBetrag(i), 0))}</b><span>${offen.length} offen</span></div>
-      <div class="stat"><b>${letzterEinsatz ? fmtDate(letzterEinsatz) : '–'}</b><span>letzter Einsatz${maengelOffen ? ` · ${maengelOffen} Mängel offen` : ''}</span></div>
-    </div>
-    <div class="quick">
-      <a class="btn" href="#/objekt/neu?kunde=${id}">🏢 Haus hinzufügen</a>
-      <a class="btn ghost" href="#/rechnung/neu?kunde=${id}">🧾 Rechnung</a>
-      <a class="btn ghost" href="#/angebot/neu?kunde=${id}">📝 Angebot</a>
+    <div class="qa kunde-qa">
+      <a href="#/objekt/neu?kunde=${id}"><span>${icon('building')}</span>Neues Haus</a>
+      <a href="#/rechnung/neu?kunde=${id}"><span>${icon('receipt')}</span>Rechnung</a>
+      <a href="#/angebot/neu?kunde=${id}"><span>${icon('fileEdit')}</span>Angebot</a>
     </div>
     <h3 class="section">Häuser (${objs.length})</h3>
-    ${objs.map((o) => `<a class="card link" href="#/objekt/${o.id}"><b>🏢 ${esc(objLabel(o))}</b>
-      <div class="muted small">${esc(objAddress(o))} · ${esc(rhythmLabel(o))} · ${priceLabel(o)}</div></a>`).join('') || '<div class="empty small">Noch keine Häuser.<br><a class="btn small mt" href="#/objekt/neu">+ Haus anlegen</a></div>'}
+    ${objs.map((o) => `<a class="card link obj-card kunde-card ${o.aktiv === false ? 'inaktiv' : ''}" href="#/objekt/${o.id}"><span class="liste-av">${icon('building')}</span>
+      <div class="grow"><b>${esc(objLabel(o))}</b><div class="muted small">${esc(rhythmLabel(o))} · ${priceLabel(o)}${o.aktiv === false ? ' · pausiert' : ''}</div></div></a>`).join('') || '<div class="empty small">Noch keine Häuser.<br><a class="btn small mt" href="#/objekt/neu">+ Haus anlegen</a></div>'}
     <h3 class="section">Rechnungen (${invoices.length})</h3>
     ${invoices.map((i) => invoiceCard(i)).join('') || '<div class="empty small">Noch keine Rechnungen. Sie entstehen aus abgerechneten Einsätzen.</div>'}
   `);

@@ -100,9 +100,11 @@ route('/', async () => {
     backupDue && ['💾', 'Zeit für eine Datensicherung', '#/einstellungen'],
     !settingsComplete() && ['⚠️', 'Firmendaten fehlen für korrekte Rechnungen', '#/einstellungen'],
   ].filter(Boolean);
+  const hinweisZeile = ([ic, text, href]) => `<a class="hinweis" href="${href}"><span>${ic}</span><span class="grow">${text}</span><span class="muted">›</span></a>`;
   const hinweisKarte = punkte.length === 0 ? '' : `<div class="card hinweise">
     <div class="row between"><b>📌 Zu erledigen</b><span class="badge warn">${punkte.length}</span></div>
-    ${punkte.map(([icon, text, href]) => `<a class="hinweis" href="${href}"><span>${icon}</span><span class="grow">${text}</span><span class="muted">›</span></a>`).join('')}
+    ${punkte.slice(0, 4).map(hinweisZeile).join('')}
+    ${punkte.length > 4 ? `<details class="mehr-hinweise"><summary>${punkte.length - 4} weitere anzeigen</summary>${punkte.slice(4).map(hinweisZeile).join('')}</details>` : ''}
   </div>`;
 
   render(S.firma, `
@@ -141,15 +143,17 @@ route('/', async () => {
       <a class="kpi" href="#/maengel"><span class="kpi-label">Offene Mängel</span><b data-count="${maengelOffen}">${maengelOffen}</b></a>
     </div>
     ${naechster ? `<h3 class="section">Nächster Einsatz</h3>
-    <a class="card link next" href="#/objekt/${naechster.objektId}">
-      <div class="row between"><b>🏢 ${esc(objLabel(data.omap[naechster.objektId]))}</b><span class="badge soft">${esc(whenLabel(naechster.datum))}${naechster.uhrzeit ? ` · ${esc(naechster.uhrzeit)} Uhr` : ''}</span></div>
-      <div class="muted small">${esc(kundeName(data.kmap, data.omap[naechster.objektId]?.kundeId))}</div>
+    <a class="card link next mit-datum" href="#/objekt/${naechster.objektId}">${datumKachel(naechster.datum, naechster.datum === t ? '' : 'lila')}
+      <div class="grow"><b>${esc(objLabel(data.omap[naechster.objektId]))}</b>
+      <div class="muted small">${esc(whenLabel(naechster.datum))}${naechster.uhrzeit ? ` · ${esc(naechster.uhrzeit)} Uhr` : ''} · ${esc(kundeName(data.kmap, data.omap[naechster.objektId]?.kundeId))}</div></div>
+      <span class="muted">›</span>
     </a>` : ''}
     ${dueCustomers.length ? `<h3 class="section">🧾 Rechnungen für ${esc(monthLabel(pm))}</h3>
-      ${dueCustomers.map((c) => `<div class="card plan">
-        <div class="row between"><a class="strong" href="#/kunde/${c.id}">👥 ${esc(c.name)}</a><span class="badge warn">fällig</span></div>
-        <div class="row gap mt"><a class="btn small" href="#/rechnung/neu?kunde=${c.id}&monat=${pm}">Rechnung erstellen</a></div>
-      </div>`).join('')}` : ''}
+      <div class="card">${dueCustomers.map((c) => `<div class="heute-zeile">
+        <a class="heute-info" href="#/kunde/${c.id}"><span class="liste-av initialen">${esc(kundeInitialen(c.name))}</span>
+          <span class="grow"><b>${esc(c.name)}</b><small>Monatsrechnung fällig</small></span></a>
+        <a class="btn small" href="#/rechnung/neu?kunde=${c.id}&monat=${pm}">Erstellen</a>
+      </div>`).join('')}</div>` : ''}
     ${plan.length ? '' : `<div class="empty">
       <p>Noch keine anstehenden Reinigungen.</p>
       <p class="muted small">Lege Häuser mit Reinigungsplan an – dann siehst du hier, wann du wo putzen musst.</p>
@@ -266,17 +270,29 @@ route('/tour', async (_, q) => {
   const doneCount = stops.filter((s) => s.o && done(s.o.id)).length;
 
   render('Tagestour', `
-    <div class="card tour-head">
+    <div class="card tour-head monat-hero">
       <div class="row between">
         <a class="icon-btn" href="#/tour?datum=${addDays(datum, -1)}" aria-label="Vorheriger Tag">‹</a>
-        <div class="center"><b>${datum === today() ? 'Heute' : fmtDateLong(datum)}</b><div class="muted small">${stops.length} ${stops.length === 1 ? 'Termin' : 'Termine'} · ${doneCount} erledigt · Fahrweg ca. ${fmtNum(fahrtGesamt / 60)} Std.${kmGesamt ? ` (${fmtNum(kmGesamt)} km)` : ''} · Arbeit ca. ${fmtNum(arbeitGesamt / 60)} Std.</div></div>
+        <div class="center"><b>${datum === today() ? 'Heute' : datum === addDays(today(), 1) ? 'Morgen' : esc(fmtDay(datum))}</b><div class="muted small">${esc(fmtDateLong(datum))}</div></div>
         <a class="icon-btn" href="#/tour?datum=${addDays(datum, 1)}" aria-label="Nächster Tag">›</a>
       </div>
-      ${stops.length ? `<div class="bar"><div style="width:${(doneCount / stops.length) * 100}%"></div></div>` : ''}
-      ${routeUrl ? `<a class="btn block" href="${routeUrl}" target="_blank" rel="noopener">🧭 Ganze Route in Google Maps</a>` : ''}
-      ${stops.filter((s) => s.o).length > 1 ? `<a class="btn ghost block" href="#/tour?datum=${datum}${optimiert ? '' : '&route=1'}">${optimiert ? '⏰ Nach Uhrzeit sortieren' : '🧭 Kürzeste Route berechnen'}</a>` : ''}
+      ${stops.length ? `<div class="hero-ring monat-ring" style="--p:${Math.round((doneCount / stops.length) * 100)}">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="ring-bg"/><circle cx="32" cy="32" r="27" class="ring-fg" pathLength="100"/></svg>
+        <div><b>${doneCount}<small>/${stops.length}</small></b><span>erledigt</span></div>
+      </div>
+      <div class="tour-zahlen">
+        <div><small>Fahrt</small><b>${fmtNum(fahrtGesamt / 60)} h</b>${kmGesamt ? `<i>${fmtNum(kmGesamt)} km</i>` : ''}</div>
+        <div><small>Arbeit</small><b>${fmtNum(arbeitGesamt / 60)} h</b></div>
+        <div><small>Fertig ca.</small><b>${esc(clock)}</b></div>
+      </div>` : `<div class="tour-leer">${icon('coffee')}<span>Für diesen Tag ist nichts geplant.</span></div>`}
+      <div class="bar"><div style="width:${stops.length ? (doneCount / stops.length) * 100 : 0}%"></div></div>
+      <div class="muted small tour-info">${stops.length} ${stops.length === 1 ? 'Termin' : 'Termine'} · ${doneCount} erledigt · Fahrweg ca. ${fmtNum(fahrtGesamt / 60)} Std.${kmGesamt ? ` (${fmtNum(kmGesamt)} km)` : ''} · Arbeit ca. ${fmtNum(arbeitGesamt / 60)} Std.</div>
+      ${routeUrl ? `<a class="btn light block" href="${routeUrl}" target="_blank" rel="noopener">🧭 Ganze Route in Google Maps</a>` : ''}
+      ${stops.some((s) => s.o) ? `<div class="row gap tour-knoepfe">
+        ${stops.filter((s) => s.o).length > 1 ? `<a class="btn glass" href="#/tour?datum=${datum}${optimiert ? '' : '&route=1'}">${optimiert ? '⏰ Nach Uhrzeit sortieren' : '🧭 Kürzeste Route berechnen'}</a>` : ''}
+        ${stops.some((s) => s.o) ? `<a class="btn glass" href="#/fahrt/neu?datum=${datum}&km=${kmGesamt ? fmtNum(kmGesamt).replace(',', '.') : ''}&objekte=${stops.filter((s) => s.o).map((s) => s.o.id).join(',')}">🚗 Fahrt ins Fahrtenbuch</a>` : ''}
+      </div>` : ''}
       ${optimiert && ohneKoordinaten ? `<p class="muted small">${ohneKoordinaten} ${ohneKoordinaten === 1 ? 'Haus hat' : 'Häuser haben'} noch keine Koordinaten und stehen deshalb am Ende. Mit Internet werden sie beim ersten Öffnen der Tour ergänzt.</p>` : ''}
-      ${stops.some((s) => s.o) ? `<a class="btn ghost block" href="#/fahrt/neu?datum=${datum}&km=${kmGesamt ? fmtNum(kmGesamt).replace(',', '.') : ''}&objekte=${stops.filter((s) => s.o).map((s) => s.o.id).join(',')}">🚗 Fahrt ins Fahrtenbuch</a>` : ''}
     </div>
     <div class="timeline">
       ${stops.map(({ it, o }, i) => {
@@ -287,7 +303,7 @@ route('/tour', async (_, q) => {
         const adresse = o ? objAddress(o) : it.ort;
         const ziel = adresse || it.ort;
         return `<div class="card plan-entry tour-stop ${isDone ? 'done' : ''} ${isReinigung(it) ? '' : 'termin-typ'}">
-        <div class="row between"><b>${i + 1}. ${isReinigung(it) ? '' : `${t.icon} `}${esc(titel)}</b>${isDone ? '<span class="badge ok">✓ erledigt</span>' : p ? `<span class="badge">${esc(p.start)}–${esc(p.end)} Uhr</span>` : ''}</div>
+        <div class="row between"><b class="tour-titel"><span class="tour-nr">${isDone ? '✓' : i + 1}</span>${isReinigung(it) ? '' : `${t.icon} `}${esc(titel)}</b>${isDone ? '<span class="badge ok">✓ erledigt</span>' : p ? `<span class="badge">${esc(p.start)}–${esc(p.end)} Uhr</span>` : ''}</div>
         ${!isDone && p ? `<div class="small muted">${p.fahrt ? `🚗 ${p.fahrt} Min.${p.km ? ` · ${fmtNum(p.km)} km` : ''} Fahrt · ` : ''}${isReinigung(it) ? '🧽' : t.icon} ${esc(t.label)} · ca. ${p.dauer} Min.</div>` : ''}
         ${o && adresse ? `<div class="muted small">${esc(adresse)}${it.datum < datum ? ` · <span class="danger-text">${esc(whenLabel(it.datum))}</span>` : ''}</div>` : ''}
         ${o?.zugang ? `<div class="small">🔑 ${esc(o.zugang)}</div>` : ''}
@@ -300,7 +316,7 @@ route('/tour', async (_, q) => {
           ${isReinigung(it) && o ? `<a class="btn small ghost" href="#/einsatz/neu?objekt=${o.id}&termin=${it.id}">✓ Erledigt</a>` : `<button class="btn small ghost" data-done="${it.id}">✓ Erledigt</button>`}
         </div>`}
       </div>`;
-      }).join('') || '<div class="empty">Für diesen Tag ist nichts geplant.</div>'}
+      }).join('')}
     </div>
   `);
 });

@@ -1769,3 +1769,48 @@ details.grp.gefahr { --c: var(--c-rot); }
 .kpis .kpi:not(.hero-kpi) { border-radius: 20px; }
 .kpi.hero-kpi { background: radial-gradient(70% 90% at 110% -10%, rgba(233, 213, 164, .35), transparent 60%), linear-gradient(145deg, #062e2b, var(--brand-deep) 45%, var(--brand)) !important; box-shadow: 0 24px 44px -24px rgba(5, 42, 39, .9) !important; }
 .kpi.hero-kpi span { color: var(--gold-hell) !important; }
+
+/* Design 7h: Tour, Kunden, Start */
+.c-orange { --c: var(--c-orange); }
+.c-orange.liste-av { color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.tour-head.monat-hero .tour-info { display: none; }
+.tour-zahlen { display: grid; grid-template-columns: repeat(3, 1fr); margin: 6px 0 14px; padding: 10px 4px; border-radius: 16px; background: rgba(255, 255, 255, .08); }
+.tour-zahlen > div { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.tour-zahlen > div + div { border-left: 1px solid rgba(255, 255, 255, .14); }
+.tour-zahlen small { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+.tour-zahlen b { font-size: 18px; font-weight: 800; color: #fff; }
+.tour-zahlen i { font-style: normal; font-size: 11.5px; color: var(--gold-hell); }
+.tour-leer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 16px; color: rgba(255, 255, 255, .8); }
+.tour-leer .ic { width: 34px; height: 34px; color: var(--gold-hell); }
+.tour-head.monat-hero .btn { margin-top: 0; }
+.tour-knoepfe { margin-top: 10px; flex-wrap: wrap; }
+.tour-knoepfe .btn { flex: 1 1 140px; font-size: 13.5px; padding-left: 10px; padding-right: 10px; }
+.tour-titel { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.tour-nr { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-deep)); }
+.tour-stop.done .tour-nr { background: var(--c-gruen); }
+.timeline .tour-stop::before { display: none; }
+.timeline:has(.tour-stop) { padding-left: 0; }
+.timeline:has(.tour-stop)::before { left: 30px; top: 30px; bottom: 30px; opacity: .5; }
+
+.anteil { height: 5px; margin-top: 8px; border-radius: 4px; background: color-mix(in srgb, var(--border) 70%, transparent); overflow: hidden; }
+.anteil div { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--brand), var(--c-gruen)); }
+.kunde-card.inaktiv { opacity: .6; }
+.kunde-hero { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; color: #fff; border: 0 !important; padding: 18px !important;
+  background: radial-gradient(70% 90% at 110% -10%, rgba(233, 213, 164, .35), transparent 60%), linear-gradient(145deg, #062e2b, var(--brand-deep) 45%, var(--brand)) !important; box-shadow: 0 24px 44px -24px rgba(5, 42, 39, .9) !important; }
+.kunde-hero-av { flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 19px; font-size: 21px; font-weight: 800; color: #3a2c0c; background: linear-gradient(135deg, #f4e4bd, var(--gold)); box-shadow: 0 10px 20px -10px rgba(0, 0, 0, .6); }
+.kunde-hero .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kunde-hero small { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-hell); }
+.kunde-hero b { font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+.kunde-hero b i { font-style: normal; font-size: 14px; font-weight: 600; opacity: .75; margin-left: 2px; }
+.kunde-hero span:not(.kunde-hero-av) { font-size: 13px; color: rgba(255, 255, 255, .78); }
+.kunde-hero-knoepfe { display: flex; gap: 10px; width: 100%; }
+.kunde-hero-knoepfe .rund { flex: 1; height: 42px; border-radius: 14px; background: rgba(255, 255, 255, .12); box-shadow: none; }
+
+.mehr-hinweise summary { padding: 11px 0 4px; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); color: var(--brand); font-weight: 700; font-size: 14px; cursor: pointer; list-style: none; }
+.mehr-hinweise summary::-webkit-details-marker { display: none; }
+.mehr-hinweise[open] summary { display: none; }
+.card.next.mit-datum { align-items: center; }
+.card.next .grow b { font-size: 16px; }
+.kunde-hero-knoepfe .rund { display: flex; gap: 7px; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; color: #fff; }
+.kunde-hero-knoepfe .rund .ic { width: 17px; height: 17px; }
+.qa.kunde-qa { grid-template-columns: repeat(3, 1fr); }
