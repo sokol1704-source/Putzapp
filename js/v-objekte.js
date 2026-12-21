@@ -336,9 +336,13 @@ route('/kunden', async () => {
     <div class="mt">${data.customers.map((c) => {
       const objs = data.objects.filter((o) => o.kundeId === c.id);
       const offen = data.invoices.filter((i) => i.kundeId === c.id && i.status === 'offen');
-      return `<a class="card link" href="#/kunde/${c.id}">
-        <div class="row between"><b>👥 ${esc(c.name)}</b>${offen.length ? `<span class="badge warn">${money(offen.reduce((s, i) => s + restBetrag(i), 0))} offen</span>` : ''}</div>
+      const initialen = c.name.replace(/^(Hausverwaltung|HV|Immobilien(verwaltung)?|WEG)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+      return `<a class="card link obj-card kunde-card" href="#/kunde/${c.id}">
+        <span class="liste-av initialen">${esc(initialen)}</span>
+        <div class="grow">
+        <div class="row between"><b>${esc(c.name)}</b>${offen.length ? `<span class="badge warn">${money(offen.reduce((s, i) => s + restBetrag(i), 0))} offen</span>` : ''}</div>
         <div class="muted small">${objs.length} ${objs.length === 1 ? 'Haus' : 'Häuser'}${c.ansprechpartner ? ` · ${esc(c.ansprechpartner)}` : ''}</div>
+        </div>
       </a>`;
     }).join('') || '<div class="empty">Noch keine Auftraggeber.<br><span class="small">Lege zuerst die Hausverwaltung oder den Eigentümer an, danach das Haus.</span><br><a class="btn small mt" href="#/kunde/neu">+ Auftraggeber anlegen</a></div>'}</div>
   `);

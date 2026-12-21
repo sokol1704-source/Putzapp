@@ -14,8 +14,8 @@ android {
         applicationId "de.toths.reinigung"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 72
-        versionName "2.66"
+        versionCode 73
+        versionName "2.67"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Nur Prozessoren echter Handys, keine Emulator-Bibliotheken (x86) – spart rund 35 MB

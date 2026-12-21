@@ -73,6 +73,14 @@ route('/', async () => {
       </div>`;
     }).join('')}
   </div>` : '';
+  // Wochenstreifen: die nächsten 7 Tage mit Anzahl geplanter Häuser
+  const woche = Array.from({ length: 7 }, (_, i) => {
+    const dt = addDays(t, i);
+    const n = plan.filter((p) => p.objektId && (p.datum === dt || (i === 0 && p.datum < t))).length;
+    const d = new Date(dt + 'T12:00:00');
+    return `<a class="tag-chip ${i === 0 ? 'heute' : ''} ${n ? 'voll' : ''}" href="#/tour?datum=${dt}">
+      <small>${d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</small><b>${d.getDate()}</b><i>${n ? `${n}` : ''}</i></a>`;
+  }).join('');
   const hour = new Date().getHours();
   const greet = hour < 11 ? 'Guten Morgen' : hour < 17 ? 'Hallo' : 'Guten Abend';
   const firstName = (S.inhaber || '').split(' ')[0];
@@ -110,6 +118,7 @@ route('/', async () => {
       </div>
     </div>
     ${heuteKarte}
+    <div class="wochen-streifen">${woche}</div>
     ${hinweisKarte}
     ${fastLeer.length ? `<a class="card link shop-hint" href="#/material?tab=einkauf"><div class="row between"><b>🛒 ${fastLeer.length} ${fastLeer.length === 1 ? 'Sache' : 'Sachen'} fast leer</b><span class="muted">›</span></div>
       <div class="muted small">${esc(fastLeer.map((m) => m.name).join(', '))}</div></a>` : ''}

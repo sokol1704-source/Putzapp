@@ -3,7 +3,7 @@
 /* ---------- Rechnungen ---------- */
 const STATUS = { offen: ['offen', 'warn'], bezahlt: ['bezahlt', 'ok'], storniert: ['storniert', 'soft'] };
 
-function invoiceCard(i) {
+function invoiceCard(i, aktion = false) {
   const [label, cls] = STATUS[i.status];
   const overdue = i.status === 'offen' && i.faellig < today();
   const st = overdue ? 'ueber' : i.status;
@@ -13,6 +13,7 @@ function invoiceCard(i) {
     <div class="row between"><b>${esc(i.nummer)}</b><span class="badge ${overdue ? 'bad' : cls}">${overdue ? 'überfällig' : label}</span></div>
     <div class="row between small"><span class="muted">${esc(i.kunde.name)} · ${fmtDate(i.datum)}</span><b>${money(i.summe)}</b></div>
     ${i.objekte?.length ? `<div class="muted small">🏢 ${esc(i.objekte.map((o) => o.name).join(', '))}</div>` : ''}
+    ${aktion === true && i.status === 'offen' && !i.raten ? `<span class="mini-bezahlt" role="button" tabindex="0" data-bezahlt="${i.id}">✓ Als bezahlt markieren</span>` : ''}
     </div>
   </a>`;
 }
@@ -80,9 +81,10 @@ route('/rechnungen', async (_, q) => {
   const pctL = Math.min(100, (umsatz / KU_GRENZE_LAUFEND) * 100);
   const shown = invoices.filter((i) => filter === 'alle' || i.status === filter);
   const overdue = invoices.filter((i) => i.status === 'offen' && i.faellig < today());
-  render('Rechnungen', `
-    <a class="btn block" href="#/rechnung/neu">+ Rechnung erstellen</a>
-    <div class="card mt">
+  const offenAlle = invoices.filter((i) => i.status === 'offen');
+  const offenSumme = offenAlle.reduce((s, i) => s + restBetrag(i), 0);
+  const ueberSumme = overdue.reduce((s, i) => s + restBetrag(i), 0);
+  const grenze = `<div class="card mt">
       <div class="row between"><span>Einnahmen ${year}</span><b data-count="${umsatz}" data-money>${money(umsatz)}</b></div>
       <div class="muted small">Nach Zahlungseingang gezählt, so wie bei der Kleinunternehmergrenze (§ 19 UStG).</div>
       <div class="row between small mt"><span>Grenze für ${year + 1}</span><span>${money(umsatz)} von 25.000 €</span></div>
@@ -90,16 +92,37 @@ route('/rechnungen', async (_, q) => {
       <div class="row between small mt"><span>Grenze im laufenden Jahr</span><span>${money(umsatz)} von 100.000 €</span></div>
       <div class="bar"><div style="width:${pctL}%" class="${pctL > 80 ? 'warn' : ''}"></div></div>
       <div class="muted small mt">Vorjahr ${year - 1}: ${money(umsatzVJ)} – ${umsatzVJ <= KU_GRENZE_VORJAHR ? `unter 25.000 €, damit bist du ${year} Kleinunternehmer.` : `über 25.000 €, damit giltst du ${year} nicht mehr als Kleinunternehmer.`}</div>
+    </div>`;
+  render('Rechnungen', `
+    <a class="btn block" href="#/rechnung/neu">+ Rechnung erstellen</a>
+    <div class="kpi-grid mt inv-summen">
+      <a class="kpi" href="#/rechnungen?filter=offen"><span class="kpi-ic c-gold">${icon('euro')}</span><span class="kpi-label">Offen</span><b>${money(offenSumme)}</b><small>${offenAlle.length} Rechnung${offenAlle.length === 1 ? '' : 'en'}</small></a>
+      <a class="kpi ${overdue.length ? 'rot' : ''}" href="#/rechnungen?filter=offen"><span class="kpi-ic c-rot">${icon('alertCircle')}</span><span class="kpi-label">Überfällig</span><b>${money(ueberSumme)}</b><small>${overdue.length ? 'in der Rechnung „Erinnerung“ tippen' : 'alles im grünen Bereich'}</small></a>
     </div>
-    ${overdue.length ? `<div class="card hint">⏰ <b>${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} überfällig</b> – in der Rechnung auf „Erinnerung“ tippen.</div>` : ''}
     ${luecken.length ? `<div class="card hint danger-text">⚠️ <b>Lücken in der Rechnungsnummerierung</b>
       ${luecken.map((l) => `<div class="small mt">${esc(l.key)}: fehlt ${l.fehlend.map((n) => String(n).padStart(3, '0')).join(', ')}</div>`).join('')}
       <div class="small mt">Eine gelöschte Rechnung hinterlässt eine Lücke. Für die Buchhaltung solltest du sie erklären können, z. B. „Fehlerhafter Entwurf, nie versendet“. Bereits versendete Rechnungen besser stornieren statt löschen.</div></div>` : ''}
     <div class="seg mt">
       ${['alle', 'offen', 'bezahlt', 'storniert'].map((f) => `<a href="#/rechnungen?filter=${f}" class="${filter === f ? 'active' : ''}">${f[0].toUpperCase() + f.slice(1)}</a>`).join('')}
     </div>
-    <div class="mt">${shown.map(invoiceCard).join('') || (invoices.length ? '<div class="empty">Keine Rechnungen in dieser Auswahl.</div>' : '<div class="empty">Noch keine Rechnungen.<br><span class="small">Sie entstehen aus abgerechneten Einsätzen – am einfachsten über den Monatsabschluss.</span><br><a class="btn small mt" href="#/monatsabschluss">🧾 Zum Monatsabschluss</a></div>')}</div>
+    <div class="mt">${shown.map((i) => invoiceCard(i, true)).join('') || (invoices.length ? '<div class="empty">Keine Rechnungen in dieser Auswahl.</div>' : '<div class="empty">Noch keine Rechnungen.<br><span class="small">Sie entstehen aus abgerechneten Einsätzen – am einfachsten über den Monatsabschluss.</span><br><a class="btn small mt" href="#/monatsabschluss">🧾 Zum Monatsabschluss</a></div>')}</div>
+    <h3 class="section">Kleinunternehmergrenze</h3>
+    ${grenze}
   `, { tab: 'rechnungen', back: false });
+  onView('click', async (e) => {
+    const knopf = e.target.closest('[data-bezahlt]');
+    if (!knopf) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const inv = await DB.get('invoices', knopf.dataset.bezahlt);
+    if (!inv || !confirm(`${inv.nummer} über ${money(inv.summe)} als bezahlt markieren?`)) return;
+    Object.assign(inv, { status: 'bezahlt', bezahltAm: today() });
+    await DB.put('invoices', inv);
+    confetti();
+    vibrate([15, 60, 15]);
+    toast('🎉 Bezahlt – sehr gut!');
+    router();
+  });
 });
 
 function visitToPosition(v, o, prefix = '') {
