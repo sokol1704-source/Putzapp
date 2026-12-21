@@ -145,7 +145,7 @@ function confetti() {
 /* ---------- Stoppuhr-Knöpfe & Zeitanzeige ---------- */
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-start]');
-  if (btn) { e.preventDefault(); startTimer(btn.dataset.start, btn.dataset.termin || ''); return; }
+  if (btn) { e.preventDefault(); startTimer(btn.dataset.start, btn.dataset.termin || '').then(() => { if (!location.hash || location.hash === '#/') router(); }); return; }
   // Termin ohne Haus (Angebot vor Ort, Gespräch) direkt als erledigt markieren
   const done = e.target.closest('[data-done]');
   if (done) {
@@ -215,6 +215,32 @@ function setupBackButton() {
     App.exitApp();
   });
 }
+
+/* ---------- Schnell erfassen: Plus-Knopf mit Auswahl ---------- */
+const SCHNELL = [
+  ['checkSquare', 'Einsatz', '#/einsatz/neu', 'c-gruen'],
+  ['camera', 'Beleg', '#/ausgabe/neu', 'c-gold'],
+  ['truck', 'Fahrt', '#/fahrt/neu', 'c-blau'],
+  ['alert', 'Mangel', '#/mangel/neu', 'c-rot'],
+  ['calendar', 'Termin', '#/termin/neu', 'c-lila'],
+  ['fileEdit', 'Angebot', '#/angebot/neu', 'c-orange'],
+  ['snow', 'Winter', '#/winter/neu', 'c-cyan'],
+  ['receipt', 'Rechnung', '#/rechnung/neu', 'c-indigo'],
+];
+function schnellMenue() {
+  const huelle = document.createElement('div');
+  huelle.className = 'sheet-backdrop';
+  huelle.innerHTML = `<div class="sheet schnell">
+    <div class="sheet-griff"></div>
+    <h3>Schnell erfassen</h3>
+    <div class="schnell-grid">${SCHNELL.map(([ic, text, href, farbe]) => `<a href="${href}" class="${farbe}"><span>${icon(ic)}</span>${text}</a>`).join('')}</div>
+  </div>`;
+  const zu = () => { huelle.classList.add('closing'); setTimeout(() => huelle.remove(), 200); };
+  huelle.addEventListener('click', (e) => { if (e.target === huelle || e.target.closest('a')) zu(); });
+  document.body.appendChild(huelle);
+  vibrate(10);
+}
+$('#fab')?.addEventListener('click', schnellMenue);
 
 /* ---------- App-Sperre mit Fingerabdruck (nur Android) ---------- */
 const SPERRE_NACH_MS = 30000; // nach 30 Sekunden im Hintergrund wieder sperren

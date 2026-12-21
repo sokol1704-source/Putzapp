@@ -10,8 +10,10 @@ route('/objekte', async (_, q) => {
       const n = plan.find((p) => p.objektId === o.id);
       const mg = data.maengel.filter((m) => m.objektId === o.id && m.status !== 'erledigt').length;
       const w = effectiveWage(o, data.visits);
-      return `<a class="card link obj-card" href="#/objekt/${o.id}">
-        <div class="row between"><b>🏢 ${esc(objLabel(o))}</b>
+      return `<a class="card link obj-card ${n && n.datum <= today() ? 'faellig' : ''}" href="#/objekt/${o.id}">
+        <span class="liste-av">${icon('building')}</span>
+        <div class="grow">
+        <div class="row between"><b>${esc(objLabel(o))}</b>
           <span>${o.aktiv === false ? '<span class="badge soft">inaktiv</span>' : ''}${mg ? `<span class="badge bad">⚠️ ${mg}</span>` : ''}</span></div>
         <div class="muted small">${esc(objAddress(o))} · ${esc(kundeName(data.kmap, o.kundeId))}</div>
         <div class="row gap small mt">
@@ -20,6 +22,7 @@ route('/objekte', async (_, q) => {
           ${w && isMonthly(o) ? `<span class="badge ${wageClass(w.wage)}">≈ ${money(w.wage)}/Std.</span>` : ''}
         </div>
         ${n ? `<div class="small mt ${n.datum < today() ? 'danger-text' : ''}">Nächste Reinigung: ${esc(whenLabel(n.datum))}</div>` : ''}
+        </div>
       </a>`;
     }).join('') || (data.objects.length ? '<div class="empty">Keine Häuser gefunden.</div>' : '<div class="empty">Noch kein Haus angelegt.<br><span class="small">Ein Haus gehört zu einem Auftraggeber und bekommt den Reinigungsplan.</span><br><a class="btn small mt" href="#/objekt/neu">+ Haus anlegen</a></div>');
 

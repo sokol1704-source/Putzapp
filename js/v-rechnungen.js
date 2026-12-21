@@ -6,10 +6,14 @@ const STATUS = { offen: ['offen', 'warn'], bezahlt: ['bezahlt', 'ok'], storniert
 function invoiceCard(i) {
   const [label, cls] = STATUS[i.status];
   const overdue = i.status === 'offen' && i.faellig < today();
-  return `<a class="card link" href="#/rechnung/${i.id}">
+  const st = overdue ? 'ueber' : i.status;
+  return `<a class="card link inv-card st-${st}" href="#/rechnung/${i.id}">
+    <span class="liste-av">${icon(i.status === 'bezahlt' ? 'checkCircle' : overdue ? 'alertCircle' : 'receipt')}</span>
+    <div class="grow">
     <div class="row between"><b>${esc(i.nummer)}</b><span class="badge ${overdue ? 'bad' : cls}">${overdue ? 'überfällig' : label}</span></div>
     <div class="row between small"><span class="muted">${esc(i.kunde.name)} · ${fmtDate(i.datum)}</span><b>${money(i.summe)}</b></div>
     ${i.objekte?.length ? `<div class="muted small">🏢 ${esc(i.objekte.map((o) => o.name).join(', '))}</div>` : ''}
+    </div>
   </a>`;
 }
 

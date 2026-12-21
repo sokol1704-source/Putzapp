@@ -1512,3 +1512,61 @@ body:not([data-seite="start"]):not(.gescrollt) .topbar h1 { opacity: 0; }
 body:not([data-seite="start"]):not(.gescrollt) .topbar h1 { visibility: hidden; }
 body.gescrollt .topbar h1 { visibility: visible; }
 .seite-kopf + .form { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow-lg); border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
+
+/* =====================================================================
+   Design 7 – Schneller und schöner
+   Heute-Liste mit Start-Knopf, Plus-Knopf zum Schnell-Erfassen,
+   Listen mit farbigem Symbol und Statusfarbe.
+   ===================================================================== */
+.c-rot { --c: var(--c-rot); } .c-orange { --c: var(--c-orange); } .c-cyan { --c: var(--c-cyan); } .c-indigo { --c: var(--c-indigo); }
+
+/* Listen-Symbol links */
+.liste-av { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; color: var(--c, var(--brand)); background: color-mix(in srgb, var(--c, var(--brand)) 13%, transparent); }
+.liste-av .ic { width: 21px; height: 21px; color: currentColor; }
+.obj-card, .inv-card { display: flex !important; gap: 12px; align-items: flex-start; }
+.obj-card > .grow, .inv-card > .grow { min-width: 0; flex: 1; }
+.obj-card { --c: var(--c-gruen); }
+.obj-card.faellig { --c: var(--c-orange); }
+.inv-card.st-offen { --c: var(--c-gold); }
+.inv-card.st-bezahlt { --c: var(--c-gruen); }
+.inv-card.st-ueber { --c: var(--c-rot); }
+.inv-card.st-storniert { --c: var(--muted); opacity: .75; }
+.inv-card .row.between.small > b { font-size: 16px; font-weight: 800; color: var(--text); }
+
+/* Heute dran */
+.heute-liste > .row b { font-size: 17px; font-weight: 800; }
+.heute-zeile { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.heute-zeile:first-of-type { margin-top: 8px; }
+.heute-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--text); }
+.heute-info .grow { min-width: 0; display: flex; flex-direction: column; }
+.heute-info b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.heute-info small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heute-zeile .liste-av { --c: var(--c-gruen); }
+.heute-zeile.ueber .liste-av { --c: var(--c-rot); }
+.heute-zeile.ueber small { color: var(--c-rot); }
+.rund { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; color: #fff;
+  background: linear-gradient(135deg, #1bb3a4, var(--brand) 55%, var(--brand-deep)); box-shadow: 0 8px 16px -8px rgba(15, 118, 110, .9); transition: transform .18s var(--ease); }
+.rund.hell { background: var(--brand-soft); color: var(--brand); box-shadow: none; }
+.rund:active { transform: scale(.9); }
+.rund .ic { width: 20px; height: 20px; color: currentColor; }
+
+/* Plus-Knopf */
+.fab { position: fixed; z-index: 25; right: 18px; bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border: 0; border-radius: 20px; cursor: pointer; display: grid; place-items: center; color: #2e2309;
+  background: linear-gradient(135deg, #f4e4bd, var(--gold-hell) 35%, var(--gold)); box-shadow: 0 16px 30px -12px rgba(160, 120, 40, .85), inset 0 1px 0 rgba(255, 255, 255, .6); transition: transform .2s var(--ease); animation: rise .4s var(--ease) both; }
+.fab:active { transform: scale(.92) rotate(90deg); }
+.fab .ic { width: 28px; height: 28px; stroke-width: 2.4; color: currentColor; }
+body[data-seite="unter"] .fab, .timer-pill:not([hidden]) ~ .fab, body.gesperrt .fab { display: none; }
+@media print { .fab { display: none !important; } }
+.view { padding-bottom: 90px; }
+
+/* Schnell-Auswahl */
+.sheet.schnell { padding-top: 10px; }
+.sheet-griff { width: 40px; height: 5px; border-radius: 3px; margin: 0 auto 14px; background: var(--border); }
+.sheet.schnell h3 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0 4px 14px; }
+.schnell-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
+.schnell-grid a { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 6px 0; color: var(--text); font-size: 12.5px; font-weight: 700; border-radius: 16px; }
+.schnell-grid a:active { background: color-mix(in srgb, var(--c) 10%, transparent); }
+.schnell-grid span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; color: #fff;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--c) 78%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 75%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 18px -10px var(--c); }
+.schnell-grid .ic { width: 26px; height: 26px; color: currentColor; }

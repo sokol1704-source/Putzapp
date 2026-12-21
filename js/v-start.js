@@ -55,6 +55,24 @@ route('/', async () => {
   // Verträge, die vorbereitet, aber noch nicht vom Auftraggeber unterschrieben sind
   const unterschrieben = new Set((await DB.all('unterschriften')).map((u) => u.id));
   const vertragOffen = data.objects.filter((o) => o.aktiv !== false && o.vertrag && !unterschrieben.has(`vertrag_${o.id}_ag`));
+  // Heute fällige Häuser (inkl. überfällige) zum direkten Starten
+  const erledigtHeute = new Set(data.visits.filter((v) => v.datum === t).map((v) => v.objektId));
+  const heuteHaeuser = [...overdue, ...heute].filter((p) => p.objektId && data.omap[p.objektId] && !erledigtHeute.has(p.objektId))
+    .sort((a, b) => a.datum.localeCompare(b.datum) || (a.uhrzeit || '99').localeCompare(b.uhrzeit || '99'));
+  const heuteKarte = heuteHaeuser.length ? `<div class="card heute-liste">
+    <div class="row between"><b>Heute dran</b><a class="small" href="#/tour">Tour ›</a></div>
+    ${heuteHaeuser.map((p) => {
+      const o = data.omap[p.objektId];
+      const termin = p.type === 'termin' ? p.id : '';
+      const laeuft = S.timer?.objektId === o.id;
+      return `<div class="heute-zeile ${p.datum < t ? 'ueber' : ''}">
+        <a class="heute-info" href="#/objekt/${o.id}"><span class="liste-av">${icon('building')}</span>
+          <span class="grow"><b>${esc(objLabel(o))}</b><small>${p.datum < t ? esc(whenLabel(p.datum)) : p.uhrzeit ? `${esc(p.uhrzeit)} Uhr` : 'heute'} · ${esc(kundeName(data.kmap, o.kundeId))}</small></span></a>
+        ${laeuft ? '<span class="badge warn">läuft</span>' : `<button class="rund" type="button" data-start="${o.id}" data-termin="${termin}" aria-label="Start">${icon('play')}</button>`}
+        <a class="rund hell" href="#/einsatz/neu?objekt=${o.id}${termin ? `&termin=${termin}` : ''}" aria-label="Erledigt">${icon('check')}</a>
+      </div>`;
+    }).join('')}
+  </div>` : '';
   const hour = new Date().getHours();
   const greet = hour < 11 ? 'Guten Morgen' : hour < 17 ? 'Hallo' : 'Guten Abend';
   const firstName = (S.inhaber || '').split(' ')[0];
@@ -91,6 +109,7 @@ route('/', async () => {
         <a class="btn glass" href="#/einsatz/neu">🧽 Einsatz erfassen</a>
       </div>
     </div>
+    ${heuteKarte}
     ${hinweisKarte}
     ${fastLeer.length ? `<a class="card link shop-hint" href="#/material?tab=einkauf"><div class="row between"><b>🛒 ${fastLeer.length} ${fastLeer.length === 1 ? 'Sache' : 'Sachen'} fast leer</b><span class="muted">›</span></div>
       <div class="muted small">${esc(fastLeer.map((m) => m.name).join(', '))}</div></a>` : ''}
