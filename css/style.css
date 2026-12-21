@@ -1722,3 +1722,12 @@ details.grp.gefahr { --c: var(--c-rot); }
 .shop-item input[type="checkbox"]:checked { background: var(--c-gruen); border-color: var(--c-gruen); }
 .shop-item input[type="checkbox"]:checked::after { content: ''; width: 7px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: translateY(-1px) rotate(45deg); }
 #shopTotal { font-size: 16px; }
+
+/* Design 7f: Winterdienst, Fahrten, Ausgaben */
+.datum-kachel.blau { --c: var(--c-blau); }
+.datum-kachel.cyan { --c: var(--c-cyan); }
+.winter-proto { --c: var(--c-cyan); }
+.winter-btn { background: linear-gradient(135deg, #38bdf8, #0ea5c6 50%, #0369a1) !important; box-shadow: 0 12px 24px -12px rgba(14, 165, 198, .9) !important; }
+.betrag { font-size: 16px; font-weight: 800; white-space: nowrap; }
+.aus-card .row.between b:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aus-card.c-gruen, .aus-card.c-cyan, .aus-card.c-orange, .aus-card.c-lila, .aus-card.c-indigo, .aus-card.c-blau, .aus-card.c-gold, .aus-card.c-rot { color: var(--text); }

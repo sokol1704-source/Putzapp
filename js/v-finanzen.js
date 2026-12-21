@@ -4,6 +4,14 @@ const KATEGORIEN = ['Reinigungsmittel', 'Streumittel', 'Arbeitsmaterial & Gerät
 // Nur der berufliche Anteil zählt (z. B. Laptop zu 50 % privat genutzt)
 // Alt erfasste Fahrzeug-Kosten (Tanken, Werkstatt) zählen nicht – die km-Pauschale deckt sie ab
 const KFZ_KATEGORIE = 'Fahrzeug (Tanken, Werkstatt)';
+// Symbol und Farbe je Ausgaben-Kategorie
+const KAT_STIL = {
+  Reinigungsmittel: ['droplet', 'c-gruen'], Streumittel: ['snow', 'c-cyan'], 'Arbeitsmaterial & Geräte': ['package', 'c-orange'],
+  Arbeitskleidung: ['user', 'c-lila'], 'Computer, Handy & Software': ['smartphone', 'c-indigo'], 'Büromaterial & Porto': ['mail', 'c-blau'],
+  'Telefon & Internet': ['phone', 'c-blau'], Versicherungen: ['shield', 'c-gold'], Werbung: ['star', 'c-rot'], [KFZ_KATEGORIE]: ['truck', 'c-blau'],
+};
+const katSymbol = (k) => (KAT_STIL[k] || ['tag'])[0];
+const katFarbe = (k) => (KAT_STIL[k] || [0, 'c-gold'])[1];
 const betrieblich = (a) => Math.round((a.betrag * (100 - (Number(a.privat) || 0))) / 100);
 // Positionen der Anlage EÜR (Bezeichnungen des Formulars). Zeilennummern bitte im ELSTER-Formular des Steuerjahres prüfen.
 const EUER_POSITION = {
@@ -58,15 +66,24 @@ route('/ausgaben', async (_, q) => {
   const sum = list.reduce((s, a) => s + a.betrag, 0);
   const months = [...new Set(list.map((a) => a.datum.slice(0, 7)))];
   const omapA = Object.fromEntries((await DB.all('objects')).map((o) => [o.id, o]));
+  const ohneBeleg = list.filter((a) => !a.fotoAnzahl).length;
+  const proKat = {};
+  list.forEach((a) => { proKat[a.kategorie] = (proKat[a.kategorie] || 0) + betrieblich(a); });
+  const topKat = Object.entries(proKat).sort((x, y) => y[1] - x[1])[0];
   render('Ausgaben', `
-    <a class="btn block" href="#/ausgabe/neu">+ Ausgabe mit Beleg erfassen</a>
+    <a class="btn block" href="#/ausgabe/neu">📷 Beleg fotografieren & erfassen</a>
+    <div class="card haus-stats mt">
+      <div><small>Summe</small><b>${money(sum).replace(',00', '')}</b></div>
+      <div class="${ohneBeleg ? 'rot' : ''}"><small>Ohne Beleg</small><b>${ohneBeleg}</b></div>
+      <div><small>Meiste</small><b>${topKat ? esc(topKat[0].split(/[ ,&(]/)[0]) : '–'}</b></div>
+    </div>
     <div class="mt">${yearSeg('#/ausgaben', jahr, lastYears())}</div>
-    <div class="card mt"><div class="row between"><span>Ausgaben ${jahr}</span><b data-count="${sum}" data-money>${money(sum)}</b></div></div>
     ${months.map((m) => {
       const items = list.filter((a) => a.datum.startsWith(m));
-      return `<h3 class="section">${esc(monthLabel(m))} · ${money(items.reduce((s, a) => s + a.betrag, 0))}</h3>${items.map((a) => `<a class="card link" href="#/ausgabe/${a.id}">
-        <div class="row between"><b>${esc(a.beschreibung || a.kategorie)}</b><b>${money(betrieblich(a))}</b></div>
-        <div class="muted small">${fmtDate(a.datum)} · ${esc(a.kategorie)}${a.privat ? ` · ${a.privat} % privat (von ${money(a.betrag)})` : ''}${a.objektId && omapA[a.objektId] ? ` · 🏢 ${esc(objLabel(omapA[a.objektId]))}` : ''}${a.fotoAnzahl ? ' · 🧾 Beleg' : ' · <span class="danger-text">kein Beleg</span>'}</div></a>`).join('')}`;
+      return `<h3 class="section monat-kopf">${esc(monthLabel(m))}<span>${money(items.reduce((s, a) => s + a.betrag, 0))}</span></h3>${items.map((a) => `<a class="card link obj-card aus-card ${katFarbe(a.kategorie)}" href="#/ausgabe/${a.id}">
+        <span class="liste-av">${icon(katSymbol(a.kategorie))}</span><div class="grow">
+        <div class="row between"><b>${esc(a.beschreibung || a.kategorie)}</b><b class="betrag">${money(betrieblich(a))}</b></div>
+        <div class="muted small">${fmtDate(a.datum)} · ${esc(a.kategorie)}${a.privat ? ` · ${a.privat} % privat (von ${money(a.betrag)})` : ''}${a.objektId && omapA[a.objektId] ? ` · 🏢 ${esc(objLabel(omapA[a.objektId]))}` : ''}${a.fotoAnzahl ? ' · 🧾 Beleg' : ' · <span class="danger-text">kein Beleg</span>'}</div></div></a>`).join('')}`;
     }).join('') || '<div class="empty">Noch keine Ausgaben.<br><span class="small">Putzmittel, Streusalz, Werkzeug … mit Foto vom Kassenzettel erfassen.</span></div>'}
   `);
 });
@@ -140,17 +157,23 @@ route('/fahrten', async (_, q) => {
   const omap = Object.fromEntries(objects.map((o) => [o.id, o]));
   const list = all.filter((f) => yearOf(f.datum) === jahr).sort((a, b) => b.datum.localeCompare(a.datum));
   const km = list.reduce((s, f) => s + num(f.km), 0);
+  const letzte = all.slice().sort((a, b) => b.datum.localeCompare(a.datum))[0];
+  const wiederholen = letzte ? `#/fahrt/neu?km=${encodeURIComponent(String(letzte.km || ''))}&objekte=${(letzte.objektIds || []).join(',')}&zweck=${encodeURIComponent(letzte.zweck || '')}&ziel=${encodeURIComponent(letzte.ziel || '')}` : '';
   render('Fahrtenbuch', `
-    <a class="btn block" href="#/fahrt/neu">+ Fahrt eintragen</a>
-    <div class="mt">${yearSeg('#/fahrten', jahr, lastYears())}</div>
-    <div class="stats mt">
-      <div class="stat"><b data-count="${Math.round(km)}">${fmtNum(km)}</b><span>km in ${jahr}</span></div>
-      <div class="stat"><b data-count="${Math.round(km * KM_SATZ)}" data-money>${money(Math.round(km * KM_SATZ))}</b><span>absetzbar (0,30 €/km)</span></div>
+    <div class="quick">
+      <a class="btn" href="#/fahrt/neu">+ Fahrt eintragen</a>
+      ${letzte ? `<a class="btn ghost" href="${wiederholen}">↻ Letzte wiederholen</a>` : ''}
     </div>
+    <div class="card haus-stats mt">
+      <div><small>Kilometer</small><b>${fmtNum(Math.round(km))}</b></div>
+      <div><small>Absetzbar</small><b>${money(Math.round(km * KM_SATZ)).replace(',00', '')}</b></div>
+      <div><small>Fahrten</small><b>${list.length}</b></div>
+    </div>
+    <div class="mt">${yearSeg('#/fahrten', jahr, lastYears())}</div>
     ${list.some((f) => fahrtMaengel(f).length) ? `<div class="card hint mt">⚠️ <b>${list.filter((f) => fahrtMaengel(f).length).length} von ${list.length} Fahrten sind unvollständig.</b> Das Finanzamt verlangt Datum, km-Stand, Strecke, Zweck und Ziel.</div>` : (list.length ? `<div class="card ok-note mt">✓ Alle ${list.length} Fahrten in ${jahr} sind vollständig.</div>` : '')}
-    <div class="mt">${list.map((f) => `<a class="card link" href="#/fahrt/${f.id}">
-      <div class="row between"><b>${fmtDateLong(f.datum)}</b><b>${fmtNum(f.km)} km</b></div>
-      <div class="muted small">${esc(f.zweck)}${f.objektIds?.length ? ` · 🏢 ${esc(f.objektIds.map((id) => objLabel(omap[id])).join(', '))}` : f.ziel ? ` · ${esc(f.ziel)}` : ''}</div>${fahrtMaengel(f).length ? `<div class="danger-text small">⚠️ ${esc(fahrtMaengel(f).join(' · '))}</div>` : ''}</a>`).join('') || '<div class="empty">Noch keine Fahrten.<br><span class="small">Tipp: In der Tagestour mit einem Tipp eintragen.</span></div>'}</div>
+    <div class="mt">${list.map((f) => `<a class="card link mit-datum" href="#/fahrt/${f.id}">${datumKachel(f.datum, fahrtMaengel(f).length ? 'rot' : 'blau')}<div class="grow">
+      <div class="row between"><b>${esc(f.zweck || 'Fahrt')}</b><b class="betrag">${fmtNum(f.km)} km</b></div>
+      <div class="muted small">${money(Math.round(num(f.km) * KM_SATZ))}${f.objektIds?.length ? ` · 🏢 ${esc(f.objektIds.map((id) => objLabel(omap[id])).join(', '))}` : f.ziel ? ` · ${esc(f.ziel)}` : ''}</div>${fahrtMaengel(f).length ? `<div class="danger-text small">⚠️ ${esc(fahrtMaengel(f).join(' · '))}</div>` : ''}</div></a>`).join('') || '<div class="empty">Noch keine Fahrten.<br><span class="small">Tipp: In der Tagestour mit einem Tipp eintragen.</span></div>'}</div>
   `);
 });
 
@@ -161,7 +184,7 @@ async function fahrtForm(f, q) {
   const objects = (await DB.all('objects')).filter((o) => o.aktiv !== false || f?.objektIds?.includes(o.id)).sort((a, b) => objLabel(a).localeCompare(objLabel(b), 'de'));
   const isNew = !f;
   const pre = (q.objekte || '').split(',').filter(Boolean);
-  f = f || { datum: q.datum || today(), km: q.km || '', kmStart: '', kmEnde: '', zweck: pre.length ? 'Reinigungstour' : '', objektIds: pre };
+  f = f || { datum: q.datum || today(), km: q.km || '', kmStart: '', kmEnde: '', zweck: q.zweck || (pre.length ? 'Reinigungstour' : ''), ziel: q.ziel || '', objektIds: pre };
   render(isNew ? 'Fahrt eintragen' : 'Fahrt', `
     <form id="f" class="form">
       <label>Datum<input type="date" name="datum" value="${esc(f.datum)}"></label>

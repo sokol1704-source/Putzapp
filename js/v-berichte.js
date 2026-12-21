@@ -330,21 +330,30 @@ route('/winter', async (_, q) => {
   const season = q.saison || seasons[0];
   const list = data.winter.filter((w) => seasonOf(w.datum) === season).sort((a, b) => (b.datum + b.von).localeCompare(a.datum + a.von));
   const perObj = data.objects.filter((o) => o.winterAbrechnung && o.winterAbrechnung !== 'keiner' || list.some((w) => w.objektId === o.id));
+  const offenW = list.filter((w) => !w.rechnungId).length;
+  const stunden = list.reduce((s, w) => { if (!w.von || !w.bis) return s; const [a, b] = [w.von, w.bis].map((x) => { const [h, m] = x.split(':').map(Number); return h * 60 + m; }); return s + Math.max(0, b - a); }, 0) / 60;
   render('Winterdienst', `
     <a class="btn block winter-btn" href="#/winter/neu">❄️ Einsatz eintragen</a>
+    <div class="card haus-stats mt">
+      <div><small>Einsätze</small><b>${list.length}</b></div>
+      <div><small>Stunden</small><b>${fmtNum(Math.round(stunden * 10) / 10)}</b></div>
+      <div class="${offenW ? 'rot' : ''}"><small>Nicht abger.</small><b>${offenW}</b></div>
+    </div>
+    <div id="weather"></div>
     <div class="seg mt">${seasons.slice(0, 3).map((s) => `<a href="#/winter?saison=${encodeURIComponent(s)}" class="${s === season ? 'active' : ''}">Saison ${s}</a>`).join('')}</div>
     ${perObj.length ? `<h3 class="section">Protokolle</h3>${perObj.map((o) => {
       const n = list.filter((w) => w.objektId === o.id).length;
-      return `<a class="card link" href="#/winter/protokoll/${o.id}?saison=${encodeURIComponent(season)}"><div class="row between"><b>🏢 ${esc(objLabel(o))}</b><span class="badge">${n} Einsätze</span></div>
-        <div class="muted small">Räum- & Streuprotokoll ansehen / drucken</div></a>`;
+      return `<a class="card link obj-card winter-proto" href="#/winter/protokoll/${o.id}?saison=${encodeURIComponent(season)}"><span class="liste-av">${icon('file')}</span><div class="grow"><div class="row between"><b>${esc(objLabel(o))}</b><span class="badge">${n} Einsätze</span></div>
+        <div class="muted small">Räum- & Streuprotokoll ansehen / drucken</div></div></a>`;
     }).join('')}` : '<p class="muted small mt">Tipp: Beim Haus unter „Winterdienst“ einstellen, ob du ihn pro Einsatz abrechnest.</p>'}
     <h3 class="section">Einsätze</h3>
-    ${list.map((w) => `<a class="card link" href="#/winter/${w.id}">
-      <div class="row between"><b>❄️ ${esc(objLabel(data.omap[w.objektId]))}</b>${w.rechnungId ? '<span class="badge ok">abgerechnet</span>' : ''}</div>
-      <div class="muted small">${fmtDateLong(w.datum)} · ${esc(w.von)}${w.bis ? `–${esc(w.bis)}` : ''} Uhr · ${esc(w.wetter)}</div>
+    ${list.map((w) => `<a class="card link mit-datum" href="#/winter/${w.id}">${datumKachel(w.datum, w.rechnungId ? 'ok' : 'cyan')}<div class="grow">
+      <div class="row between"><b>${esc(objLabel(data.omap[w.objektId]))}</b>${w.rechnungId ? '<span class="badge ok">abgerechnet</span>' : ''}</div>
+      <div class="muted small">${esc(w.von)}${w.bis ? `–${esc(w.bis)}` : ''} Uhr · ${esc(w.wetter)}</div>
       <div class="small">${esc((w.massnahmen || []).join(', '))}${w.streumittel ? ` · ${esc(w.streumittel)}` : ''}</div>
-    </a>`).join('') || '<div class="empty">Noch keine Einsätze in dieser Saison.</div>'}
+    </div></a>`).join('') || '<div class="empty">Noch keine Einsätze in dieser Saison.</div>'}
   `);
+  fillWeatherCard($('#weather'), data.objects);
 });
 
 route('/winter/neu', (_, q) => winterForm(null, q));
