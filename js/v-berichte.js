@@ -127,10 +127,15 @@ route('/objekt/:id/aushang', async ({ id }) => {
 const ORTE = ['Hauseingang', 'Treppenhaus EG', 'Treppenhaus 1. OG', 'Treppenhaus 2. OG', 'Treppenhaus 3. OG', 'Treppenhaus 4. OG', 'Keller', 'Dachboden', 'Aufzug', 'Mülltonnenplatz', 'Außenbereich', 'Tiefgarage'];
 
 function mangelCard(m, data) {
-  return `<a class="card link mangel ${m.dringend && m.status !== 'erledigt' ? 'urgent' : ''}" href="#/mangel/${m.id}">
-    <div class="row between"><b>${m.dringend ? '🚨' : '⚠️'} ${esc(m.text.split('\n')[0].slice(0, 60))}</b>
+  const st = m.status === 'erledigt' ? 'behoben' : m.dringend ? 'dringend' : m.gemeldetAm ? 'gemeldet' : 'neu';
+  return `<a class="card link mangel obj-card mg-${st}" href="#/mangel/${m.id}">
+    <span class="liste-av">${icon(st === 'behoben' ? 'checkCircle' : st === 'dringend' ? 'zap' : st === 'gemeldet' ? 'mail' : 'alert')}</span>
+    <div class="grow">
+    <div class="row between"><b>${esc(m.text.split('\n')[0].slice(0, 60))}</b>
       ${m.status === 'erledigt' ? '<span class="badge ok">behoben</span>' : m.gemeldetAm ? '<span class="badge">gemeldet</span>' : '<span class="badge warn">neu</span>'}</div>
     <div class="muted small">🏢 ${esc(objLabel(data.omap[m.objektId]))} · ${esc(m.ort)} · ${fmtDate(m.datum)}${m.fotoAnzahl ? ` · 📷 ${m.fotoAnzahl}` : ''}${m.status !== 'erledigt' && daysBetween(m.datum, today()) >= NACHFASS_TAGE ? ` · ⏰ seit ${daysBetween(m.datum, today())} Tagen offen` : ''}</div>
+    ${m.status !== 'erledigt' ? `<span class="mini-bezahlt" role="button" tabindex="0" data-behoben="${m.id}">✓ Behoben</span>` : ''}
+    </div>
   </a>`;
 }
 
@@ -138,14 +143,30 @@ route('/maengel', async (_, q) => {
   const data = await loadAll();
   const filter = q.filter || 'offen';
   const list = data.maengel.filter((m) => (filter === 'offen' ? m.status !== 'erledigt' : m.status === 'erledigt')).sort((a, b) => b.datum.localeCompare(a.datum));
+  const nOffen = data.maengel.filter((m) => m.status !== 'erledigt').length;
+  const nBehoben = data.maengel.length - nOffen;
   render('Mängel', `
     <a class="btn block" href="#/mangel/neu">+ Mangel melden</a>
     <div class="seg mt">
-      <a href="#/maengel?filter=offen" class="${filter === 'offen' ? 'active' : ''}">Offen</a>
-      <a href="#/maengel?filter=erledigt" class="${filter === 'erledigt' ? 'active' : ''}">Behoben</a>
+      <a href="#/maengel?filter=offen" class="${filter === 'offen' ? 'active' : ''}">Offen${nOffen ? ` (${nOffen})` : ''}</a>
+      <a href="#/maengel?filter=erledigt" class="${filter === 'erledigt' ? 'active' : ''}">Behoben${nBehoben ? ` (${nBehoben})` : ''}</a>
     </div>
     <div class="mt">${list.map((m) => mangelCard(m, data)).join('') || `<div class="empty">${filter === 'offen' ? 'Keine offenen Mängel 👍' : 'Noch nichts behoben.'}</div>`}</div>
   `);
+  onView('click', async (e) => {
+    const knopf = e.target.closest('[data-behoben]');
+    if (!knopf) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const m = await DB.get('maengel', knopf.dataset.behoben);
+    if (!m) return;
+    m.status = 'erledigt';
+    m.erledigtAm = today();
+    await DB.put('maengel', m);
+    vibrate(15);
+    toast('✓ Als behoben markiert');
+    router();
+  });
 });
 
 route('/mangel/neu', (_, q) => mangelForm(null, q));

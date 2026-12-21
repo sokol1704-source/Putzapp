@@ -1692,3 +1692,33 @@ details.grp > summary .ic:first-child, details.grp > summary > span:first-child 
 .view > details.grp:nth-of-type(5) { --c: var(--c-indigo); }
 .form details.grp { --c: var(--c-gruen); }
 details.grp.gefahr { --c: var(--c-rot); }
+
+/* Design 7e: Angebote, Mängel, Material */
+.ang-card.st-offen { --c: var(--c-orange); }
+.ang-card.st-angenommen { --c: var(--c-gruen); }
+.ang-card.st-abgelehnt { --c: var(--muted); }
+.ang-card.st-abgelehnt { opacity: .8; }
+.ang-card.nachfassen { box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-rot) 35%, transparent), var(--shadow) !important; }
+.auswertung-grp > summary { font-size: 15px; }
+
+.card.mangel { border-left: 0 !important; }
+.mangel.mg-neu { --c: var(--c-orange); }
+.mangel.mg-gemeldet { --c: var(--c-blau); }
+.mangel.mg-dringend { --c: var(--c-rot); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-rot) 30%, transparent), var(--shadow) !important; }
+.mangel.mg-behoben { --c: var(--c-gruen); opacity: .85; }
+.mangel.mg-dringend .liste-av { color: #fff; background: linear-gradient(140deg, #fb7185, var(--c-rot)); }
+
+/* Material: Karten mit farbiger Kante je Füllstand, Einkaufsliste mit runden Haken */
+.card.mat { position: relative; overflow: hidden; }
+.card.mat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c-gruen); }
+.card.mat.low::before { background: var(--c-rot); }
+.card.mat.low { border-left: 0 !important; }
+.hbar { height: 8px !important; border-radius: 8px !important; }
+.hbar span { border-radius: 8px !important; }
+.stepper { gap: 6px; }
+.stepper .icon-btn { width: 36px; height: 36px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); font-size: 20px; font-weight: 800; border: 0; }
+.stepper b { min-width: 30px; text-align: center; font-size: 17px; }
+.shop-item input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; width: 28px; height: 28px; margin: 0; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; transition: background .2s, border-color .2s; }
+.shop-item input[type="checkbox"]:checked { background: var(--c-gruen); border-color: var(--c-gruen); }
+.shop-item input[type="checkbox"]:checked::after { content: ''; width: 7px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: translateY(-1px) rotate(45deg); }
+#shopTotal { font-size: 16px; }

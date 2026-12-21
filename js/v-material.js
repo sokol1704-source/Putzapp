@@ -84,7 +84,14 @@ route('/material', async (_, q) => {
     </div>`;
   };
 
+  const lagerwert = items.reduce((s, m) => s + num(m.bestand) * (m.preis || 0), 0);
+  const knapp = items.filter((m) => !isLow(m) && tageBisLeer(m) < 21).length;
   render('Material', `
+    ${items.length ? `<div class="card haus-stats">
+      <div class="${einkauf.length ? 'rot' : ''}"><small>Fast leer</small><b>${einkauf.length}</b></div>
+      <div><small>Bald knapp</small><b>${knapp}</b></div>
+      <div><small>Lagerwert</small><b>${lagerwert ? money(Math.round(lagerwert / 100) * 100).replace(',00', '') : '–'}</b></div>
+    </div>` : ''}
     <div class="seg">
       <a href="#/material?tab=einkauf" class="${tab === 'einkauf' ? 'active' : ''}">🛒 Einkaufsliste${einkauf.length ? ` (${einkauf.length})` : ''}</a>
       <a href="#/material?tab=lager" class="${tab === 'lager' ? 'active' : ''}">📦 Lager (${items.length})</a>
@@ -97,7 +104,7 @@ route('/material', async (_, q) => {
     ` : `
       <p class="muted small mt">Tippe auf ein Material, um es zu ändern oder zu löschen. Mit − und + passt du den Bestand an.</p>
       <div class="row3 mt"><a class="btn" href="#/material/neu">+ Material</a><button class="btn ghost" id="scan">📷 Scannen</button>${items.length ? '' : '<button class="btn ghost" id="vorlagen">📋 Vorlagen</button>'}</div>
-      ${MAT_KATEGORIEN.map((k) => { const list = items.filter((m) => m.kategorie === k); return list.length ? `<h3 class="section">${esc(k)}</h3>${list.map(stockCard).join('')}` : ''; }).join('')}
+      ${MAT_KATEGORIEN.map((k) => { const list = items.filter((m) => m.kategorie === k); return list.length ? `<h3 class="section monat-kopf">${esc(k)}<span>${list.length}</span></h3>${list.map(stockCard).join('')}` : ''; }).join('')}
       ${items.length ? '<p class="muted small">Mit − und + korrigierst du den Bestand. Der Verbrauch pro Reinigung bzw. Winter-Einsatz wird beim Speichern automatisch abgezogen.</p>'
         : '<div class="empty">Noch kein Material angelegt.<br><span class="small">Mit „Vorlagen laden“ bekommst du eine typische Grundausstattung für die Treppenhausreinigung.</span></div>'}
     `}

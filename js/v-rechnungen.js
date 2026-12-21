@@ -572,7 +572,7 @@ const schaetzeDauer = (etagen, eing, anzahlOptionen) => Math.round(etagen * eing
 // Monatspreis, den der Kunde tatsächlich gewählt hat (bei zwei Varianten)
 const angebotPreis = (a) => (a.angenommeneVariante === 'B' && a.varianteB ? a.varianteB.monatspreis : a.monatspreis);
 
-route('/angebote', async () => {
+route('/angebote', async (_, q) => {
   const angebote = await DB.all('angebote');
   angebote.sort((a, b) => b.nummer.localeCompare(a.nummer));
   // Auswertung: Annahmequote, Preis je Etage bei angenommenen und abgelehnten Angeboten, Ablehnungsgründe
@@ -591,26 +591,41 @@ route('/angebote', async () => {
   const tipp = pG && pV && pV > pG * 1.15
     ? `Abgelehnte Angebote lagen im Schnitt ${Math.round((pV / pG - 1) * 100)} % über den angenommenen.`
     : (gruende['Zu teuer'] || 0) >= 2 && gruende['Zu teuer'] >= verloren.length / 2 ? 'Die meisten Absagen waren „zu teuer“ – prüfe deinen Preis je Etage.' : '';
+  const offeneA = angebote.filter((a) => a.status === 'offen');
+  const filter = q.filter || (offeneA.length ? 'offen' : 'alle');
+  const gezeigt = angebote.filter((a) => filter === 'alle' || a.status === filter);
+  const nachfassen = offeneA.filter(angebotNachfassen).length;
   render('Angebote', `
     <a class="btn block" href="#/angebot/neu">+ Angebot berechnen</a>
-    ${angebote.length ? `<div class="card mt">
-      <b>📊 Auswertung</b>
-      <div class="row between small mt"><span>Angebote gesamt</span><b>${angebote.length}</b></div>
+    ${angebote.length ? `<div class="card haus-stats mt">
+      <div><small>Offen</small><b>${offeneA.length}</b></div>
+      <div><small>Quote</small><b>${quote != null ? `${quote} %` : '–'}</b></div>
+      <div><small>Ø je Etage</small><b>${pG != null ? money(pG).replace(',00', '') : '–'}</b></div>
+    </div>
+    ${nachfassen ? `<div class="card hint">⏰ <b>${nachfassen} Angebot${nachfassen === 1 ? '' : 'e'}</b> warten auf deine Nachfrage.</div>` : ''}
+    <details class="card grp auswertung-grp"><summary>📊 Auswertung</summary><div class="grp-body">
+      <div class="row between small"><span>Angebote gesamt</span><b>${angebote.length}</b></div>
       <div class="row between small"><span>Annahmequote</span><b>${quote != null ? `${quote} % (${gewonnen.length} von ${entschieden})` : 'noch keine Entscheidung'}</b></div>
       <div class="row between small"><span>Ø je Etage und Monat – angenommen</span><b>${pG != null ? money(pG) : '–'}</b></div>
       <div class="row between small"><span>Ø je Etage und Monat – abgelehnt</span><b>${pV != null ? money(pV) : '–'}</b></div>
       ${verloren.length ? `<div class="small mt">Absagegründe: ${Object.entries(gruende).sort((x, y) => y[1] - x[1]).map(([g, n]) => `${esc(g)} ${n}×`).join(' · ')}</div>` : ''}
       ${tipp ? `<div class="small mt">💡 ${tipp}</div>` : ''}
+    </div></details>
+    <div class="seg">
+      ${[['offen', 'Offen'], ['angenommen', 'Zusage'], ['abgelehnt', 'Absage'], ['alle', 'Alle']].map(([f, t]) => `<a href="#/angebote?filter=${f}" class="${filter === f ? 'active' : ''}">${t}</a>`).join('')}
     </div>` : ''}
-    <div class="mt">${angebote.map((a) => {
+    <div class="mt">${gezeigt.map((a) => {
       const [label, cls] = ANGEBOT_STATUS[a.status];
-      return `<a class="card link" href="#/angebot/${a.id}">
+      return `<a class="card link obj-card ang-card st-${a.status} ${angebotNachfassen(a) ? 'nachfassen' : ''}" href="#/angebot/${a.id}">
+        <span class="liste-av">${icon(a.status === 'angenommen' ? 'checkCircle' : a.status === 'abgelehnt' ? 'x' : 'fileEdit')}</span>
+        <div class="grow">
         <div class="row between"><b>${esc(a.nummer)}</b><span class="badge ${cls}">${label}${a.ablehnGrund && a.status === 'abgelehnt' ? ` · ${esc(a.ablehnGrund)}` : ''}</span></div>
         <div class="row between small"><span class="muted">${esc(a.empfaenger.name)} · 🏢 ${esc(a.objekt.strasse)}</span><b>${money(angebotPreis(a))}/Monat</b></div>
         ${a.varianteB && a.status === 'offen' ? `<div class="muted small">oder ${money(a.varianteB.monatspreis)}/Monat (${RHYTHMEN[a.varianteB.intervallTage]})</div>` : ''}
         ${angebotNachfassen(a) ? `<div class="danger-text small">⏰ ohne Antwort seit ${daysBetween(a.datum, today())} Tagen · ${(a.nachfassStufe || 0) + 1}. Nachfrage fällig</div>` : ''}
+        </div>
       </a>`;
-    }).join('') || `<div class="empty">Noch keine Angebote.<br><span class="small">Mit dem Rechner kalkulierst du in einer Minute einen fairen Monatspreis.</span></div>`}</div>
+    }).join('') || (angebote.length ? '<div class="empty">Keine Angebote in dieser Auswahl.</div>' : '') || `<div class="empty">Noch keine Angebote.<br><span class="small">Mit dem Rechner kalkulierst du in einer Minute einen fairen Monatspreis.</span></div>`}</div>
   `);
 });
 

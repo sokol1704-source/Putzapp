@@ -275,7 +275,7 @@ const anzahl = (p, store) => p.evaluate((s) => DB.all(s).then((r) => r.length), 
   const abg = await p.evaluate(async (id) => DB.get('angebote', id), angId);
   if (abg.status !== 'abgelehnt' || abg.ablehnGrund !== 'Zu teuer') report.push(`Angebot ablehnen: ${abg.status}/${abg.ablehnGrund}`);
   await geh('/angebote');
-  const listTxt = await p.evaluate(() => document.body.innerText);
+  const listTxt = await p.evaluate(() => { document.querySelectorAll('details').forEach((d) => { d.open = true; }); return document.body.innerText; });
   if (!listTxt.includes('Annahmequote') || !listTxt.includes('Zu teuer 1×')) report.push('Angebote: Auswertung fehlt');
   else ok.push('Angebot abgelehnt mit Grund, Auswertung zeigt Annahmequote und Absagegründe');
 
