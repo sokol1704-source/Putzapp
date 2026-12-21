@@ -461,15 +461,28 @@ route('/rechnung/:id', async ({ id }) => {
   const [label, cls] = STATUS[inv.status];
   const overdue = inv.status === 'offen' && inv.faellig < today();
   const bezahlteRaten = inv.raten ? inv.raten.filter((r) => r.bezahltAm).length : 0;
+  const tageBis = daysBetween(today(), inv.faellig);
+  const st = inv.status === 'storniert' ? 'storniert' : inv.status === 'bezahlt' ? 'bezahlt' : overdue ? 'ueber' : 'offen';
+  const frist = st === 'bezahlt' ? `Bezahlt${inv.bezahltAm ? ` am ${fmtDate(inv.bezahltAm)}` : ''}` : st === 'storniert' ? 'Storniert'
+    : overdue ? `Seit ${-tageBis} Tag${tageBis === -1 ? '' : 'en'} überfällig` : tageBis === 0 ? 'Heute fällig' : `Fällig in ${tageBis} Tag${tageBis === 1 ? '' : 'en'} · ${fmtDate(inv.faellig)}`;
   render(inv.nummer, `
+    <div class="card inv-hero st-${st} no-print">
+      <span class="inv-hero-ic">${icon(st === 'bezahlt' ? 'checkCircle' : st === 'ueber' ? 'alertCircle' : 'receipt')}</span>
+      <div class="grow">
+        <small>${esc(inv.kunde.name)}</small>
+        <b>${money(inv.summe)}</b>
+        <span class="inv-frist">${frist}</span>
+        ${inv.raten ? `<div class="bar mt"><div style="width:${(bezahlteRaten / inv.raten.length) * 100}%"></div></div><small>${bezahlteRaten} von ${inv.raten.length} Raten bezahlt · offen ${money(restBetrag(inv))}</small>` : ''}
+      </div>
+    </div>
     <div class="card no-print">
       <div class="row between"><span>Status</span><span class="badge ${overdue ? 'bad' : cls}">${overdue ? `überfällig seit ${fmtDate(inv.faellig)}` : label}${inv.raten ? ` · ${bezahlteRaten} von ${inv.raten.length} Raten` : ''}${inv.bezahltAm && !inv.raten ? ` am ${fmtDate(inv.bezahltAm)}` : ''}</span></div>
       ${inv.raten ? `<div class="mt">${inv.raten.map((r) => `<div class="row between small mt"><span>Rate ${r.nr} · fällig ${fmtDate(r.faellig)} · <b>${money(r.betrag)}</b></span>
         <button class="btn small ${r.bezahltAm ? 'ghost' : ''}" data-rate="${r.nr}">${r.bezahltAm ? `✓ ${fmtDate(r.bezahltAm)} · rückgängig` : '✓ bezahlt'}</button></div>`).join('')}</div>` : ''}
       <div class="quick">
+        ${inv.raten ? '' : inv.status === 'offen' ? '<button class="btn gruen" id="paid">✓ Bezahlt</button>' : ''}
         <button class="btn" id="sendPdf">📤 Als PDF senden</button>
         <button class="btn ghost" id="print">🖨️ Drucken</button>
-        ${inv.raten ? '' : inv.status === 'offen' ? '<button class="btn ghost" id="paid">✓ Bezahlt</button>' : ''}
         ${inv.raten ? '' : inv.status === 'bezahlt' ? '<button class="btn ghost" id="unpaid">Wieder offen</button>' : ''}
         ${overdue ? `<button class="btn ghost" id="remind">${inv.mahnstufe ? `📨 ${inv.mahnstufe + 1}. Mahnung` : '⏰ Erinnerung'}</button>` : ''}
       </div>

@@ -56,13 +56,16 @@ route('/monatsabschluss', async (_, q) => {
   const vorStart = S.betriebsstart && m < S.betriebsstart.slice(0, 7);
   render('Monatsabschluss', `
     ${vorStart ? `<div class="card hint">📅 Dein Betrieb startet am <b>${fmtDate(S.betriebsstart)}</b>. Für ${esc(monthLabel(m))} gibt es noch nichts abzurechnen.</div>` : ''}
-    <div class="card month-head">
+    <div class="card month-head monat-hero">
       <div class="row between">
         <a class="icon-btn" href="#/monatsabschluss?monat=${prev}" aria-label="Vormonat">‹</a>
         <b>${esc(monthLabel(m))}</b>
         <a class="icon-btn" href="#/monatsabschluss?monat=${next}" aria-label="Nächster Monat">›</a>
       </div>
-      <div class="bar"><div style="width:${total ? (done / total) * 100 : 0}%"></div></div>
+      <div class="hero-ring monat-ring" style="--p:${total ? Math.round((done / total) * 100) : 0}">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="ring-bg"/><circle cx="32" cy="32" r="27" class="ring-fg" pathLength="100"/></svg>
+        <div><b>${done}<small>/${total}</small></b><span>erstellt</span></div>
+      </div>
       <div class="muted small">${total ? `${done} von ${total} Rechnungen erstellt` : 'Für diesen Monat ist nichts abzurechnen.'}${ready ? ` · <b>${ready} ${ready === 1 ? 'fehlt' : 'fehlen'} noch</b>` : ''}</div>
     </div>
     ${ohneBeleg ? `<a class="card hint" href="#/ausgaben">🧾 <b>${ohneBeleg} Ausgabe${ohneBeleg === 1 ? '' : 'n'}</b> ohne Belegfoto in diesem Monat.</a>` : ''}
@@ -74,7 +77,7 @@ route('/monatsabschluss', async (_, q) => {
           <button class="btn small ${r.bezahltAm ? 'ghost' : ''}" data-rate-inv="${inv.id}" data-rate-nr="${r.nr}">${r.bezahltAm ? 'rückgängig' : '✓ bezahlt'}</button></div>
       </div>`).join('')}` : ''}
     ${rows.map((r) => `<div class="card abschluss ${r.status}">
-      <div class="row between"><b>👥 ${esc(r.c.name)}</b>
+      <div class="row between"><b><span class="abschluss-punkt"></span>${esc(r.c.name)}</b>
         ${r.status === 'done' ? '<span class="badge ok">✓ erstellt</span>' : r.status === 'ready' ? '<span class="badge warn">offen</span>' : '<span class="badge soft">nichts zu tun</span>'}</div>
       <div class="muted small">${!r.monatlich.length ? 'Jährliche Abrechnung' : r.pauschal ? 'Monatspauschale' : 'Nach Stunden'}${r.visits.length ? ` · ${r.visits.length} Einsatz${r.visits.length === 1 ? '' : 'e'}` : ''}${r.winter.length ? ` · ❄️ ${r.winter.length} Winter` : ''} · ${r.objs.map((o) => esc(objLabel(o))).join(', ')}</div>
       ${r.rechnung ? `<div class="small mt">Rechnung ${esc(r.rechnung.nummer)} · ${money(r.rechnung.summe)}</div>` : ''}

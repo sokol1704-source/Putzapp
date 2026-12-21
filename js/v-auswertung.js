@@ -195,11 +195,11 @@ route('/auswertung', async (_, q) => {
 
     <h3 class="section">Was bringt welches Haus?</h3>
     <p class="muted small">Fahrtkosten kommen aus dem Fahrtenbuch. Material und Streumittel werden nach Arbeitsstunden bzw. Wintereinsätzen auf die Häuser verteilt.</p>
-    ${a.houses.map((r) => {
+    ${a.houses.map((r, rang) => {
       const need = r.wage != null && r.wage < 2500 && isMonthly(r.o) && r.hoursPerMonth ? Math.ceil((r.hoursPerMonth * 2500) / 500) * 500 : 0;
       const cls = r.wage != null ? wageClass(r.wage) : '';
       return `<a class="card link wage-row" href="#/objekt/${r.o.id}">
-        <div class="row between"><b>🏢 ${esc(objLabel(r.o))}</b><b>${r.wage != null ? `${money(r.wage)}/Std.` : '–'}</b></div>
+        <div class="row between"><b><span class="rang r${rang + 1}">${rang + 1}</span>${esc(objLabel(r.o))}</b><b>${r.wage != null ? `${money(r.wage)}/Std.` : '–'}</b></div>
         <div class="wbar"><span class="${cls}" style="width:${r.wage ? Math.min(100, (r.wage / maxWage) * 100) : 0}%"></span><i style="left:${(2500 / maxWage) * 100}%" title="Ziel 25 €/Std."></i></div>
         <div class="muted small">${money(r.umsatz)} berechnet · ${r.count} Einsätze · ${fmtNum(r.hours)} Std.${cls ? ` · <span class="st ${cls}">${cls === 'ok' ? '✓ gut' : cls === 'warn' ? '◐ geht so' : '✕ zu niedrig'}</span>` : ''}</div>
         ${r.fahrt || r.material ? `<div class="small mt">Nach Kosten: <b>${money(r.ergebnis)}</b>${r.wageNetto != null ? ` · <b>${money(r.wageNetto)}/Std.</b>` : ''}</div>

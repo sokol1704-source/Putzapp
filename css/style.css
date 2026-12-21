@@ -1731,3 +1731,41 @@ details.grp.gefahr { --c: var(--c-rot); }
 .betrag { font-size: 16px; font-weight: 800; white-space: nowrap; }
 .aus-card .row.between b:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aus-card.c-gruen, .aus-card.c-cyan, .aus-card.c-orange, .aus-card.c-lila, .aus-card.c-indigo, .aus-card.c-blau, .aus-card.c-gold, .aus-card.c-rot { color: var(--text); }
+
+/* Design 7g: Rechnung, Monatsabschluss, Auswertung */
+.inv-hero { --c: var(--c-gold); display: flex; gap: 14px; align-items: flex-start; color: #fff; border: 0 !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c) 50%, color-mix(in srgb, var(--c) 70%, #000)) !important; box-shadow: 0 20px 40px -22px var(--c) !important; }
+.inv-hero.st-bezahlt { --c: #0f9f8f; }
+.inv-hero.st-ueber { --c: #e0475b; }
+.inv-hero.st-storniert { --c: #6b7680; }
+.inv-hero-ic { flex: none; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: rgba(255, 255, 255, .2); }
+.inv-hero-ic .ic { width: 26px; height: 26px; color: #fff; }
+.inv-hero .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.inv-hero small { font-size: 13px; font-weight: 600; opacity: .9; }
+.inv-hero b { font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+.inv-frist { align-self: flex-start; margin-top: 6px; padding: 4px 10px; border-radius: 10px; background: rgba(255, 255, 255, .2); font-size: 13px; font-weight: 700; }
+.inv-hero .bar { background: rgba(255, 255, 255, .25); }
+.inv-hero .bar div { background: #fff !important; }
+.btn.gruen { background: linear-gradient(135deg, #34d399, #0f9f8f 50%, #0b6b60) !important; color: #fff; }
+
+.monat-hero { position: relative; color: #fff; border: 0 !important; padding: 18px !important; text-align: center;
+  background: radial-gradient(70% 90% at 110% -10%, rgba(233, 213, 164, .35), transparent 60%), linear-gradient(145deg, #062e2b, var(--brand-deep) 45%, var(--brand)) !important; box-shadow: 0 24px 44px -24px rgba(5, 42, 39, .9) !important; }
+.monat-hero > .row b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.monat-hero .icon-btn { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: rgba(255, 255, 255, .12); color: #fff; font-size: 24px; }
+.monat-hero .bar { display: none; }
+.monat-hero .muted { color: rgba(255, 255, 255, .78) !important; }
+.monat-hero .muted b { color: var(--gold-hell); }
+.monat-ring { position: relative !important; top: auto !important; right: auto !important; width: 110px !important; height: 110px !important; margin: 12px auto 8px; }
+.monat-ring b { font-size: 30px !important; }
+.card.abschluss { border-left: 0 !important; }
+.abschluss-punkt { display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 50%; vertical-align: 1px; background: var(--muted); }
+.abschluss.ready .abschluss-punkt { background: var(--c-orange); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-orange) 20%, transparent); }
+.abschluss.done .abschluss-punkt { background: var(--c-gruen); }
+
+.rang { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 9px; border-radius: 9px; font-size: 13px; font-weight: 800; color: var(--muted); background: color-mix(in srgb, var(--border) 70%, transparent); vertical-align: 1px; }
+.rang.r1 { color: #3a2c0c; background: linear-gradient(135deg, #f4e4bd, var(--gold)); }
+.rang.r2 { color: #374151; background: linear-gradient(135deg, #f3f4f6, #c0c7cf); }
+.rang.r3 { color: #fff; background: linear-gradient(135deg, #e8a77a, #b4693a); }
+.kpis .kpi:not(.hero-kpi) { border-radius: 20px; }
+.kpi.hero-kpi { background: radial-gradient(70% 90% at 110% -10%, rgba(233, 213, 164, .35), transparent 60%), linear-gradient(145deg, #062e2b, var(--brand-deep) 45%, var(--brand)) !important; box-shadow: 0 24px 44px -24px rgba(5, 42, 39, .9) !important; }
+.kpi.hero-kpi span { color: var(--gold-hell) !important; }
