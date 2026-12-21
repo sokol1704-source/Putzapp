@@ -620,7 +620,7 @@ function planCard(it, data) {
     return `<div class="card plan mit-datum">${datumKachel(it.datum, 'lila')}<div class="grow">
       <div class="row between"><b>${t.icon} ${esc(t.label)}${it.ort ? ` · ${esc(it.ort)}` : ''}</b><span class="badge">${it.uhrzeit ? `${esc(it.uhrzeit)} Uhr` : 'Termin'}</span></div>
       <div class="small muted">${esc(whenLabel(it.datum))}${it.notiz ? ` · 📝 ${esc(it.notiz)}` : ''}</div>
-      <div class="row gap mt"><button class="btn small" data-done="${it.id}">✓ Erledigt</button><a class="btn small ghost" href="#/termin/${it.id}">Bearbeiten</a></div>
+      <div class="row gap mt plan-knoepfe"><button class="btn small" data-done="${it.id}">✓ Erledigt</button><a class="btn small ghost knopf-ic" href="#/termin/${it.id}" aria-label="Termin bearbeiten" title="Termin bearbeiten">${icon('edit')}</a></div>
     </div></div>`;
   }
   if (!o) return '';
@@ -630,14 +630,14 @@ function planCard(it, data) {
     ? `<span class="badge">${it.uhrzeit ? esc(it.uhrzeit) + ' Uhr' : 'Termin'}</span>`
     : '<span class="badge soft" title="Berechnet aus dem Rhythmus">Rhythmus</span>';
   const second = it.type === 'termin'
-    ? `<a class="btn small ghost" href="#/termin/${it.id}">Bearbeiten</a>`
-    : `<a class="btn small ghost" href="#/termin/neu?objekt=${o.id}&datum=${it.datum}">Termin festlegen</a>`;
+    ? `<a class="btn small ghost knopf-ic" href="#/termin/${it.id}" aria-label="Termin bearbeiten" title="Termin bearbeiten">${icon('edit')}</a>`
+    : `<a class="btn small ghost knopf-ic" href="#/termin/neu?objekt=${o.id}&datum=${it.datum}" aria-label="Termin festlegen" title="Termin festlegen">${icon('calendar')}</a>`;
   return `<div class="card plan mit-datum ${overdue ? 'overdue' : ''}">${datumKachel(it.datum, overdue ? 'rot' : '')}<div class="grow">
     <div class="row between"><a class="strong" href="#/objekt/${o.id}">${esc(objLabel(o))}</a>${tag}</div>
     <div class="small ${overdue ? 'danger-text' : 'muted'}">${esc(whenLabel(it.datum))} · ${esc(kundeName(data.kmap, o.kundeId))}</div>
     ${tasks}
     ${it.notiz ? `<div class="small">📝 ${esc(it.notiz)}</div>` : ''}
-    <div class="row gap mt">
+    <div class="row gap mt plan-knoepfe">
       <button class="btn small" data-start="${o.id}" data-termin="${it.type === 'termin' ? it.id : ''}">▶️ Start</button>
       <a class="btn small ghost" href="#/einsatz/neu?objekt=${o.id}${it.type === 'termin' ? `&termin=${it.id}` : ''}">✓ Erledigt</a>
       ${second}

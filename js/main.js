@@ -145,7 +145,7 @@ function confetti() {
 /* ---------- Stoppuhr-Knöpfe & Zeitanzeige ---------- */
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-start]');
-  if (btn) { e.preventDefault(); startTimer(btn.dataset.start, btn.dataset.termin || '').then(() => { if (!location.hash || location.hash === '#/') router(); }); return; }
+  if (btn) { e.preventDefault(); startTimer(btn.dataset.start, btn.dataset.termin || '').then(() => { if (!location.hash || location.hash === '#/' || location.hash.startsWith('#/objekt/')) router(); }); return; }
   // Termin ohne Haus (Angebot vor Ort, Gespräch) direkt als erledigt markieren
   const done = e.target.closest('[data-done]');
   if (done) {

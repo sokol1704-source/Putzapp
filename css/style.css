@@ -1842,3 +1842,18 @@ details.grp.gefahr { --c: var(--c-rot); }
 .mehr-hero-zahlen span { font-size: 12px; color: rgba(255, 255, 255, .72); }
 .mehr-hero-zahlen b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
 .mehr-hero i { font-style: normal; font-size: 13px; font-weight: 700; color: var(--gold-hell); }
+
+/* Design 7j: Termine, Einsätze, Hausdetail */
+.plan-knoepfe { flex-wrap: nowrap !important; }
+.plan-knoepfe .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.plan-knoepfe .btn.knopf-ic { flex: 0 0 44px; padding: 0; display: grid; place-items: center; }
+.plan-knoepfe .btn.knopf-ic .ic { width: 18px; height: 18px; }
+.haus-hero { display: flex; flex-direction: column; gap: 2px; color: #fff; border: 0 !important; padding: 18px !important;
+  background: radial-gradient(70% 90% at 110% -10%, rgba(233, 213, 164, .35), transparent 60%), linear-gradient(145deg, #062e2b, var(--brand-deep) 45%, var(--brand)) !important; box-shadow: 0 24px 44px -24px rgba(5, 42, 39, .9) !important; }
+.haus-hero.ueber { background: radial-gradient(70% 90% at 110% -10%, rgba(255, 200, 200, .3), transparent 60%), linear-gradient(145deg, #5a1320, #a3283b 50%, #e0475b) !important; box-shadow: 0 24px 44px -24px rgba(160, 30, 50, .9) !important; }
+.haus-hero > small { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-hell); }
+.haus-hero.ueber > small { color: #ffd6dc; }
+.haus-hero > b { font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+.haus-hero > span { font-size: 14px; color: rgba(255, 255, 255, .8); }
+.haus-hero-knoepfe { display: flex; gap: 10px; margin-top: 14px; }
+.haus-hero-knoepfe .btn { flex: 1; margin: 0; }

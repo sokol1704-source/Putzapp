@@ -19,7 +19,26 @@ route('/termine', async () => {
     const range = `${fmtDay(m)}–${fmtDay(addDays(m, 6))}`;
     return diff < 0 ? `Überfällig` : diff === 0 ? `Diese Woche · ${range}` : diff === 1 ? `Nächste Woche · ${range}` : `KW ${range}`;
   };
+  const t = today();
+  const sonntag = addDays(t, 6 - ((new Date().getDay() + 6) % 7));
+  const nurHaus = plan.filter((p) => p.objektId);
+  const ueberAnz = nurHaus.filter((p) => p.datum < t).length;
+  const heuteAnz = nurHaus.filter((p) => p.datum === t).length;
+  const wocheAnz = nurHaus.filter((p) => p.datum >= t && p.datum <= sonntag).length;
+  const streifen = Array.from({ length: 7 }, (_, i) => {
+    const dt = addDays(t, i);
+    const n = nurHaus.filter((p) => p.datum === dt || (i === 0 && p.datum < t)).length;
+    const d = parseISO(dt);
+    return `<a class="tag-chip ${i === 0 ? 'heute' : ''} ${n ? 'voll' : ''}" href="#/tour?datum=${dt}">
+      <small>${d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</small><b>${d.getDate()}</b><i>${n || ''}</i></a>`;
+  }).join('');
   render('Termine', `
+    <div class="card haus-stats">
+      <div class="${ueberAnz ? 'rot' : ''}"><small>Überfällig</small><b>${ueberAnz}</b></div>
+      <div><small>Heute</small><b>${heuteAnz}</b></div>
+      <div><small>Bis Sonntag</small><b>${wocheAnz}</b></div>
+    </div>
+    <div class="wochen-streifen mt">${streifen}</div>
     <div class="qa termine-qa">
       <a href="#/termin/neu"><span>${icon('plus')}</span>Termin</a>
       <a href="#/tour"><span>🚐</span>Tour</a>
@@ -197,8 +216,16 @@ route('/einsaetze', async (_, q) => {
   const visits = data.visits
     .filter((v) => filter !== 'offen' || !v.rechnungId)
     .sort((a, b) => b.datum.localeCompare(a.datum));
+  const monat = today().slice(0, 7);
+  const imMonat = data.visits.filter((v) => v.datum.startsWith(monat));
+  const offenAnz = data.visits.filter((v) => !v.rechnungId).length;
   render('Einsätze', `
-    <a class="btn block" href="#/einsatz/neu">+ Einsatz erfassen</a>
+    ${data.visits.length ? `<div class="card haus-stats">
+      <div><small>${esc(monthLabel(monat).split(' ')[0])}</small><b>${imMonat.length}</b></div>
+      <div><small>Stunden</small><b>${fmtNum(Math.round(imMonat.reduce((s, v) => s + num(v.stunden), 0) * 10) / 10)}</b></div>
+      <div class="${offenAnz ? 'rot' : ''}"><small>Offen</small><b>${offenAnz}</b></div>
+    </div>` : ''}
+    <a class="btn block mt" href="#/einsatz/neu">+ Einsatz erfassen</a>
     <div class="seg mt">
       <a href="#/einsaetze" class="${filter === 'alle' ? 'active' : ''}">Alle</a>
       <a href="#/einsaetze?filter=offen" class="${filter === 'offen' ? 'active' : ''}">Nicht abgerechnet</a>
