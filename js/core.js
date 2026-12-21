@@ -586,6 +586,8 @@ function objectSelect(objects, kmap, selected, label = 'Haus') {
   </select></label>`;
 }
 
+// Zeile in einer Menü-Karte: farbiges Symbol, Titel, Untertitel, optionaler Hinweis
+const menueZeile = (href, ic, farbe, titel, unter, hinweis = '') => `<a class="info-zeile menue-zeile" href="${href}"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${hinweis ? `<span class="badge warn">${hinweis}</span>` : ''}<span class="muted">›</span></a>`;
 const tile = (href, icon, title, sub, badge = '') => `<a class="tile" href="${href}">
     <span class="tile-icon">${icon}</span><b>${title}</b><span class="muted small">${sub}</span>${badge ? `<span class="tile-badge">${badge}</span>` : ''}</a>`;
 

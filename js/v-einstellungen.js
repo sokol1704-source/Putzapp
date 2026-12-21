@@ -11,10 +11,16 @@ route('/einstellungen', async () => {
     </details>`;
   const unter = (titel) => `<div class="grp-sub">${titel}</div>`;
 
+  const komplett = settingsComplete();
   render('Einstellungen', `
-    <div class="grp-schnell">
-      <a class="card link" href="#/leistungen"><b>💶 Leistungen & Preise</b><div class="muted small">${S.leistungen.length} Zusatzleistungen</div></a>
-      <a class="card link" href="#/buchhaltung/tipps"><b>💡 Tipps & Infos</b><div class="muted small">Steuer, ELSTER, Fristen</div></a>
+    <div class="card profil">
+      <img src="icons/icon.svg" alt="">
+      <div class="grow"><b>${esc(S.firma || 'Firma')}</b><small>${esc(S.inhaber || 'Inhaber fehlt')}${S.plzOrt ? ` · ${esc(S.plzOrt.replace(/^\d{5}\s*/, ''))}` : ''}</small>
+        <span class="badge ${komplett ? 'ok' : 'warn'}">${komplett ? '✓ Rechnungsdaten vollständig' : 'Firmendaten unvollständig'}</span></div>
+    </div>
+    <div class="card menue">
+      ${menueZeile('#/leistungen', 'tag', 'c-gruen', 'Leistungen & Preise', `${S.leistungen.length} Zusatzleistungen`)}
+      ${menueZeile('#/buchhaltung/tipps', 'bulb', 'c-orange', 'Tipps & Infos', 'Steuer, ELSTER, Fristen')}
     </div>
 
     <form id="f" class="form">
@@ -92,7 +98,7 @@ route('/einstellungen', async () => {
       <button class="btn danger block" type="button" id="factoryReset">Alles löschen und neu beginnen</button>
     `, { klasse: 'gefahr' })}
 
-    <p class="muted small center">PURE TOTH · Version 2.68</p>
+    <p class="muted small center">PURE TOTH · Version 2.69</p>
   `);
 
   $('#f').addEventListener('submit', async (e) => {

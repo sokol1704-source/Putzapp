@@ -336,31 +336,53 @@ route('/buchhaltung', async () => {
   const overdue = offen.filter((i) => i.faellig < today());
   const objects = await DB.all('objects');
   const belegeFehlen = d.aus.filter((a) => !a.fotoAnzahl).length;
+  // Monatsverlauf: Einnahmen und Ausgaben (inkl. km-Pauschale) je Monat
+  const monate = Array.from({ length: 12 }, (_, i) => {
+    const m = `${jahr}-${pad(i + 1)}`;
+    const e = d.einnahmen.filter((z) => z.datum.startsWith(m)).reduce((s, z) => s + z.betrag, 0);
+    const a = d.abzug.filter((x) => x.datum.startsWith(m)).reduce((s, x) => s + betrieblich(x), 0)
+      + Math.round(d.fa.filter((f) => f.datum.startsWith(m)).reduce((s, f) => s + num(f.km), 0) * KM_SATZ);
+    return { e, a };
+  });
+  const maxM = Math.max(1, ...monate.map((m) => Math.max(m.e, m.a)));
+  const monatJetzt = new Date().getMonth();
+  const diagramm = `<div class="mini-chart" aria-hidden="true">${monate.map((m, i) => `<div class="mc-spalte ${i === monatJetzt ? 'jetzt' : ''}">
+      <div class="mc-balken"><i class="e" style="height:${Math.round((m.e / maxM) * 100)}%"></i><i class="a" style="height:${Math.round((m.a / maxM) * 100)}%"></i></div>
+      <small>${'JFMAMJJASOND'[i]}</small></div>`).join('')}</div>`;
   render('Buchhaltung', `
-    <div class="card profit">
-      <div class="muted small">Gewinn ${jahr} (vorläufig)</div>
+    <div class="card profit profit-hero">
+      <div class="ph-kopf"><span>Gewinn ${jahr}</span><span class="ph-chip">vorläufig</span></div>
       <div class="profit-value ${d.gewinn < 0 ? 'neg' : ''}" ${d.gewinn > 0 ? `data-count="${d.gewinn}" data-money` : ''}>${money(d.gewinn)}</div>
-      <div class="row between small"><span>Einnahmen (bezahlt)</span><b>${money(d.sumE)}</b></div>
-      <div class="row between small"><span>Ausgaben inkl. Fahrten</span><b>− ${money(d.sumA)}</b></div>
-      ${offen.length ? `<div class="row between small"><span>Offene Rechnungen</span><b>${money(offen.reduce((s, i) => s + restBetrag(i), 0))}</b></div>` : ''}
-      ${d.ruecklage ? `<div class="row between small mt"><span>Für die Steuer zurücklegen (${S.steuerRuecklage ?? 25} %)</span><b>${money(d.ruecklage)}</b></div>` : ''}
+      ${diagramm}
+      <div class="ph-legende"><span><i class="e"></i>Einnahmen</span><span><i class="a"></i>Ausgaben</span></div>
+      <div class="ph-werte">
+        <div><small>Einnahmen</small><b>${money(d.sumE)}</b></div>
+        <div><small>Ausgaben</small><b>− ${money(d.sumA)}</b></div>
+        <div><small>Offen</small><b>${money(offen.reduce((s, i) => s + restBetrag(i), 0))}</b></div>
+      </div>
+      ${d.ruecklage ? `<div class="ph-ruecklage">${icon('bank')}<span class="grow">Für die Steuer zurücklegen (${S.steuerRuecklage ?? 25} %)</span><b>${money(d.ruecklage)}</b></div>` : ''}
     </div>
     ${overdue.length ? `<a class="card hint" href="#/rechnungen?filter=offen">⏰ <b>${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} überfällig</b> – jetzt Zahlungserinnerung schicken.</a>` : ''}
     ${belegeFehlen ? `<a class="card hint" href="#/ausgaben">🧾 Bei <b>${belegeFehlen} Ausgabe${belegeFehlen === 1 ? '' : 'n'}</b> fehlt noch das Belegfoto.</a>` : ''}
-    <div class="quick">
-      <a class="btn" href="#/ausgabe/neu">🧾 Ausgabe erfassen</a>
-      <a class="btn ghost" href="#/fahrt/neu">🚗 Fahrt eintragen</a>
+    <div class="qa">
+      <a href="#/ausgabe/neu"><span>${icon('camera')}</span>Beleg</a>
+      <a href="#/fahrt/neu"><span>${icon('truck')}</span>Fahrt</a>
+      <a href="#/monatsabschluss"><span>${icon('calendar')}</span>Monat</a>
+      <a href="#/jahresabschluss"><span>${icon('checkCircle')}</span>Jahr</a>
     </div>
-    <div class="tiles">
-      ${tile('#/jahresabschluss', '✅', 'Jahresabschluss', 'Schritt für Schritt zur EÜR')}
-      ${tile('#/finanzen', '📒', 'Finanzen & Steuer', 'Gewinn, EÜR-Export, Belege')}
-      ${tile('#/auswertung', '📊', 'Auswertung', 'Was bringt welches Haus?')}
-      ${tile('#/ausgaben', '🧾', 'Ausgaben', `${d.aus.length} in ${jahr} · ${money(d.aus.reduce((s, a) => s + betrieblich(a), 0))}`, belegeFehlen || '')}
-      ${tile('#/fahrten', '🚗', 'Fahrtenbuch', `${fmtNum(d.km)} km in ${jahr}`)}
-      ${tile('#/rechnungen?filter=offen', '💶', 'Offene Rechnungen', `${offen.length} offen`, overdue.length || '')}
-      ${tile('#/monatsabschluss', '🗓️', 'Monatsabschluss', 'Was ist abzurechnen?')}
-      ${tile('#/preise', '📈', 'Preisanpassung', 'Preise erhöhen & ankündigen', objects.some((o) => o.neuerPreis) ? '!' : '')}
-      ${tile('#/buchhaltung/tipps', '💡', 'Tipps & Infos', 'Was du als Kleingewerbe beachten musst')}
+    <h3 class="section">Laufend</h3>
+    <div class="card menue">
+      ${menueZeile('#/ausgaben', 'receipt', 'c-gold', 'Ausgaben', `${d.aus.length} in ${jahr} · ${money(d.aus.reduce((s, a) => s + betrieblich(a), 0))}`, belegeFehlen ? `${belegeFehlen} ohne Beleg` : '')}
+      ${menueZeile('#/fahrten', 'truck', 'c-blau', 'Fahrtenbuch', `${fmtNum(d.km)} km in ${jahr} · ${money(d.fahrtkosten)}`)}
+      ${menueZeile('#/rechnungen?filter=offen', 'euro', 'c-rot', 'Offene Rechnungen', `${offen.length} offen`, overdue.length ? `${overdue.length} überfällig` : '')}
+      ${menueZeile('#/preise', 'trendUp', 'c-gruen', 'Preisanpassung', 'Preise erhöhen & ankündigen', objects.some((o) => o.neuerPreis) ? 'geplant' : '')}
+    </div>
+    <h3 class="section">Steuer & Überblick</h3>
+    <div class="card menue">
+      ${menueZeile('#/jahresabschluss', 'checkCircle', 'c-gruen', 'Jahresabschluss', 'Schritt für Schritt zur EÜR')}
+      ${menueZeile('#/finanzen', 'book', 'c-indigo', 'Finanzen & Steuer', 'Gewinn, EÜR-Export, Belege')}
+      ${menueZeile('#/auswertung', 'barChart', 'c-lila', 'Auswertung', 'Was bringt welches Haus?')}
+      ${menueZeile('#/buchhaltung/tipps', 'bulb', 'c-orange', 'Tipps & Infos', 'Was du als Kleingewerbe beachten musst')}
     </div>
   `);
 });
