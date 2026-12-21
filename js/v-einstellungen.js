@@ -98,7 +98,7 @@ route('/einstellungen', async () => {
       <button class="btn danger block" type="button" id="factoryReset">Alles löschen und neu beginnen</button>
     `, { klasse: 'gefahr' })}
 
-    <p class="muted small center">PURE TOTH · Version 2.73</p>
+    <p class="muted small center">PURE TOTH · Version 2.74</p>
   `);
 
   $('#f').addEventListener('submit', async (e) => {

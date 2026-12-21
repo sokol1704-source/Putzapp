@@ -4,36 +4,64 @@
 route('/objekte', async (_, q) => {
   const data = await loadAll();
   const plan = planning(data);
+  const t = today();
+  const naechste = (o) => plan.find((p) => p.objektId === o.id);
+  const aktiv = data.objects.filter((o) => o.aktiv !== false);
+  const imMonat = aktiv.filter(isMonthly).reduce((s, o) => s + (o.monatspauschale || 0), 0);
+  const faelligAnz = aktiv.filter((o) => { const n = naechste(o); return n && n.datum <= t; }).length;
+  let filter = q.filter || 'alle';
+  const kurz = (dt) => { const d = daysBetween(t, dt); return d < 0 ? 'überfällig' : d === 0 ? 'heute' : d === 1 ? 'morgen' : d < 7 ? new Date(`${dt}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long' }) : fmtDate(dt).slice(0, 6); };
   const list = (search) => data.objects
     .filter((o) => !search || [objLabel(o), o.strasse, o.plzOrt, kundeName(data.kmap, o.kundeId)].join(' ').toLowerCase().includes(search.toLowerCase()))
+    .filter((o) => filter === 'alle' ? true : filter === 'pausiert' ? o.aktiv === false : filter === 'faellig' ? o.aktiv !== false && naechste(o)?.datum <= t : true)
+    .sort((a, b) => (a.aktiv === false) - (b.aktiv === false) || (naechste(a)?.datum || '9').localeCompare(naechste(b)?.datum || '9') || objLabel(a).localeCompare(objLabel(b)))
     .map((o) => {
-      const n = plan.find((p) => p.objektId === o.id);
+      const n = naechste(o);
       const mg = data.maengel.filter((m) => m.objektId === o.id && m.status !== 'erledigt').length;
       const w = effectiveWage(o, data.visits);
-      return `<a class="card link obj-card ${n && n.datum <= today() ? 'faellig' : ''}" href="#/objekt/${o.id}">
-        <span class="liste-av">${icon('building')}</span>
+      const st = o.aktiv === false ? 'pausiert' : !n ? '' : n.datum < t ? 'ueber' : n.datum === t ? 'heute' : '';
+      return `<a class="card link obj-card haus-card ${n && n.datum <= t ? 'faellig' : ''} ${o.aktiv === false ? 'inaktiv' : ''}" href="#/objekt/${o.id}">
+        <span class="liste-av ${st === 'ueber' ? 'c-rot' : st === 'heute' ? 'c-orange' : ''}">${icon('building')}</span>
         <div class="grow">
         <div class="row between"><b>${esc(objLabel(o))}</b>
-          <span>${o.aktiv === false ? '<span class="badge soft">inaktiv</span>' : ''}${mg ? `<span class="badge bad">⚠️ ${mg}</span>` : ''}</span></div>
-        <div class="muted small">${esc(objAddress(o))} · ${esc(kundeName(data.kmap, o.kundeId))}</div>
-        <div class="row gap small mt">
-          <span class="badge soft">${esc(rhythmLabel(o))}</span>
-          <span class="badge soft">${priceLabel(o)}</span>
-          ${w && isMonthly(o) ? `<span class="badge ${wageClass(w.wage)}">≈ ${money(w.wage)}/Std.</span>` : ''}
+          ${o.aktiv === false ? '<span class="badge soft">pausiert</span>' : n ? `<span class="haus-wann ${st}">${esc(kurz(n.datum))}</span>` : ''}</div>
+        <div class="muted small">${esc(kundeName(data.kmap, o.kundeId))} · ${esc(rhythmLabel(o))}</div>
+        <div class="haus-chips">
+          <span>${priceLabel(o)}</span>
+          ${w && isMonthly(o) ? `<span class="${wageClass(w.wage)}">≈ ${money(w.wage)}/Std.</span>` : ''}
+          ${mg ? `<span class="bad">⚠️ ${mg} ${mg === 1 ? 'Mangel' : 'Mängel'}</span>` : ''}
         </div>
-        ${n ? `<div class="small mt ${n.datum < today() ? 'danger-text' : ''}">Nächste Reinigung: ${esc(whenLabel(n.datum))}</div>` : ''}
         </div>
       </a>`;
     }).join('') || (data.objects.length ? '<div class="empty">Keine Häuser gefunden.</div>' : '<div class="empty">Noch kein Haus angelegt.<br><span class="small">Ein Haus gehört zu einem Auftraggeber und bekommt den Reinigungsplan.</span><br><a class="btn small mt" href="#/objekt/neu">+ Haus anlegen</a></div>');
 
+  const pausiert = data.objects.length - aktiv.length;
   render('Häuser', `
-    <div class="row gap">
+    ${data.objects.length ? `<div class="card haus-stats">
+      <div><small>Aktiv</small><b>${aktiv.length}</b></div>
+      <div><small>Im Monat</small><b>${money(imMonat).replace(',00', '')}</b></div>
+      <div class="${faelligAnz ? 'rot' : ''}"><small>Fällig</small><b>${faelligAnz}</b></div>
+    </div>` : ''}
+    <div class="row gap mt">
       <input type="search" id="search" placeholder="Häuser suchen…" value="${esc(q.q || '')}">
       <a class="btn" href="#/objekt/neu">+ Haus</a>
     </div>
+    ${data.objects.length > 2 || pausiert ? `<div class="seg mt" id="hf">
+      <a href="#" data-f="alle" class="${filter === 'alle' ? 'active' : ''}">Alle</a>
+      <a href="#" data-f="faellig" class="${filter === 'faellig' ? 'active' : ''}">Fällig${faelligAnz ? ` (${faelligAnz})` : ''}</a>
+      ${pausiert ? `<a href="#" data-f="pausiert" class="${filter === 'pausiert' ? 'active' : ''}">Pausiert</a>` : ''}
+    </div>` : ''}
     <div id="list" class="mt">${list(q.q || '')}</div>
   `, { tab: 'objekte', back: false });
   $('#search').addEventListener('input', (e) => { $('#list').innerHTML = list(e.target.value); });
+  $('#hf')?.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-f]');
+    if (!a) return;
+    e.preventDefault();
+    filter = a.dataset.f;
+    $('#hf').querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('active', x === a));
+    $('#list').innerHTML = list($('#search').value);
+  });
 });
 
 route('/objekt/neu', async (_, q) => objectForm(null, q));

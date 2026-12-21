@@ -1814,3 +1814,31 @@ details.grp.gefahr { --c: var(--c-rot); }
 .kunde-hero-knoepfe .rund { display: flex; gap: 7px; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; color: #fff; }
 .kunde-hero-knoepfe .rund .ic { width: 17px; height: 17px; }
 .qa.kunde-qa { grid-template-columns: repeat(3, 1fr); }
+
+/* Design 7i: Häuser, Suche, Mehr */
+.c-rot.liste-av, .c-indigo.liste-av, .c-cyan.liste-av { color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.liste-av.c-rot { --c: var(--c-rot); } .liste-av.c-orange { --c: var(--c-orange); }
+.haus-card.inaktiv { opacity: .6; }
+.haus-card b { overflow-wrap: anywhere; }
+.haus-wann { flex: none; padding: 3px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 800; color: var(--brand); background: var(--brand-soft); white-space: nowrap; }
+.haus-wann.heute { color: #fff; background: var(--c-orange); }
+.haus-wann.ueber { color: #fff; background: var(--c-rot); }
+.haus-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.haus-chips span { padding: 3px 9px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--muted); background: color-mix(in srgb, var(--border) 55%, transparent); }
+.haus-chips .ok { color: #0b7a5a; background: color-mix(in srgb, var(--c-gruen) 16%, transparent); }
+.haus-chips .warn { color: #92400e; background: color-mix(in srgb, var(--c-gold) 18%, transparent); }
+.haus-chips .bad { color: var(--c-rot); background: color-mix(in srgb, var(--c-rot) 13%, transparent); }
+@media (prefers-color-scheme: dark) { .haus-chips .ok { color: #6ee7c8; } .haus-chips .warn { color: #fcd34d; } }
+
+.treffer-karte { padding-top: 6px !important; padding-bottom: 6px !important; }
+.treffer-karte mark { border-radius: 4px; padding: 0 2px; background: color-mix(in srgb, var(--c-gold) 35%, transparent); color: inherit; }
+
+.mehr-hero { display: block; color: #fff !important; border: 0 !important; padding: 18px !important; margin-bottom: 14px;
+  background: radial-gradient(70% 90% at 110% -10%, rgba(233, 213, 164, .35), transparent 60%), linear-gradient(145deg, #062e2b, var(--brand-deep) 45%, var(--brand)) !important; box-shadow: 0 24px 44px -24px rgba(5, 42, 39, .9) !important; }
+.mehr-hero > small { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-hell); }
+.mehr-hero-zahlen { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0 8px; }
+.mehr-hero-zahlen > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mehr-hero-zahlen > div + div { padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, .14); }
+.mehr-hero-zahlen span { font-size: 12px; color: rgba(255, 255, 255, .72); }
+.mehr-hero-zahlen b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.mehr-hero i { font-style: normal; font-size: 13px; font-weight: 700; color: var(--gold-hell); }

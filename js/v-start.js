@@ -167,23 +167,47 @@ route('/', async () => {
 /* ---------- Mehr ---------- */
 route('/mehr', async () => {
   const data = await loadAll();
+  const t = today();
   const maengelOffen = data.maengel.filter((m) => m.status !== 'erledigt').length;
-  const season = seasonOf(today());
+  const season = seasonOf(t);
   const winterCount = data.winter.filter((w) => seasonOf(w.datum) === season).length;
   const angeboteOffen = data.angebote.filter((a) => a.status === 'offen').length;
   const unbilled = data.visits.filter((v) => !v.rechnungId).length;
   const material = await DB.all('material');
-  const overdue = data.invoices.filter((i) => i.status === 'offen' && i.faellig < today()).length;
+  const overdue = data.invoices.filter((i) => i.status === 'offen' && i.faellig < t).length;
+  const monat = t.slice(0, 7);
+  const einnahmen = summeIn(zufluesse(data.invoices), monat);
+  const ausgaben = (await DB.all('ausgaben')).filter((a) => a.datum.startsWith(monat) && !a.privat).reduce((s, a) => s + (a.betrag || 0), 0);
+  const einsaetze = data.visits.filter((v) => v.datum.startsWith(monat)).length;
+  const k = data.customers.length;
   render('Mehr', `
+    <a class="card mehr-hero" href="#/buchhaltung">
+      <small>${esc(monthLabel(monat))}</small>
+      <div class="mehr-hero-zahlen">
+        <div><span>Einnahmen</span><b>${money(einnahmen).replace(',00', '')}</b></div>
+        <div><span>Ausgaben</span><b>${money(ausgaben).replace(',00', '')}</b></div>
+        <div><span>Einsätze</span><b>${einsaetze}</b></div>
+      </div>
+      <i>Zur Buchhaltung ›</i>
+    </a>
     <div class="tiles">
       ${tile('#/buchhaltung', '💰', 'Buchhaltung', 'Finanzen, Ausgaben, Fahrten, Auswertung', overdue || '')}
       ${tile('#/material', '🧴', 'Material', 'Lager & Einkaufsliste', material.filter(isLow).length || '')}
       ${tile('#/abwesenheit', '🏖️', 'Urlaub & Krankheit', 'Termine verschieben')}
       ${tile('#/angebote', '📝', 'Angebote', 'Preise berechnen & anbieten', angeboteOffen || '')}
-      ${tile('#/kunden', '👥', 'Auftraggeber', `${data.customers.length} Hausverwaltungen & Eigentümer`)}
+      ${tile('#/kunden', '👥', 'Auftraggeber', `${k} ${k === 1 ? 'Hausverwaltung' : 'Hausverwaltungen'} & Eigentümer`)}
       ${tile('#/einsaetze', '🧽', 'Einsätze', `${data.visits.length} erfasst`, unbilled || '')}
       ${tile('#/maengel', '⚠️', 'Mängel', 'Schäden melden & verfolgen', maengelOffen || '')}
       ${tile('#/winter', '❄️', 'Winterdienst', `Saison ${season}: ${winterCount} Einsätze`)}
+    </div>
+    <h3 class="section">Weitere</h3>
+    <div class="card">
+      ${menueZeile('#/monatsabschluss', 'checkSquare', 'c-gruen', 'Monatsabschluss', 'Rechnungen für den Vormonat')}
+      ${menueZeile('#/auswertung', 'barChart', 'c-blau', 'Auswertung', 'Umsatz und Stundenlohn je Haus')}
+      ${menueZeile('#/fotos', 'camera', 'c-lila', 'Fotos', 'Alle Fotos nach Haus und Monat')}
+      ${menueZeile('#/nachweise', 'clipboard', 'c-gold', 'Nachweise', 'Leistungsnachweise für Auftraggeber')}
+      ${menueZeile('#/preise', 'trendUp', 'c-orange', 'Preisanpassung', 'Preise erhöhen und Briefe schreiben')}
+      ${menueZeile('#/einstellungen', 'settings', 'c-indigo', 'Einstellungen', 'Firmendaten, Sicherung, Version')}
     </div>
   `, { tab: 'mehr', back: false });
 });

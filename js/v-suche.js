@@ -16,7 +16,15 @@ route('/suche', async (_, q) => {
   // Nur die Trefferliste wird neu gezeichnet, damit das Eingabefeld den Fokus behält
   const results = () => {
     const hit = (...fields) => fields.some((f) => norm(f).includes(norm(term)));
-    if (term.length < 2) return '<div class="empty small">Tippe mindestens zwei Buchstaben, z. B. einen Namen, eine Straße oder eine Rechnungsnummer.</div>';
+    if (term.length < 2) {
+      const offen = invoices.filter((i) => i.status === 'offen').length;
+      return `<h3 class="section">Schnell finden</h3><div class="card">
+        ${menueZeile('#/objekte', 'building', 'c-gruen', 'Alle Häuser', `${objects.length} angelegt`)}
+        ${menueZeile('#/kunden', 'users', 'c-lila', 'Alle Auftraggeber', `${customers.length} angelegt`)}
+        ${menueZeile('#/rechnungen?filter=offen', 'receipt', 'c-gold', 'Offene Rechnungen', offen ? `${offen} offen` : 'alles bezahlt')}
+        ${menueZeile('#/fotos', 'camera', 'c-blau', 'Fotos', 'nach Haus und Monat')}
+      </div><p class="muted small center">Tippe mindestens zwei Buchstaben, z. B. einen Namen, eine Straße oder eine Rechnungsnummer.</p>`;
+    }
     const show = (key) => gruppe === 'alle' || gruppe === key;
     const groups = [
       ['kunden', '👥 Auftraggeber', customers.filter((c) => hit(c.name, c.ansprechpartner, c.strasse, c.plzOrt, c.email, c.telefon)).map((c) => ({
@@ -34,8 +42,9 @@ route('/suche', async (_, q) => {
     ].filter(([key, , list]) => show(key) && list.length);
     const total = groups.reduce((sum, [, , l]) => sum + l.length, 0);
     if (!total) return `<div class="empty">Keine Treffer für „${esc(term)}“${gruppe !== 'alle' || nurOffen ? '. Versuche, den Filter zu ändern.' : '.'}</div>`;
-    return `<p class="muted small">${total} Treffer für „${esc(term)}“</p>` + groups.map(([, title, list]) => `<h3 class="section">${title} (${list.length})</h3>
-      ${list.slice(0, 20).map((r) => `<a class="card link search-hit" href="${r.href}"><b>${hl(r.title, term)}</b><div class="muted small">${hl(r.sub, term)}</div></a>`).join('')}`).join('');
+    const STIL = { kunden: ['users', 'c-lila'], haeuser: ['building', 'c-gruen'], rechnungen: ['receipt', 'c-gold'], angebote: ['fileEdit', 'c-orange'], ausgaben: ['euro', 'c-rot'], material: ['package', 'c-blau'] };
+    return `<p class="muted small">${total} Treffer für „${esc(term)}“</p>` + groups.map(([key, title, list]) => `<h3 class="section">${title} (${list.length})</h3>
+      <div class="card treffer-karte">${list.slice(0, 20).map((r) => `<a class="info-zeile search-hit" href="${r.href}"><span class="liste-av ${STIL[key][1]}">${icon(STIL[key][0])}</span><span class="grow"><b>${hl(r.title, term)}</b><small>${hl(r.sub, term)}</small></span><span class="muted">›</span></a>`).join('')}</div>`).join('');
   };
 
   render('Suche', `
@@ -44,7 +53,6 @@ route('/suche', async (_, q) => {
     </form>
     <div class="chips mt" id="chips">${SUCHE_GRUPPEN.map(([key, label]) => `<button type="button" data-g="${key}" class="${key === gruppe ? 'active' : ''}">${label}</button>`).join('')}</div>
     <label class="check small mt"><input type="checkbox" id="nurOffen" ${nurOffen ? 'checked' : ''}> Nur offene Rechnungen & Angebote</label>
-    <a class="btn ghost block mt" href="#/fotos">📷 Alle Fotos durchsuchen</a>
     <div id="res">${results()}</div>
   `, { tab: '', back: true });
   const input = $('#sf input');
