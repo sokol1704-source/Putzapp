@@ -603,16 +603,23 @@ function taskSummary(o, texts) {
     ${special.map((t) => `<span class="chip static hot">✨ ${esc(t)}</span>`).join('')}</div>`;
 }
 
+// Kleine Datumskachel links in Listen (Wochentag, Tag, Monat)
+function datumKachel(datum, extra = '') {
+  const d = parseISO(datum);
+  const heute = datum === today() ? 'heute' : '';
+  return `<span class="datum-kachel ${extra} ${heute}"><small>${d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString('de-DE', { month: 'short' }).replace('.', '')}</small></span>`;
+}
+
 function planCard(it, data) {
   const o = data.omap[it.objektId];
   if (!o && it.type === 'termin' && it.typ !== 'reinigung') {
     // Termin ohne Haus (z. B. Kundengespräch im Büro)
     const t = TERMIN_TYPEN[it.typ] || TERMIN_TYPEN.sonstiges;
-    return `<div class="card plan">
+    return `<div class="card plan mit-datum">${datumKachel(it.datum, 'lila')}<div class="grow">
       <div class="row between"><b>${t.icon} ${esc(t.label)}${it.ort ? ` · ${esc(it.ort)}` : ''}</b><span class="badge">${it.uhrzeit ? `${esc(it.uhrzeit)} Uhr` : 'Termin'}</span></div>
       <div class="small muted">${esc(whenLabel(it.datum))}${it.notiz ? ` · 📝 ${esc(it.notiz)}` : ''}</div>
       <div class="row gap mt"><button class="btn small" data-done="${it.id}">✓ Erledigt</button><a class="btn small ghost" href="#/termin/${it.id}">Bearbeiten</a></div>
-    </div>`;
+    </div></div>`;
   }
   if (!o) return '';
   const overdue = it.datum < today();
@@ -623,8 +630,8 @@ function planCard(it, data) {
   const second = it.type === 'termin'
     ? `<a class="btn small ghost" href="#/termin/${it.id}">Bearbeiten</a>`
     : `<a class="btn small ghost" href="#/termin/neu?objekt=${o.id}&datum=${it.datum}">Termin festlegen</a>`;
-  return `<div class="card plan ${overdue ? 'overdue' : ''}">
-    <div class="row between"><a class="strong" href="#/objekt/${o.id}">🏢 ${esc(objLabel(o))}</a>${tag}</div>
+  return `<div class="card plan mit-datum ${overdue ? 'overdue' : ''}">${datumKachel(it.datum, overdue ? 'rot' : '')}<div class="grow">
+    <div class="row between"><a class="strong" href="#/objekt/${o.id}">${esc(objLabel(o))}</a>${tag}</div>
     <div class="small ${overdue ? 'danger-text' : 'muted'}">${esc(whenLabel(it.datum))} · ${esc(kundeName(data.kmap, o.kundeId))}</div>
     ${tasks}
     ${it.notiz ? `<div class="small">📝 ${esc(it.notiz)}</div>` : ''}
@@ -633,21 +640,21 @@ function planCard(it, data) {
       <a class="btn small ghost" href="#/einsatz/neu?objekt=${o.id}${it.type === 'termin' ? `&termin=${it.id}` : ''}">✓ Erledigt</a>
       ${second}
     </div>
-  </div>`;
+  </div></div>`;
 }
 
 function visitCard(v, data, showName = true) {
   const done = (v.aufgaben || []).filter((t) => t.erledigt).map((t) => t.text);
   const o = data.omap[v.objektId];
-  return `<a class="card link" href="#/einsatz/${v.id}">
+  return `<a class="card link mit-datum" href="#/einsatz/${v.id}">${datumKachel(v.datum, v.rechnungId ? 'ok' : 'gold')}<div class="grow">
     <div class="row between">
-      <b>${showName ? `🏢 ${esc(objLabel(o))}` : fmtDateLong(v.datum)}</b>
+      <b>${showName ? esc(objLabel(o)) : fmtDateLong(v.datum)}</b>
       ${v.rechnungId ? '<span class="badge ok">abgerechnet</span>' : '<span class="badge warn">offen</span>'}
     </div>
     <div class="muted small">${showName ? fmtDateLong(v.datum) + ' · ' : ''}${v.von ? `${esc(v.von)}–${esc(v.bis || '')} · ` : ''}${v.stunden ? fmtNum(v.stunden) + ' Std.' : ''}${v.fotoAnzahl ? ` · 📷 ${v.fotoAnzahl}` : ''}</div>
     ${done.length ? `<div class="small">${esc(done.join(' · '))}</div>` : ''}
     ${v.extras?.length ? `<div class="small">➕ ${esc(v.extras.map((x) => (x.menge > 1 ? `${fmtNum(x.menge)}× ` : '') + x.name).join(' · '))}</div>` : ''}
-  </a>`;
+  </div></a>`;
 }
 
 // Aufgabenliste: mit Haken (erledigt) für Einsätze, ohne Haken für geplante Termine

@@ -199,12 +199,22 @@ route('/objekt/:id', async ({ id }) => {
   const addr = objAddress(o);
   const facts = [o.etagen ? `${o.etagen} Etagen` : '', o.eingaenge > 1 ? `${o.eingaenge} Eingänge` : '', o.aufzug ? 'Aufzug' : '', o.startdatum && o.startdatum > today() ? `Start ${fmtDate(o.startdatum)}` : ''].filter(Boolean);
 
+  const naechste = plan[0];
+  const kurz = (dt) => { const d = daysBetween(today(), dt); return d === 0 ? 'Heute' : d === 1 ? 'Morgen' : d < 0 ? 'Überfällig' : fmtDay(dt); };
+  const letzte = visits[0];
+  const seit = letzte ? daysBetween(letzte.datum, today()) : null;
+  const zeile = (ic, farbe, titel, unter, href = '', extern = false) => `<${href ? `a href="${href}"${extern ? ' target="_blank" rel="noopener"' : ''}` : 'div'} class="info-zeile"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${href ? '<span class="muted">›</span>' : ''}</${href ? 'a' : 'div'}>`;
   render(objLabel(o), `
+    <div class="card haus-stats">
+      <div class="${naechste && naechste.datum < today() ? 'rot' : ''}"><small>Nächste</small><b>${naechste ? esc(kurz(naechste.datum)) : '–'}</b></div>
+      <div><small>Zuletzt</small><b>${seit === null ? '–' : seit === 0 ? 'Heute' : `vor ${seit} T.`}</b></div>
+      <div><small>${w && isMonthly(o) ? 'Pro Stunde' : 'Preis'}</small><b>${w && isMonthly(o) ? `≈ ${money(w.wage).replace(',00', '')}` : priceLabel(o)}</b></div>
+    </div>
     <div class="card obj-head">
-      ${addr ? `<div>📍 <a href="${mapsUrl(addr)}" target="_blank" rel="noopener">${esc(addr)}</a></div>` : ''}
-      <div>👥 <a href="#/kunde/${o.kundeId}">${esc(k?.name || 'Auftraggeber fehlt')}</a></div>
-      ${o.zugang ? `<div>🔑 ${esc(o.zugang)}</div>` : ''}
-      ${o.vorOrtName || o.vorOrtTelefon ? `<div>👤 ${esc(o.vorOrtName || 'Ansprechpartner')}${o.vorOrtTelefon ? ` · <a href="tel:${esc(o.vorOrtTelefon.replace(/\s/g, ''))}">${esc(o.vorOrtTelefon)}</a>` : ''}</div>` : ''}
+      ${addr ? zeile('navigation', 'c-blau', esc(addr), 'Navigation starten', mapsUrl(addr), true) : ''}
+      ${zeile('users', 'c-lila', esc(k?.name || 'Auftraggeber fehlt'), k?.ansprechpartner ? esc(k.ansprechpartner) : 'Auftraggeber', `#/kunde/${o.kundeId}`)}
+      ${o.zugang ? zeile('key', 'c-gold', esc(o.zugang), 'Zugang') : ''}
+      ${o.vorOrtName || o.vorOrtTelefon ? zeile('phone', 'c-gruen', esc(o.vorOrtName || 'Ansprechpartner'), o.vorOrtTelefon ? esc(o.vorOrtTelefon) : 'vor Ort', o.vorOrtTelefon ? `tel:${esc(o.vorOrtTelefon.replace(/\s/g, ''))}` : '') : ''}
       <div class="row gap small mt">
         ${facts.map((x) => `<span class="badge soft">${x}</span>`).join('')}
         <span class="badge soft">${esc(rhythmLabel(o))}</span>

@@ -20,11 +20,11 @@ route('/termine', async () => {
     return diff < 0 ? `Überfällig` : diff === 0 ? `Diese Woche · ${range}` : diff === 1 ? `Nächste Woche · ${range}` : `KW ${range}`;
   };
   render('Termine', `
-    <div class="aktionen">
-      <a class="aktion primary" href="#/termin/neu"><span>＋</span>Termin</a>
-      <a class="aktion" href="#/tour"><span>🚐</span>Tour heute</a>
-      <a class="aktion" href="#/termin/neu?typ=besichtigung"><span>📝</span>Angebot vor Ort</a>
-      <a class="aktion" href="#/termin/neu?typ=gespraech"><span>🤝</span>Kundengespräch</a>
+    <div class="qa termine-qa">
+      <a href="#/termin/neu"><span>${icon('plus')}</span>Termin</a>
+      <a href="#/tour"><span>🚐</span>Tour</a>
+      <a href="#/termin/neu?typ=besichtigung"><span>📝</span>Besichtigung</a>
+      <a href="#/termin/neu?typ=gespraech"><span>🤝</span>Gespräch</a>
     </div>
     ${data.objects.filter((o) => o.aktiv !== false && o.startdatum && o.startdatum > today()).length ? `<h3 class="section">Noch nicht gestartet</h3>
       ${data.objects.filter((o) => o.aktiv !== false && o.startdatum && o.startdatum > today()).sort((a, b) => a.startdatum.localeCompare(b.startdatum)).map((o) => `<a class="card link" href="#/objekt/${o.id}">
@@ -203,7 +203,16 @@ route('/einsaetze', async (_, q) => {
       <a href="#/einsaetze" class="${filter === 'alle' ? 'active' : ''}">Alle</a>
       <a href="#/einsaetze?filter=offen" class="${filter === 'offen' ? 'active' : ''}">Nicht abgerechnet</a>
     </div>
-    <div class="mt">${visits.slice(0, 100).map((v) => visitCard(v, data)).join('') || '<div class="empty">Noch keine Einsätze.<br><span class="small">Nach jeder Reinigung erfasst du den Einsatz hier oder direkt aus dem Haus.</span><br><a class="btn small mt" href="#/einsatz/neu">+ Einsatz erfassen</a></div>'}</div>
+    <div class="mt">${(() => {
+      const monate = [];
+      for (const v of visits.slice(0, 150)) {
+        const m = v.datum.slice(0, 7);
+        let g = monate.find((x) => x.m === m);
+        if (!g) monate.push(g = { m, list: [] });
+        g.list.push(v);
+      }
+      return monate.map((g) => `<h3 class="section monat-kopf">${esc(monthLabel(g.m))}<span>${g.list.length} · ${fmtNum(Math.round(g.list.reduce((s, v) => s + num(v.stunden), 0) * 10) / 10)} Std.</span></h3>${g.list.map((v) => visitCard(v, data)).join('')}`).join('');
+    })() || '<div class="empty">Noch keine Einsätze.<br><span class="small">Nach jeder Reinigung erfasst du den Einsatz hier oder direkt aus dem Haus.</span><br><a class="btn small mt" href="#/einsatz/neu">+ Einsatz erfassen</a></div>'}</div>
   `);
 });
 

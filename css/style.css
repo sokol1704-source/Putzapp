@@ -1603,3 +1603,42 @@ body[data-seite="unter"] .fab, .timer-pill:not([hidden]) ~ .fab, body.gesperrt .
 
 .liste-av.initialen { font-size: 15px; font-weight: 800; letter-spacing: .02em; color: #fff; background: linear-gradient(140deg, color-mix(in srgb, var(--c) 78%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 75%, #000)); box-shadow: 0 8px 16px -10px var(--c); }
 .kunde-card:nth-child(4n+1) { --c: var(--c-gruen); } .kunde-card:nth-child(4n+2) { --c: var(--c-blau); } .kunde-card:nth-child(4n+3) { --c: var(--c-lila); } .kunde-card:nth-child(4n+4) { --c: var(--c-orange); }
+
+/* Design 7c: Datumskacheln, Monatsgruppen, Hausseite */
+.mit-datum { display: flex !important; gap: 12px; align-items: flex-start; }
+.mit-datum > .grow { flex: 1; min-width: 0; }
+.datum-kachel { --c: var(--c-gruen); flex: none; width: 48px; display: flex; flex-direction: column; align-items: center; padding: 6px 0 5px; border-radius: 14px; line-height: 1.05; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.datum-kachel small { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.datum-kachel b { font-size: 20px; font-weight: 800; margin: 1px 0; }
+.datum-kachel.rot { --c: var(--c-rot); }
+.datum-kachel.gold { --c: var(--c-gold); }
+.datum-kachel.lila { --c: var(--c-lila); }
+.datum-kachel.heute { color: #fff; background: linear-gradient(145deg, #17a396, var(--brand) 55%, var(--brand-deep)); box-shadow: 0 8px 16px -10px rgba(15, 118, 110, .9); }
+.datum-kachel.heute small { opacity: 1; color: var(--gold-hell); }
+.card.plan.overdue { border-left: 0 !important; }
+.card.plan .row.gap.mt { flex-wrap: wrap; }
+
+.view .section.monat-kopf { justify-content: flex-start; }
+.monat-kopf span { margin-left: auto; font-size: 12.5px; font-weight: 700; letter-spacing: 0; color: var(--muted); }
+
+.termine-qa { margin-top: 0; }
+
+.haus-stats { display: grid; grid-template-columns: repeat(3, 1fr); padding: 12px 6px !important; }
+.haus-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; min-width: 0; }
+.haus-stats > div + div { border-left: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.haus-stats small { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.haus-stats b { font-size: 17px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
+.haus-stats .rot b { color: var(--c-rot); }
+
+.info-zeile { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--text); }
+.info-zeile + .info-zeile { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.info-zeile .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.info-zeile b { font-weight: 700; overflow-wrap: anywhere; }
+.info-zeile small { font-size: 12.5px; color: var(--muted); }
+.info-zeile .liste-av { width: 38px; height: 38px; border-radius: 12px; }
+.info-zeile .liste-av .ic { width: 19px; height: 19px; }
+.c-blau.liste-av, .c-lila.liste-av, .c-gold.liste-av, .c-gruen.liste-av { color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+a.info-zeile:active { opacity: .7; }
+/* Start-Kachel beim Haus hervorheben */
+.qa.qa-3 > [data-start] { color: #fff !important; border-color: transparent !important; background: linear-gradient(145deg, #17a396, var(--brand) 50%, var(--brand-deep)) !important; box-shadow: 0 14px 26px -14px rgba(15, 118, 110, .95) !important; }
+.qa.qa-3 > [data-start] span { background: rgba(255, 255, 255, .18) !important; box-shadow: none !important; }
