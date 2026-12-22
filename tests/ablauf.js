@@ -267,7 +267,7 @@ const anzahl = (p, store) => p.evaluate((s) => DB.all(s).then((r) => r.length), 
   const angVorher = await p.evaluate(async (id) => DB.get('angebote', id), angId);
   const angAnzahlVorher = await anzahl(p, 'angebote');
   await geh(`/angebot/${angId}/bearbeiten`);
-  const lohnTxt = await p.evaluate(() => document.querySelector('#calc')?.innerText || '');
+  const lohnTxt = await p.evaluate(() => document.querySelector('#preisKarte')?.innerText || '');
   if (!lohnTxt.includes('Stundenlohn')) report.push('Angebot: Stundenlohn-Check fehlt im Rechner');
   await p.evaluate(() => { const f = document.querySelector('#f'); f.leistungen.value += '\nTestpunkt Fensterbänke'; f.intervall.value = '14'; f.intervall2.value = '7'; f.winterArt.value = 'pauschal'; f.winterEinsaetze.value = '8'; f.k_winter.value = '25'; f.dispatchEvent(new Event('input', { bubbles: true })); });
   await absenden(p); await p.waitForTimeout(700);

@@ -653,6 +653,10 @@ route('/angebot/:id/bearbeiten', async ({ id }) => {
   return angebotForm(a);
 });
 
+// Zahl mit Minus- und Plus-Knopf, damit unterwegs keine Tastatur nötig ist
+const zaehlerZeile = (name, titel, unter, wert, min) => `<div class="zaehler-zeile"><span class="grow"><b>${titel}</b><small>${unter}</small></span>
+    <button type="button" data-zaehl="${name}" data-um="-1" aria-label="${titel} weniger">−</button><input name="${name}" type="number" min="${min}" step="1" inputmode="numeric" aria-label="${titel}" value="${wert}"><button type="button" data-zaehl="${name}" data-um="1" aria-label="${titel} mehr">+</button></div>`;
+
 async function angebotForm(a, q = {}) {
   const customers = (await DB.all('customers')).sort(byName);
   const isNew = !a;
@@ -668,71 +672,57 @@ async function angebotForm(a, q = {}) {
   const zusatzNamen = (v.zusatz || []).map((z) => z.name);
   const leistungenText = (v.leistungen || standardLeistungen(v.optionen || [])).join('\n');
   render(isNew ? 'Angebot berechnen' : `${a.nummer} bearbeiten`, `
-    <form id="f" class="form angebot-form">
-      <section class="card step">
-        <h3 class="step-title"><span class="step-nr">1</span>Empfänger</h3>
-        ${customerSelect(customers, v.kundeId || '', { allowNew: true }).replace('Auftraggeber *', '').replace('– Auftraggeber wählen –', '– Empfänger wählen –')}
+    <form id="f" class="form stufen angebot-neu">
+      ${abschnitt(1, 'Für wen?', `
+        ${customerSelect(customers, v.kundeId || '', { allowNew: true }).replace('Auftraggeber *', 'Empfänger *').replace('– Auftraggeber wählen –', '– Empfänger wählen –')}
         <div id="newRecipient" hidden>
-          <label>Name / Firma<input name="eName" value="${esc(e.name || '')}" placeholder="z. B. Hausverwaltung Schmidt GmbH"></label>
+          <label>Name / Firma *<input name="eName" value="${esc(e.name || '')}" placeholder="z. B. Hausverwaltung Schmidt GmbH"></label>
           <label>Ansprechpartner<input name="eAnsprech" value="${esc(e.ansprechpartner || '')}"></label>
           <div class="grid2"><label>Straße<input name="eStrasse" value="${esc(e.strasse || '')}"></label><label>PLZ & Ort<input name="ePlzOrt" value="${esc(e.plzOrt || '')}"></label></div>
-        </div>
-      </section>
+        </div>`)}
 
-      <section class="card step">
-        <h3 class="step-title"><span class="step-nr">2</span>Objekt</h3>
-        <div class="grid2"><label>Straße & Hausnr. *<input name="strasse" required value="${esc(v.objekt.strasse || '')}"></label><label>PLZ & Ort<input name="plzOrt" value="${esc(v.objekt.plzOrt || '')}"></label></div>
-        <div class="grid3">
-          <label>Etagen<input name="etagen" type="number" min="1" inputmode="numeric" value="${v.objekt.etagen || 4}"></label>
-          <label>Eingänge<input name="eingaenge" type="number" min="1" inputmode="numeric" value="${v.objekt.eingaenge || 1}"></label>
-          <label>Entfernung (km)<input name="km" type="number" step="1" min="0" inputmode="numeric" value="${v.km || 0}"></label>
-        </div>
-        <p class="muted small step-hint">Entfernung einfach, Anfahrt je Reinigung mit 0,30 €/km.</p>
-      </section>
+      ${abschnitt(2, 'Welches Haus?', `
+        <label>Straße & Hausnr. *<input name="strasse" required value="${esc(v.objekt.strasse || '')}"></label>
+        <label>PLZ & Ort<input name="plzOrt" value="${esc(v.objekt.plzOrt || '')}"></label>
+        ${zaehlerZeile('etagen', 'Etagen', 'je Eingang', v.objekt.etagen || 4, 1)}
+        ${zaehlerZeile('eingaenge', 'Eingänge', 'Treppenhäuser im Haus', v.objekt.eingaenge || 1, 1)}
+        ${zaehlerZeile('km', 'Entfernung', 'km einfach, Anfahrt mit 0,30 €/km', v.km || 0, 0)}`)}
 
-      <section class="card step">
-        <h3 class="step-title"><span class="step-nr">3</span>Reinigung</h3>
-        <div class="grid2">
-          <label>Rhythmus<select name="intervall">${rhythmusOptionen(v.intervallTage)}</select></label>
-          <label>Variante B <span class="muted small">(optional)</span><select name="intervall2"><option value="">– keine –</option>${rhythmusOptionen(v.varianteB?.intervallTage)}</select></label>
-        </div>
+      ${abschnitt(3, 'Wie oft und was?', `
+        <div class="typ-knoepfe rhythmus-knoepfe">${[[7, 'Jede', 'Woche'], [14, 'Alle 2', 'Wochen'], [28, 'Alle 4', 'Wochen']].map(([iv, x, y]) => { const on = Number(v.intervallTage) === iv; return `<label class="typ-knopf ${on ? 'on' : ''}"><input type="radio" name="intervall" value="${iv}" ${on ? 'checked' : ''} hidden><span>${x}</span>${y}</label>`; }).join('')}</div>
         <div class="label">Zusätzlich bei jeder Reinigung</div>
         <div class="chip-row">${OPTIONS.map(([key, label]) => { const on = (v.optionen || []).includes(key); return `<label class="chip toggle ${on ? 'on' : ''}"><input type="checkbox" name="opt_${key}" ${on ? 'checked' : ''} hidden>${label}</label>`; }).join('')}</div>
-        <div class="grid2 mt">
-          <label>❄️ Winterdienst<select name="winterArt"><option value="">nicht anbieten</option><option value="einsatz" ${winterArt === 'einsatz' ? 'selected' : ''}>je Einsatz</option><option value="pauschal" ${winterArt === 'pauschal' ? 'selected' : ''}>im Preis inkl.</option></select></label>
-          <label id="winterEinsBox">Einsätze je Winter<input name="winterEinsaetze" type="number" min="0" step="1" inputmode="numeric" value="${v.winterEinsaetze || 8}"></label>
-        </div>
-      </section>
+        <label>❄️ Winterdienst<select name="winterArt"><option value="">nicht anbieten</option><option value="einsatz" ${winterArt === 'einsatz' ? 'selected' : ''}>Preis je Einsatz nennen</option><option value="pauschal" ${winterArt === 'pauschal' ? 'selected' : ''}>im Monatspreis enthalten</option></select></label>
+        <label id="winterEinsBox">Erwartete Einsätze je Winter<input name="winterEinsaetze" type="number" min="0" step="1" inputmode="numeric" value="${v.winterEinsaetze || 8}"></label>
+        <label>Zweiter Rhythmus zur Wahl <span class="muted small">(Variante B)</span><select name="intervall2"><option value="">– keiner –</option>${rhythmusOptionen(v.varianteB?.intervallTage)}</select></label>`)}
 
-      <section class="card step">
-        <h3 class="step-title"><span class="step-nr">4</span>Preis & Stundenlohn</h3>
+      ${abschnitt(4, 'Dein Preis', `
+        <div id="preisKarte"></div>
         <label>Zeit je Reinigung (Min.) <span class="muted small">– nur für dich</span><input name="dauer" type="number" min="5" step="5" inputmode="numeric" value="${v.dauer || ''}"></label>
-        <div class="calc" id="calc"></div>
-        <details><summary>⚙️ Preise je Reinigung anpassen</summary>
-          <div class="grid3 mt">
-            <label>pro Etage (€)<input name="k_proEtage" type="number" step="0.5" min="0" value="${K.proEtage / 100}"></label>
-            ${OPTIONS.map(([key, label]) => `<label>${label} (€)<input name="k_${key}" type="number" step="0.5" min="0" value="${(K[key] || 0) / 100}"></label>`).join('')}
-            <label>Winter je Einsatz (€)<input name="k_winter" type="number" step="0.5" min="0" value="${(v.winterPreis || S.leistungen.find((l) => l.id === 'winter')?.preis || 2500) / 100}"></label>
+        <details class="grp form-grp"><summary>${icon('clipboard')}<span class="grow">So wird gerechnet</span></summary><div class="rechenweg" id="calc"></div></details>
+        <details class="grp form-grp"><summary>${icon('euro')}<span class="grow">Preise anpassen</span></summary><div>
+          <div class="grid2">
+            <label>Pro Etage (€)<input name="k_proEtage" type="number" step="0.5" min="0" inputmode="decimal" value="${K.proEtage / 100}"></label>
+            ${OPTIONS.map(([key, label]) => `<label>${label} (€)<input name="k_${key}" type="number" step="0.5" min="0" inputmode="decimal" value="${(K[key] || 0) / 100}"></label>`).join('')}
+            <label>Winter je Einsatz (€)<input name="k_winter" type="number" step="0.5" min="0" inputmode="decimal" value="${(v.winterPreis || S.leistungen.find((l) => l.id === 'winter')?.preis || 2500) / 100}"></label>
           </div>
           <label class="check"><input type="checkbox" name="merken"> Diese Preise als Standard merken</label>
-        </details>
-      </section>
+        </div></details>`)}
 
-      <section class="card step">
-        <h3 class="step-title"><span class="step-nr">5</span>Inhalt des Angebots</h3>
-        <label>Leistungsumfang <span class="muted small">(eine Zeile je Punkt)</span><textarea name="leistungen" rows="6">${esc(leistungenText)}</textarea></label>
-        <button type="button" class="btn ghost small" id="stdLeist">↺ Standard aus den Optionen übernehmen</button>
-        <div class="label mt">Zusatzleistungen auf Abruf <span class="muted small">(nicht im Monatspreis)</span></div>
-        <div class="chip-row">${S.leistungen.map((l, i) => { const on = zusatzNamen.includes(l.name); return `<label class="chip toggle ${on ? 'on' : ''}"><input type="checkbox" name="zus_${i}" ${on ? 'checked' : ''} hidden>${esc(l.name)} · ${unitPrice(l)}</label>`; }).join('') || '<span class="muted small">Keine Leistungen im Katalog.</span>'}</div>
-        <label class="mt">Anmerkung (optional)<textarea name="notiz" rows="2" placeholder="z. B. Reinigungsmittel sind im Preis enthalten.">${esc(v.notiz || '')}</textarea></label>
+      ${abschnitt(5, 'Was steht drin?', `
+        <details class="grp form-grp"><summary>${icon('checkSquare')}<span class="grow">Leistungsumfang</span><small id="leistZahl"></small></summary><div>
+          <label>Eine Zeile je Punkt<textarea name="leistungen" rows="9">${esc(leistungenText)}</textarea></label>
+          <button type="button" class="btn ghost small" id="stdLeist">↺ Standard übernehmen</button>
+        </div></details>
+        <details class="grp form-grp"><summary>${icon('spark')}<span class="grow">Extras auf Abruf</span><small id="zusatzZahl"></small></summary><div>
+          <p class="muted small">Stehen mit Preis im Angebot, zählen aber nicht zum Monatspreis.</p>
+          <div class="chip-row">${S.leistungen.map((l, i) => { const on = zusatzNamen.includes(l.name); return `<label class="chip toggle ${on ? 'on' : ''}"><input type="checkbox" name="zus_${i}" ${on ? 'checked' : ''} hidden>${esc(l.name)} · ${unitPrice(l)}</label>`; }).join('') || '<span class="muted small">Keine Leistungen im Katalog.</span>'}</div>
+        </div></details>
+        <label class="mt">Anmerkung<textarea name="notiz" rows="2" placeholder="z. B. Reinigungsmittel sind im Preis enthalten.">${esc(v.notiz || '')}</textarea></label>
         <div class="label">Fotos des Hauses <span class="muted small">(erscheinen im Angebot)</span></div>
-        <div id="angebotFotos"></div>
-      </section>
+        <div id="angebotFotos"></div>`)}
 
-      <div class="angebot-leiste">
-        <div><div class="leiste-preis" id="lPreis"></div><div class="leiste-sub" id="lSub"></div></div>
-        <button class="btn" type="submit">${isNew ? 'Angebot erstellen' : 'Speichern'}</button>
-      </div>
+      ${speicherLeiste('angebotInfo', `<button class="btn" type="submit">${isNew ? 'Erstellen' : 'Speichern'}</button>`)}
     </form>
   `);
   photoEditor($('#angebotFotos'), fotosAlt, angebotFotos, [['angebot', 'Fotos']]);
@@ -744,7 +734,7 @@ async function angebotForm(a, q = {}) {
   const gewaehlteOptionen = () => OPTIONS.filter(([key]) => f[`opt_${key}`].checked).map(([key]) => key);
   let leistungenVonHand = !isNew;
   f.leistungen.addEventListener('input', () => { leistungenVonHand = true; });
-  $('#stdLeist').addEventListener('click', () => { f.leistungen.value = standardLeistungen(gewaehlteOptionen()).join('\n'); leistungenVonHand = false; });
+  $('#stdLeist').addEventListener('click', () => { f.leistungen.value = standardLeistungen(gewaehlteOptionen()).join('\n'); leistungenVonHand = false; calc(); });
   f.addEventListener('change', (ev) => { if (ev.target.name?.startsWith('opt_') && !leistungenVonHand) f.leistungen.value = standardLeistungen(gewaehlteOptionen()).join('\n'); });
 
   const calc = () => {
@@ -775,21 +765,38 @@ async function angebotForm(a, q = {}) {
     const stunden = (dauer + fahrMin) / 60;
     const lohn = stunden ? Math.round(((perClean - anfahrt) * 100) / stunden) : 0;
     const noetig = monat(iv, 25 * stunden + anfahrt) + aufschlag;
+    const stufe = wageClass(lohn);
+    const urteil = { ok: 'Lohnt sich', warn: 'Eher knapp', bad: 'Zu wenig' }[stufe];
+    $('#preisKarte').innerHTML = `<div class="preis-karte">
+        <small>Monatspreis${monthly2 ? ' · Variante A' : ''}</small>
+        <b>${money(monthly * 100)}</b>
+        ${monthly2 ? `<span>Variante B, ${RHYTHMEN[iv2]}: <strong>${money(monthly2 * 100)}</strong></span>` : ''}
+        <div class="lohn-kopf"><span>Dein Stundenlohn</span><strong>${money(lohn)}</strong></div>
+        <div class="lohn-skala ${stufe}"><i style="left:${Math.max(2, Math.min(98, lohn / 50))}%"></i></div>
+        <div class="lohn-text ${stufe}"><strong>${urteil}</strong>${lohn < 2500 ? ` · für 25 €/Std. brauchst du ${money(noetig * 100)} im Monat` : ` · marktüblich sind ${market} je Etage, du liegst bei ${money(Math.round(perFloor * 100))}`}</div>
+      </div>`;
     $('#calc').innerHTML = `<div class="calc-row"><span>Reinigungen pro Monat</span><b>${fmtNum(Math.round(perMonth(iv) * 100) / 100)}</b></div>
       <div class="calc-row"><span>Preis je Reinigung</span><b>${money(Math.round(perClean * 100))}</b></div>
-      ${km ? `<div class="calc-row small"><span>davon Anfahrt (2 × ${fmtNum(km)} km × 0,30 €)</span><b>${money(Math.round(anfahrt * 100))}</b></div>` : ''}
-      ${aufschlag ? `<div class="calc-row small"><span>+ Winterdienst-Pauschale (${fmtNum(winterEins)} × ${money(Math.round(winterJe * 100))} ÷ 12)</span><b>${money(aufschlag * 100)}/Monat</b></div>` : ''}
-      <div class="calc-total"><span>Monatspreis${monthly2 ? ' (Variante A)' : ''}</span><b>${money(monthly * 100)}</b></div>
-      ${monthly2 ? `<div class="calc-row"><span>Variante B (${RHYTHMEN[iv2]})</span><b>${money(monthly2 * 100)}</b></div>` : ''}
-      <div class="muted small">= ${money(Math.round(perFloor * 100))} pro Etage und Monat · marktüblich ${market} (Firmen zzgl. 19 % USt – du bist ohne USt günstiger)</div>
-      <div class="calc-row mt"><span>Zeit je Reinigung</span><b>${dauer} Min.${fahrMin ? ` + ca. ${fahrMin} Min. Fahrt` : ''}</b></div>
-      <div class="calc-row"><span>Dein Stundenlohn</span><b class="st ${wageClass(lohn)}">${money(lohn)}/Std.</b></div>
-      ${lohn < 2500 ? `<div class="small danger-text">Unter 25 €/Std. Für 25 €/Std. wären etwa <b>${money(noetig * 100)}/Monat</b> nötig.</div>` : ''}`;
-    $('#lPreis').textContent = money(monthly * 100);
-    $('#lSub').innerHTML = `pro Monat · <span class="st ${wageClass(lohn)}">${money(lohn)}/Std.</span>${monthly2 ? ` · B: ${money(monthly2 * 100)}` : ''}`;
+      ${km ? `<div class="calc-row"><span>davon Anfahrt (2 × ${fmtNum(km)} km)</span><b>${money(Math.round(anfahrt * 100))}</b></div>` : ''}
+      ${aufschlag ? `<div class="calc-row"><span>Winterdienst (${fmtNum(winterEins)} × ${money(Math.round(winterJe * 100))} ÷ 12)</span><b>${money(aufschlag * 100)}/Monat</b></div>` : ''}
+      <div class="calc-row"><span>Pro Etage und Monat</span><b>${money(Math.round(perFloor * 100))}</b></div>
+      <div class="calc-row"><span>Zeit je Reinigung</span><b>${dauer} Min.${fahrMin ? ` + ${fahrMin} Min. Fahrt` : ''}</b></div>
+      <div class="calc-row"><span>Stundenlohn</span><b class="st ${stufe}">${money(lohn)}/Std.</b></div>
+      <p class="muted small">Auf volle 5 € aufgerundet. Marktüblich: ${market} je Etage, bei Firmen meist zzgl. 19 % USt.</p>`;
+    $('#angebotInfo').innerHTML = `<b>${money(monthly * 100)}</b><small>im Monat · ${money(lohn)}/Std.</small>`;
+    const punkte = f.leistungen.value.split('\n').filter((z) => z.trim()).length;
+    $('#leistZahl').textContent = `${punkte} Punkt${punkte === 1 ? '' : 'e'}`;
+    const extras = S.leistungen.filter((_, i) => f[`zus_${i}`]?.checked).length;
+    $('#zusatzZahl').textContent = extras ? `${extras} gewählt` : 'keine';
     return { monthly: monthly * 100, monthly2: monthly2 * 100, aufschlag: aufschlag * 100 };
   };
   f.addEventListener('input', calc);
+  $$('[data-zaehl]', f).forEach((btn) => btn.addEventListener('click', () => {
+    const feld = f[btn.dataset.zaehl];
+    feld.value = Math.max(Number(feld.min), (Number(feld.value) || 0) + Number(btn.dataset.um));
+    calc();
+  }));
+  f.addEventListener('change', (ev) => { if (ev.target.name === 'intervall') $$('.rhythmus-knoepfe .typ-knopf', f).forEach((k) => k.classList.toggle('on', k.contains(ev.target))); });
   f.addEventListener('change', (ev) => { if (ev.target.closest('.chip')) ev.target.closest('.chip').classList.toggle('on', ev.target.checked); calc(); });
   calc();
 

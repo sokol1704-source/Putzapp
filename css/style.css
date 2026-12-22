@@ -944,43 +944,8 @@ details.grp.gefahr > summary { color: var(--danger); }
 .hinweise .grow { flex: 1; }
 
 /* Angebot erstellen: nummerierte Schritte und mitlaufende Preisleiste */
-.angebot-form .step { padding-top: 14px; }
-.step-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 16px; font-weight: 700; color: var(--text); }
-.step-nr { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 13px; font-weight: 700; }
-.angebot-form .calc { margin-bottom: 10px; }
-.angebot-form details summary { font-size: 14px; color: var(--muted); }
-.angebot-leiste {
-  position: sticky; bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom)); z-index: 20;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin-top: 14px; padding: 10px 10px 10px 16px; border-radius: var(--radius);
-  background: var(--card); border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(15, 23, 42, .16);
-}
-.leiste-preis { font-size: 20px; font-weight: 800; color: var(--brand); line-height: 1.15; }
-.leiste-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.angebot-leiste .btn { flex: none; margin: 0; }
 
 /* Angebot erstellen: kompakter, damit mehr auf einen Blick passt */
-.angebot-form .step { padding: 12px 12px 4px; margin-bottom: 8px; }
-.angebot-form .step-title { margin: 0 0 10px; font-size: 15px; gap: 8px; }
-.angebot-form .step-nr { width: 22px; height: 22px; font-size: 12px; }
-.angebot-form label, .angebot-form .label { margin-bottom: 8px; font-size: 13px; }
-.angebot-form input:not([type=checkbox]), .angebot-form select, .angebot-form textarea { padding: 7px 10px; font-size: 15px; margin-top: 3px; border-radius: 9px; }
-.angebot-form textarea { line-height: 1.35; }
-.angebot-form .grid2, .angebot-form .grid3 { gap: 8px; }
-.angebot-form .chip-row { gap: 5px; margin: 4px 0 10px; }
-.angebot-form .chip { padding: 4px 9px; font-size: 12px; }
-.angebot-form .step-hint { margin: -2px 0 8px; }
-.angebot-form .calc { padding: 10px 12px; margin: 4px 0 8px; font-size: 14px; }
-.angebot-form .calc-row { padding: 1px 0; }
-.angebot-form .calc-total { font-size: 17px; margin-top: 4px; padding-top: 6px; }
-.angebot-form .calc .muted.small { font-size: 12px; }
-.angebot-form details { margin-bottom: 8px; }
-.angebot-form .btn.small { padding: 6px 10px; font-size: 13px; }
-.angebot-form .mt { margin-top: 6px; }
-.angebot-leiste { padding: 7px 8px 7px 14px; margin-top: 10px; }
-.angebot-leiste .leiste-preis { font-size: 18px; }
-.angebot-leiste .leiste-sub { font-size: 11.5px; }
-.angebot-leiste .btn { padding: 10px 14px; font-size: 15px; }
 
 /* =====================================================================
    Design 3 – ruhiger, professioneller Auftritt
@@ -2041,3 +2006,45 @@ button, a, summary, label { touch-action: manipulation; }
 body.tastatur .tabbar, body.tastatur .fab { transform: translateY(140%); opacity: 0; pointer-events: none; }
 .tabbar, .fab { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
 body.tastatur .speicher-leiste { bottom: 8px !important; }
+
+/* Design 10: Angebot und Reinigungsplan */
+.rhythmus-knoepfe { grid-template-columns: repeat(3, 1fr); }
+.form .rhythmus-knoepfe .typ-knopf { flex-direction: column; gap: 0; padding: 12px 6px; text-align: center; }
+.rhythmus-knoepfe .typ-knopf span { font-size: 12.5px; font-weight: 600; opacity: .8; }
+.zaehler-zeile { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.zaehler-zeile .grow { display: flex; flex-direction: column; min-width: 0; }
+.zaehler-zeile b { font-size: 15px; }
+.zaehler-zeile small { font-size: 12.5px; color: var(--muted); }
+.zaehler-zeile button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 14px; font: inherit; font-size: 22px; font-weight: 800; line-height: 1; color: var(--brand); background: var(--brand-soft); cursor: pointer; transition: transform .2s cubic-bezier(.2, 1.6, .4, 1); }
+.zaehler-zeile button:active { transform: scale(.88); }
+.form .zaehler-zeile input { flex: none; width: 54px; margin: 0; padding: 8px 2px; border-color: transparent; background: none; text-align: center; font-size: 19px; font-weight: 800; appearance: textfield; -moz-appearance: textfield; }
+.zaehler-zeile input::-webkit-inner-spin-button { appearance: none; -webkit-appearance: none; }
+.preis-karte { display: flex; flex-direction: column; margin-bottom: 16px; padding: 18px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #062e2b, var(--brand-deep, #083b37) 45%, #0f766e); }
+.preis-karte > small { font-size: 13px; color: rgba(255, 255, 255, .78); }
+.preis-karte > b { font-size: 36px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+.preis-karte > span { font-size: 14px; color: rgba(255, 255, 255, .85); }
+.lohn-kopf { display: flex; justify-content: space-between; margin-top: 16px; font-size: 14px; }
+.lohn-skala { position: relative; height: 8px; margin: 8px 0 10px; border-radius: 8px; background: linear-gradient(90deg, #e0475b 0 36%, #e9b949 36% 50%, #35c9a5 50%); }
+.lohn-skala i { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid #062e2b; box-shadow: 0 0 0 2px #fff; transform: translate(-50%, -50%); }
+.lohn-text { font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, .85); }
+.lohn-text.ok strong { color: #9ff0dc; } .lohn-text.warn strong { color: #f7d88a; } .lohn-text.bad strong { color: #ffb3bd; }
+.rechenweg .calc-row { gap: 12px; padding: 6px 0; font-size: 14px; }
+.rechenweg .calc-row b { white-space: nowrap; }
+.rechenweg p { margin: 8px 0 0; }
+.plan-immer { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.plan-extras { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.plan-extras .chip { margin: 0; }
+.plan-monat { padding-top: 4px; padding-bottom: 4px; }
+.plan-zeile { display: flex; align-items: center; gap: 13px; padding: 10px 0; }
+.plan-zeile + .plan-zeile { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.plan-zeile .grow { display: flex; flex-direction: column; min-width: 0; }
+.plan-zeile b { font-size: 15px; }
+.plan-zeile small { font-size: 12.5px; color: var(--muted); }
+.plan-zeile.eigen { opacity: .6; }
+.plan-stern { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; color: #3a2c0c; background: linear-gradient(135deg, #f4e4bd, var(--gold)); }
+.plan-stern .ic { width: 17px; height: 17px; }
+/* Beim Drucken muss alles sichtbar sein, auch was noch nicht ins Bild gescrollt wurde */
+@media print { .view .warte { opacity: 1 !important; transform: none !important; } .speicher-leiste { display: none !important; } }
+.zaehler-zeile .grow { flex: 1; }
+.angebot-neu .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+.angebot-neu .chip-row .chip { margin: 0; }

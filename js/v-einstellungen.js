@@ -99,7 +99,7 @@ route('/einstellungen', async () => {
       <button class="btn danger block" type="button" id="factoryReset">Alles löschen und neu beginnen</button>
     `, { klasse: 'gefahr' })}
 
-    <p class="muted small center">PURE TOTH · Version 2.79</p>
+    <p class="muted small center">PURE TOTH · Version 2.80</p>
   `);
 
   $('#f').addEventListener('submit', async (e) => {
@@ -224,7 +224,7 @@ async function importBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { return hinweis('Die Datei ist keine gültige Sicherung.'); }
   if (data.app !== 'toths-reinigung') return hinweis('Die Datei ist keine Sicherung dieser App.');
-  if (!await frage(`Sicherung vom ${new Date(data.exportiert).toLocaleString('de-DE')} wiederherstellen?\nAlle aktuellen Daten auf diesem Gerät werden ersetzt!`)) return;
+  if (!await frage(`Sicherung vom ${new Date(data.exportiert).toLocaleString('de-DE')} wiederherstellen?\nAlle aktuellen Daten auf diesem Gerät werden ersetzt!`, { ja: 'Wiederherstellen', gefahr: true })) return;
   for (const s of DB.stores) {
     await DB.clear(s);
     for (const item of data[s] || []) {

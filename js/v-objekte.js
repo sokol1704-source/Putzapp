@@ -331,39 +331,56 @@ route('/objekt/:id/plan', async ({ id }, q) => {
   const dates = planDates(o, start, 400).filter((d) => d <= end);
   const entries = buildPlan(o, visits, dates);
   const manual = appts.filter((a) => !a.erledigt && !a.ausPlan);
+  const immer = taskList(o).filter((t) => !(t.alleTage > 0)).map((t) => t.text);
   const counts = {};
   entries.forEach((e) => e.aufgaben.forEach((t) => { if (t.alleTage > 0) counts[t.text] = (counts[t.text] || 0) + 1; }));
+  const sonder = Object.values(counts).reduce((x, n) => x + n, 0);
+  const eigene = (e) => manual.find((a) => Math.abs(daysBetween(a.datum, e.datum)) < 3);
+  const neu = entries.filter((e) => !eigene(e)).length;
+  const schonDrin = appts.filter((a) => a.ausPlan && !a.erledigt).length;
+  const monateListe = [...new Set(entries.map((e) => e.datum.slice(0, 7)))];
 
   render('Reinigungsplan', `
-    <div class="card">
-      <div class="row between"><b>🏢 ${esc(objLabel(o))}</b><a class="small" href="#/objekt/${id}/bearbeiten">Plan ändern</a></div>
-      <div class="muted small">${esc(rhythmLabel(o))} · ${dates.length} Termine bis ${fmtDate(end)}</div>
-      ${Object.keys(counts).length ? `<div class="small mt">${Object.entries(counts).map(([t, n]) => `<span class="chip static">✨ ${esc(t)} <span>${n}×</span></span>`).join('')}</div>` : ''}
+    <div class="card einsatz-hero plan-hero">
+      <div class="row between"><small>${esc(rhythmLabel(o))}</small><a class="einsatz-status offen" href="#/objekt/${id}/bearbeiten">${icon('edit')} Ändern</a></div>
+      <a class="einsatz-haus" href="#/objekt/${id}">${esc(objLabel(o))}</a>
+      <span>bis ${fmtDate(end)}</span>
+      <div class="tour-zahlen">
+        <div><small>Termine</small><b>${entries.length}</b></div>
+        <div><small>Extras</small><b>${sonder}</b></div>
+        <div><small>Eingetragen</small><b>${schonDrin}</b></div>
+      </div>
     </div>
     <div class="seg">${[1, 3, 6, 12].map((m) => `<a href="#/objekt/${id}/plan?monate=${m}" class="${m === monate ? 'active' : ''}">${m} ${m === 1 ? 'Monat' : 'Monate'}</a>`).join('')}</div>
-    <div class="timeline mt">
-      ${entries.map((e) => {
-        const reg = e.aufgaben.filter((t) => !(t.alleTage > 0));
+    <div class="card mt">
+      ${immer.length ? `<div class="karten-kopf"><b>Jedes Mal</b></div><p class="plan-immer">${esc(immer.join(' · '))}</p>` : ''}
+      ${sonder ? `<div class="karten-kopf ${immer.length ? 'mt' : ''}"><b>Extras im Zeitraum</b></div><div class="plan-extras">${Object.entries(counts).map(([t, n]) => `<span class="chip static">${esc(t)} <span>${n}×</span></span>`).join('')}</div>` : ''}
+      ${immer.length || sonder ? '' : '<p class="muted small">Beim Haus sind noch keine Aufgaben hinterlegt.</p>'}
+    </div>
+    ${monateListe.map((m) => {
+      const liste = entries.filter((e) => e.datum.startsWith(m));
+      return `<h3 class="section">${monthLabel(m)} <span class="muted small">${liste.length} Termin${liste.length === 1 ? '' : 'e'}</span></h3>
+      <div class="card plan-monat">${liste.map((e) => {
         const per = e.aufgaben.filter((t) => t.alleTage > 0);
-        const clash = manual.find((a) => Math.abs(daysBetween(a.datum, e.datum)) < 3);
-        return `<div class="card plan-entry ${per.length ? 'big' : ''}">
-          <div class="row between"><b>${fmtDateLong(e.datum)}</b>${o.uhrzeit ? `<span class="badge">${esc(o.uhrzeit)} Uhr</span>` : ''}</div>
-          ${reg.length ? `<div class="muted small">${esc(reg.map((t) => t.text).join(' · '))}</div>` : ''}
-          ${per.length ? `<div class="mt">${per.map((t) => `<span class="chip static hot">✨ ${esc(t.text)}</span>`).join('')}</div>` : ''}
-          ${clash ? `<div class="small muted mt">ℹ️ Eigener Termin am ${fmtDate(clash.datum)} vorhanden – wird nicht doppelt eingetragen.</div>` : ''}
-        </div>`;
-      }).join('')}
+        const eigen = eigene(e);
+        return `<div class="plan-zeile ${eigen ? 'eigen' : ''}">${datumKachel(e.datum)}
+          <span class="grow"><b>${per.length ? per.map((t) => esc(t.text)).join(', ') : 'Normale Reinigung'}</b>
+          <small>${eigen ? `Eigener Termin am ${fmtDate(eigen.datum)}, wird nicht doppelt eingetragen` : `${o.uhrzeit ? `${esc(o.uhrzeit)} Uhr · ` : ''}${daysBetween(today(), e.datum) === 0 ? 'heute' : daysBetween(today(), e.datum) === 1 ? 'morgen' : `in ${daysBetween(today(), e.datum)} Tagen`}`}</small></span>
+          ${per.length ? `<span class="plan-stern">${icon('spark')}</span>` : ''}</div>`;
+      }).join('')}</div>`;
+    }).join('')}
+    <div class="qa kunde-qa mt">
+      <button type="button" id="share"><span>${icon('message')}</span>Plan schicken</button>
+      <a href="#/objekt/${id}/aushang"><span>${icon('printer')}</span>Aushang</a>
+      <a href="#/termin/neu?objekt=${id}"><span>${icon('calendar')}</span>Einzeltermin</a>
     </div>
-    <button class="btn block" id="create">📅 Plan als Termine eintragen</button>
-    <div class="row gap mt">
-      <button class="btn ghost" id="share">💬 Plan schicken</button>
-      <a class="btn ghost" href="#/objekt/${id}/aushang">📌 Aushang drucken</a>
-    </div>
-    <p class="muted small">Bereits aus dem Plan eingetragene Termine werden beim erneuten Eintragen ersetzt. Selbst angelegte Termine bleiben unverändert.</p>
+    <p class="muted small">Termine aus einem früheren Plan werden ersetzt. Selbst angelegte Termine bleiben.</p>
+    ${speicherLeiste('planInfo', '<button class="btn" type="button" id="create">Eintragen</button>')}
   `);
+  $('#planInfo').innerHTML = `<b>${neu} Termin${neu === 1 ? '' : 'e'}</b><small>${schonDrin ? `ersetzt ${schonDrin} aus dem alten Plan` : `bis ${fmtDate(end)}`}</small>`;
 
   $('#create').addEventListener('click', async () => {
-    if (!await frage(`${entries.length} Termine bis ${fmtDate(end)} für ${objLabel(o)} eintragen?`)) return;
+    if (!await frage(`${neu} Termin${neu === 1 ? '' : 'e'} eintragen?`, { text: `${objLabel(o)}, bis ${fmtDate(end)}.${schonDrin ? ` ${schonDrin} Termin${schonDrin === 1 ? '' : 'e'} aus dem alten Plan ${schonDrin === 1 ? 'wird' : 'werden'} ersetzt.` : ''}`, ja: 'Eintragen' })) return;
     for (const a of appts) if (a.ausPlan && !a.erledigt) await DB.del('appointments', a.id);
     let n = 0;
     for (const e of entries) {

@@ -82,11 +82,12 @@ const vibrate = (ms = 10) => haptik(Array.isArray(ms) || ms === 15 ? 'erfolg' : 
 
 // App-Dialog von unten statt Browser-Fenster („localhost sagt …“). Gibt true/false zurück,
 // mit { eingabe } den eingegebenen Text (oder null bei Abbrechen).
-function frage(text, { ja = 'OK', nein = 'Abbrechen', gefahr, titel, eingabe, nurOk } = {}) {
+function frage(text, { ja = 'OK', nein = 'Abbrechen', gefahr, titel, eingabe, nurOk, text: erklaerung } = {}) {
+  if (erklaerung) { titel = text; text = erklaerung; }
   gefahr ??= /lösch|entfern|storn|zurücksetzen|überschreib/i.test(text);
   if (!titel) {
-    // Erster Satz wird zur Überschrift, der Rest zur Erklärung darunter
-    const m = String(text).match(/^(.+?[?.!])(?:\s+|$)([\s\S]*)$/) || [null, String(text), ''];
+    // Erste Zeile bzw. erster Satz wird zur Überschrift. Abkürzungen wie „Bahnhofstr. 12“ oder „ca.“ trennen nicht.
+    const m = String(text).match(/^([^\n]+?(?:[?!]|(?<!str)(?<=[a-zäöüß]{4})\.(?=\s+[A-ZÄÖÜ]|\s*$)|(?=\n)))(?:\s+|$)([\s\S]*)$/) || [null, String(text), ''];
     if (m[1].length <= 90) { titel = m[1].replace(/\.$/, ''); text = m[2].trim(); }
   }
   if (ja === 'OK' && !nurOk) ja = gefahr ? (/storn/i.test(titel + text) ? 'Stornieren' : /zurücksetzen/i.test(titel + text) ? 'Zurücksetzen' : 'Löschen') : 'Ja';
@@ -102,7 +103,7 @@ function frage(text, { ja = 'OK', nein = 'Abbrechen', gefahr, titel, eingabe, nu
       ${eingabe ? `<input class="frage-eingabe" placeholder="${esc(eingabe)}" autocomplete="off" autocapitalize="characters">` : ''}
       <div class="frage-knoepfe">
         ${nurOk ? '' : `<button class="btn ghost" data-act="cancel">${esc(nein)}</button>`}
-        <button class="btn${gefahr ? ' gefahr' : ''}" data-act="ok">${esc(nurOk ? ja : ja)}</button>
+        <button class="btn${gefahr ? ' gefahr' : ''}" data-act="ok">${esc(ja)}</button>
       </div>
     </div>`;
     const zu = (wert) => {
@@ -553,7 +554,7 @@ const TABS = [
   { name: 'mehr', hash: '#/mehr', label: 'Mehr', icon: '✨' },
 ];
 let currentTab = -1;
-const ANIMATED = '.card, .stat, .tile, .hero, .section, .quick, .seg, .empty, .form > label, .form > .grid2, .form > .grid3, .form > .tasks, .form > .btn, .doc-wrap, .form-abschnitt, .qa, .wochen-streifen, .kpi-grid';
+const ANIMATED = '.card, .stat, .tile, .hero, .section, .quick, .seg, .empty, .form > label, .form > .grid2, .form > .grid3, .form > .tasks, .form > .btn, .form-abschnitt, .qa, .wochen-streifen, .kpi-grid';
 
 function render(title, html, { tab = '', back = true } = {}) {
   const view = $('#view');
