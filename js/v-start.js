@@ -20,11 +20,6 @@ route('/', async () => {
   // Monatsfortschritt: erledigte Einsätze gegenüber allen in diesem Monat (erledigt + noch geplant)
   const nochGeplant = plan.filter((p) => p.objektId && p.datum >= t && p.datum.startsWith(t.slice(0, 7))).length;
   const monatGesamt = einsaetzeMonat.length + nochGeplant;
-  const fortschritt = monatGesamt ? Math.round((einsaetzeMonat.length / monatGesamt) * 100) : 0;
-  const ring = `<div class="hero-ring" style="--p:${fortschritt}" title="Einsätze im Monat">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="ring-bg"/><circle cx="32" cy="32" r="27" class="ring-fg" pathLength="100"/></svg>
-      <div><b>${einsaetzeMonat.length}<small>/${monatGesamt}</small></b><span>Monat</span></div>
-    </div>`;
 
   // Auftraggeber mit nicht abgerechneten Einsätzen im Vormonat → Monatsrechnung fällig
   const pm = prevMonth();
@@ -59,17 +54,46 @@ route('/', async () => {
   const erledigtHeute = new Set(data.visits.filter((v) => v.datum === t).map((v) => v.objektId));
   const heuteHaeuser = [...overdue, ...heute].filter((p) => p.objektId && data.omap[p.objektId] && !erledigtHeute.has(p.objektId))
     .sort((a, b) => a.datum.localeCompare(b.datum) || (a.uhrzeit || '99').localeCompare(b.uhrzeit || '99'));
-  const heuteKarte = heuteHaeuser.length ? `<div class="card heute-liste">
-    <div class="row between"><b>Heute dran</b><a class="small" href="#/tour">Tour ›</a></div>
-    ${heuteHaeuser.map((p) => {
+  // Der nächste Einsatz groß im Mittelpunkt: läuft gerade, sonst der erste von heute
+  const jetztKarte = (() => {
+    const lauf = S.timer && data.omap[S.timer.objektId];
+    const p = lauf ? null : heuteHaeuser[0];
+    const o = lauf || (p && data.omap[p.objektId]);
+    if (!o) {
+      const fertig = data.visits.some((v) => v.datum === t);
+      return `<section class="jetzt">
+        <div class="jetzt-oben"><span>Heute</span></div>
+        <a class="jetzt-haus" href="#/termine">${fertig ? 'Alles geschafft' : 'Heute ist frei'}</a>
+        <div class="jetzt-unter">${naechster ? `Als Nächstes: ${esc(objLabel(data.omap[naechster.objektId]))}, ${esc(whenLabel(naechster.datum))}` : 'Es steht kein Einsatz im Plan.'}</div>
+        <div class="jetzt-knoepfe"><a class="btn light breit" href="${naechster ? `#/objekt/${naechster.objektId}` : '#/objekt/neu'}">${naechster ? 'Nächsten Einsatz ansehen' : 'Haus anlegen'}</a></div>
+      </section>`;
+    }
+    const termin = p?.type === 'termin' ? p.id : '';
+    const spaet = p && p.datum < t;
+    const adresse = objAddress(o);
+    return `<section class="jetzt ${spaet ? 'ueber' : ''}">
+      <div class="jetzt-oben"><span>${lauf ? 'Läuft gerade' : spaet ? esc(whenLabel(p.datum)) : 'Heute dran'}</span>${lauf ? `<span class="jetzt-uhr" id="jetztUhr">${timerText()}</span>` : p.uhrzeit ? `<span>${esc(p.uhrzeit)} Uhr</span>` : ''}</div>
+      <a class="jetzt-haus" href="#/objekt/${o.id}">${esc(objLabel(o))}</a>
+      <div class="jetzt-unter">${esc([adresse !== objLabel(o) ? (o.name ? adresse : o.plzOrt) : '', kundeName(data.kmap, o.kundeId)].filter(Boolean).join(' · '))}</div>
+      ${o.zugang ? `<div class="jetzt-zugang">${icon('key')}<span>${esc(o.zugang)}</span></div>` : ''}
+      <div class="jetzt-knoepfe">
+        ${lauf ? `<button class="btn light breit" type="button" id="jetztFertig" style="min-height:70px">${icon('stop')} Fertig</button>`
+      : `<button class="btn light" type="button" data-start="${o.id}" data-termin="${termin}">${icon('play')} Start</button>
+        <a class="btn glass" href="#/einsatz/neu?objekt=${o.id}${termin ? `&termin=${termin}` : ''}">${icon('check')} Erledigt</a>
+        <a class="btn glass breit" href="${mapsUrl(adresse || objLabel(o))}" target="_blank" rel="noopener">${icon('navigation')} Hinfahren</a>`}
+      </div>
+    </section>`;
+  })();
+  const danach = S.timer ? heuteHaeuser.filter((p) => p.objektId !== S.timer.objektId) : heuteHaeuser.slice(1);
+  const heuteKarte = danach.length ? `<div class="card heute-liste">
+    <div class="row between"><span class="karte-titel">Danach heute</span><a href="#/tour">Tour ›</a></div>
+    ${danach.map((p) => {
       const o = data.omap[p.objektId];
       const termin = p.type === 'termin' ? p.id : '';
-      const laeuft = S.timer?.objektId === o.id;
       return `<div class="heute-zeile ${p.datum < t ? 'ueber' : ''}">
-        <a class="heute-info" href="#/objekt/${o.id}"><span class="liste-av">${icon('building')}</span>
-          <span class="grow"><b>${esc(objLabel(o))}</b><small>${p.datum < t ? esc(whenLabel(p.datum)) : p.uhrzeit ? `${esc(p.uhrzeit)} Uhr` : 'heute'} · ${esc(kundeName(data.kmap, o.kundeId))}</small></span></a>
-        ${laeuft ? '<span class="badge warn">läuft</span>' : `<button class="rund" type="button" data-start="${o.id}" data-termin="${termin}" aria-label="Start">${icon('play')}</button>`}
+        <a class="heute-info" href="#/objekt/${o.id}"><span class="grow"><b>${esc(objLabel(o))}</b><small>${p.datum < t ? esc(whenLabel(p.datum)) : p.uhrzeit ? `${esc(p.uhrzeit)} Uhr` : 'heute'} · ${esc(kundeName(data.kmap, o.kundeId))}</small></span></a>
         <a class="rund hell" href="#/einsatz/neu?objekt=${o.id}${termin ? `&termin=${termin}` : ''}" aria-label="Erledigt">${icon('check')}</a>
+        <button class="rund" type="button" data-start="${o.id}" data-termin="${termin}" aria-label="Start">${icon('play')}</button>
       </div>`;
     }).join('')}
   </div>` : '';
@@ -84,7 +108,6 @@ route('/', async () => {
   const hour = new Date().getHours();
   const greet = hour < 11 ? 'Guten Morgen' : hour < 17 ? 'Hallo' : 'Guten Abend';
   const firstName = (S.inhaber || '').split(' ')[0];
-  const todayCount = heute.length + overdue.length;
 
   // Alle offenen Punkte in einer Karte zusammenfassen
   const punkte = [
@@ -102,52 +125,41 @@ route('/', async () => {
   ].filter(Boolean);
   const hinweisZeile = ([ic, text, href]) => `<a class="hinweis" href="${href}"><span>${ic}</span><span class="grow">${text}</span><span class="muted">›</span></a>`;
   const hinweisKarte = punkte.length === 0 ? '' : `<div class="card hinweise">
-    <div class="row between"><b>📌 Zu erledigen</b><span class="badge warn">${punkte.length}</span></div>
+    <div class="row between"><span class="karte-titel">Zu erledigen</span><span class="badge warn">${punkte.length}</span></div>
     ${punkte.slice(0, 4).map(hinweisZeile).join('')}
     ${punkte.length > 4 ? `<details class="mehr-hinweise"><summary>${punkte.length - 4} weitere anzeigen</summary>${punkte.slice(4).map(hinweisZeile).join('')}</details>` : ''}
   </div>`;
 
   render(S.firma, `
-    <div class="hero">
-      <div class="hero-bubbles"><span></span><span></span><span></span><span></span></div>
-      ${monatGesamt ? ring : ''}
-      <div class="hero-date">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <div class="hero-title">${greet}${firstName ? `, ${esc(firstName)}` : ''} <span class="winke">👋</span></div>
-      <div class="hero-sub">${todayCount ? `Heute stehen <b>${todayCount} ${todayCount === 1 ? 'Haus' : 'Häuser'}</b> an${overdue.length ? ` (davon ${overdue.length} überfällig)` : ''}.` : 'Heute ist nichts geplant – Zeit für Büroarbeit ☕'}</div>
-      <div class="row gap mt">
-        <a class="btn light" href="#/tour">🚐 Tour heute</a>
-        <a class="btn glass" href="#/einsatz/neu">🧽 Einsatz erfassen</a>
-      </div>
-    </div>
+    <div class="gruss"><small>${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</small>
+      <h2>${greet}${firstName ? `, ${esc(firstName)}` : ''}</h2></div>
+    ${jetztKarte}
     ${heuteKarte}
+    <div class="gross-knoepfe">
+      <a class="gross-knopf" href="#/einsatz/neu">${icon('checkSquare')}Einsatz erfassen</a>
+      <a class="gross-knopf c-blau" href="#/tour">${icon('truck')}Tour ansehen</a>
+      <a class="gross-knopf c-gold" href="#/rechnung/neu">${icon('receipt')}Rechnung schreiben</a>
+      <a class="gross-knopf c-rot" href="#/mangel/neu">${icon('alert')}Mangel melden</a>
+    </div>
     <div class="wochen-streifen">${woche}</div>
     ${hinweisKarte}
     ${fastLeer.length ? `<a class="card link shop-hint" href="#/material?tab=einkauf"><div class="row between"><b>🛒 ${fastLeer.length} ${fastLeer.length === 1 ? 'Sache' : 'Sachen'} fast leer</b><span class="muted">›</span></div>
       <div class="muted small">${esc(fastLeer.map((m) => m.name).join(', '))}</div></a>` : ''}
     <div id="weather"></div>
-    <div class="qa">
-      <a href="#/mangel/neu"><span>⚠️</span>Mangel melden</a>
-      <a href="#/winter/neu"><span>❄️</span>Winterdienst</a>
+    <div class="qa qa-3">
+      <a href="#/winter/neu"><span>${icon('snow')}</span>Winterdienst</a>
       <button type="button" id="qrCheckin"><span>${icon('qr')}</span>QR-Check-in</button>
-      <a href="#/angebot/neu"><span>📝</span>Angebot</a>
+      <button type="button" id="mehrErfassen"><span>${icon('plus')}</span>Mehr erfassen</button>
     </div>
-    <h3 class="section">Dein Überblick</h3>
+    <h3 class="section">${new Date().toLocaleDateString('de-DE', { month: 'long' })}</h3>
     <div class="kpi-grid">
-      <a class="kpi" href="#/rechnungen"><span class="kpi-ic c-gruen">${icon('trendUp')}</span><span class="kpi-label">Einnahmen ${new Date().toLocaleDateString('de-DE', { month: 'long' })}</span><b data-count="${umsatzMonat}" data-money>${money(umsatzMonat)}</b></a>
-      <a class="kpi" href="#/rechnungen?filter=offen"><span class="kpi-ic c-gold">${icon('euro')}</span><span class="kpi-label">Offen</span><b data-count="${offenSumme}" data-money>${money(offenSumme)}</b><small>${offen.length} Rechnung${offen.length === 1 ? '' : 'en'}</small></a>
-      <a class="kpi" href="#/einsaetze"><span class="kpi-ic c-blau">${icon('checkSquare')}</span><span class="kpi-label">Einsätze diesen Monat</span><b data-count="${einsaetzeMonat.length}">${einsaetzeMonat.length}</b></a>
-      <a class="kpi" href="#/einsaetze"><span class="kpi-ic c-lila">${icon('clock')}</span><span class="kpi-label">Arbeitszeit</span><b>${fmtNum(stundenMonat)} h</b></a>
+      <a class="kpi" href="#/rechnungen"><span class="kpi-label">Eingenommen</span><b data-count="${umsatzMonat}" data-money>${money(umsatzMonat)}</b></a>
+      <a class="kpi" href="#/rechnungen?filter=offen"><span class="kpi-label">Noch offen</span><b data-count="${offenSumme}" data-money>${money(offenSumme)}</b></a>
+      <a class="kpi" href="#/einsaetze"><span class="kpi-label">Einsätze erledigt</span><b>${einsaetzeMonat.length}${monatGesamt > einsaetzeMonat.length ? ` von ${monatGesamt}` : ''}</b></a>
+      <a class="kpi" href="#/einsaetze"><span class="kpi-label">Arbeitszeit</span><b>${fmtNum(stundenMonat)} h</b></a>
+      <a class="kpi" href="#/einsaetze?filter=offen"><span class="kpi-label">Nicht abgerechnet</span><b>${unbilled}</b></a>
+      <a class="kpi" href="#/maengel"><span class="kpi-label">Offene Mängel</span><b>${maengelOffen}</b></a>
     </div>
-    <div class="kpi-grid kpi-klein">
-      <a class="kpi" href="#/einsaetze?filter=offen"><span class="kpi-label">Nicht abgerechnet</span><b data-count="${unbilled}">${unbilled}</b></a>
-      <a class="kpi" href="#/maengel"><span class="kpi-label">Offene Mängel</span><b data-count="${maengelOffen}">${maengelOffen}</b></a>
-    </div>
-    ${naechster ? `<h3 class="section">Nächster Einsatz</h3>
-    <a class="card link next mit-datum" href="#/objekt/${naechster.objektId}">${datumKachel(naechster.datum, naechster.datum === t ? '' : 'lila')}
-      <div class="grow"><b>${esc(objLabel(data.omap[naechster.objektId]))}</b>
-      <div class="muted small">${esc(whenLabel(naechster.datum))}${naechster.uhrzeit ? ` · ${esc(naechster.uhrzeit)} Uhr` : ''} · ${esc(kundeName(data.kmap, data.omap[naechster.objektId]?.kundeId))}</div></div>
-      <span class="muted">›</span>
-    </a>` : ''}
     ${dueCustomers.length ? `<h3 class="section">🧾 Rechnungen für ${esc(monthLabel(pm))}</h3>
       <div class="card">${dueCustomers.map((c) => `<div class="heute-zeile">
         <a class="heute-info" href="#/kunde/${c.id}"><span class="liste-av initialen">${esc(kundeInitialen(c.name))}</span>
@@ -162,6 +174,13 @@ route('/', async () => {
   `, { tab: 'start', back: false });
   fillWeatherCard($('#weather'), data.objects);
   $('#qrCheckin')?.addEventListener('click', qrCheckin);
+  $('#mehrErfassen')?.addEventListener('click', schnellMenue);
+  $('#jetztFertig')?.addEventListener('click', () => $('#timerPill').click());
+  const uhr = setInterval(() => {
+    const el = $('#jetztUhr');
+    if (!el || !S.timer) return clearInterval(uhr);
+    el.textContent = timerText();
+  }, 1000);
 });
 
 /* ---------- Mehr ---------- */

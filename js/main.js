@@ -141,12 +141,16 @@ document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, 
   document.addEventListener('focusout', () => setTimeout(pruefe, 60));
   document.addEventListener('focusin', () => setTimeout(pruefe, 350));
 })();
-// Android-Statusleiste in der dunklen App-Farbe, helle Symbole
+// Android-Statusleiste in der Hintergrundfarbe der App, passend zu hell oder dunkel
+const dunkelModus = matchMedia('(prefers-color-scheme: dark)');
 function setupStatusBar() {
+  const farbe = dunkelModus.matches ? '#0a1211' : '#eff3f1';
+  $('meta[name=theme-color]').content = farbe;
   if (!NATIVE || !window.Capacitor?.Plugins?.StatusBar) return;
-  native('StatusBar', 'setStyle', { style: 'DARK' }).catch(() => {});
-  native('StatusBar', 'setBackgroundColor', { color: '#062e2b' }).catch(() => {});
+  native('StatusBar', 'setStyle', { style: dunkelModus.matches ? 'DARK' : 'LIGHT' }).catch(() => {});
+  native('StatusBar', 'setBackgroundColor', { color: farbe }).catch(() => {});
 }
+dunkelModus.addEventListener('change', setupStatusBar);
 
 /* ---------- Wellen-Effekt beim Tippen ---------- */
 document.addEventListener('pointerdown', (e) => {
