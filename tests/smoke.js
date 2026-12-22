@@ -18,7 +18,7 @@ const ROUTES = [
   '/objekt/:id/bearbeiten', '/objekt/:id/jahr', '/objekt/:id/nachweis', '/objekt/:id/plan', '/objekt/:id/vertrag', '/objekt/:id/zusatz', '/objekt/:id/jahresrechnung', '/objekt/:id/qr', '/jahresabschluss', '/leistungsverzeichnis',
   '/objekt/neu', '/objekte', '/preise', '/preise/schreiben/:kid', '/rechnung/:id', '/rechnung/neu', '/rechnungen',
   '/suche', '/fotos', '/akquise', '/akquise/:id', '/akquise/neu', '/termin/:id', '/termin/neu', '/termine', '/tour', '/winter', '/winter/:id', '/winter/:id/bearbeiten',
-  '/winter/neu', '/winter/protokoll/:id', '/papierkorb', '/schluessel', '/schluessel/neu', '/schluessel/:id', '/objekt/:id/schluesselprotokoll', '/rechnung/:id/mahnung',
+  '/winter/neu', '/winter/protokoll/:id', '/papierkorb', '/schluessel', '/schluessel/neu', '/schluessel/:id', '/objekt/:id/schluesselprotokoll', '/rechnung/:id/mahnung', '/vertraege', '/objekt/:id/fristen', '/kunde/:id/monatsbericht',
 ];
 
 // Welche ID gehört in welche Detailseite (erstes Pfadstück → Schlüssel aus seed())

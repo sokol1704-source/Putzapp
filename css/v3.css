@@ -332,3 +332,19 @@ section.jetzt.ueber .jetzt-oben { color: #ffd5db; }
 .mahn-liste { margin-top: 14px; }
 .seg button { flex: 1; border: 0; background: none; font-family: inherit; cursor: pointer; }
 .seg + .card { margin-top: 12px; }
+
+/* ---------- Verträge und Monatsbericht ---------- */
+.frist-stand { display: flex; flex-direction: column; gap: 4px; color: var(--auf-tief); background: var(--tief) !important; }
+.frist-stand b { font-size: 25px; line-height: 1.15; letter-spacing: -.03em; color: #fff; }
+.frist-stand.warn b { color: var(--sonne); }
+.frist-stand .btn { margin-top: 14px; }
+.frist-karte { display: block; }
+.bericht-zahlen { display: flex; gap: 8px; margin: 14px 0; }
+.bericht-zahlen > div { flex: 1; padding: 10px 6px; text-align: center; border-radius: 10px; background: #f0faf7; }
+.bericht-zahlen b { display: block; font-size: 22px; color: #0f766e; }
+.bericht-zahlen span { font-size: 11px; color: #4b5563; }
+.bericht-haus { margin: 22px 0 6px; padding-bottom: 4px; font-size: 15px; color: #134e4a; border-bottom: 2px solid #0f766e; }
+.bericht .doc-photos { margin-top: 10px; }
+.bericht-notiz { padding: 10px 14px; border-left: 3px solid #0f766e; background: #f7faf9; }
+.bericht-ok { color: #0f766e; }
+.bericht-offen { color: #b45309; }

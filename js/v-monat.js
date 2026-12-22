@@ -85,6 +85,7 @@ route('/monatsabschluss', async (_, q) => {
       <div class="row gap mt">
         ${r.status === 'ready' ? `<a class="btn small" href="#/rechnung/neu?kunde=${r.c.id}&monat=${m}">🧾 Rechnung vorbereiten</a>` : ''}
         ${r.rechnung ? `<a class="btn small ghost" href="#/rechnung/${r.rechnung.id}">Rechnung ansehen</a>` : ''}
+        <a class="btn small ghost" href="#/kunde/${r.c.id}/monatsbericht?monat=${m}">📋 Bericht</a>
         ${r.objs.map((o) => `<a class="btn small ghost" href="#/objekt/${o.id}/nachweis?monat=${m}">📄 Nachweis</a>`).join('')}
       </div>
     </div>`).join('') || '<div class="empty">Noch keine Auftraggeber mit Häusern.</div>'}

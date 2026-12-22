@@ -175,6 +175,8 @@ async function objectForm(o, q) {
       if (!name) return hinweis('Bitte den Namen des neuen Auftraggebers eintragen.');
       kundeId = (await DB.put('customers', { name, ansprechpartner: '', strasse: '', plzOrt: '', telefon: '', email: '', privat: false, notizen: '' })).id;
     }
+    // Preis von Hand geändert? Dann gilt er ab heute als neu (für die jährliche Erinnerung)
+    if (!isNew && o.monatspauschale && toCents(fd.get('monatspauschale')) !== o.monatspauschale) o.preisSeit = today();
     Object.assign(o, {
       kundeId,
       name: fd.get('name').trim(),
@@ -238,6 +240,7 @@ route('/objekt/:id', async ({ id }) => {
 
   const naechste = plan[0];
   const letzte = visits[0];
+  const vertrag = fristInfo(o);
   const schluesselAlle = await DB.by('schluessel', 'objektId', id);
   const schluesselDa = schluesselZahl(schluesselAlle.filter(beiDir));
   const seit = letzte ? daysBetween(letzte.datum, today()) : null;
@@ -271,6 +274,7 @@ route('/objekt/:id', async ({ id }) => {
       ${zeile('users', 'c-lila', esc(k?.name || 'Auftraggeber fehlt'), k?.ansprechpartner ? esc(k.ansprechpartner) : 'Auftraggeber', `#/kunde/${o.kundeId}`)}
       ${o.zugang ? zeile('key', 'c-gold', esc(o.zugang), 'Zugang') : ''}
       ${zeile('key', 'c-orange', schluesselDa ? `${schluesselText(schluesselDa)} bei dir` : 'Schlüssel eintragen', schluesselDa ? 'Schlüssel und Protokoll' : 'Anzahl, Nummer und Ablageort', schluesselAlle.length ? `#/schluessel?objekt=${id}` : `#/schluessel/neu?objekt=${id}`)}
+      ${zeile('clipboard', vertrag.warnung ? 'c-rot' : 'c-blau', vertrag.titel, vertrag.unter, `#/objekt/${id}/fristen`)}
       ${o.vorOrtName || o.vorOrtTelefon ? zeile('phone', 'c-gruen', esc(o.vorOrtName || 'Ansprechpartner'), o.vorOrtTelefon ? esc(o.vorOrtTelefon) : 'vor Ort', o.vorOrtTelefon ? `tel:${esc(o.vorOrtTelefon.replace(/\s/g, ''))}` : '') : ''}
       <div class="row gap small mt">
         ${facts.map((x) => `<span class="badge soft">${x}</span>`).join('')}
@@ -543,6 +547,7 @@ route('/kunde/:id', async ({ id }) => {
       <a href="#/objekt/neu?kunde=${id}"><span>${icon('building')}</span>Neues Haus</a>
       <a href="#/rechnung/neu?kunde=${id}"><span>${icon('receipt')}</span>Rechnung</a>
       <a href="#/angebot/neu?kunde=${id}"><span>${icon('fileEdit')}</span>Angebot</a>
+      <a href="#/kunde/${id}/monatsbericht"><span>${icon('clipboard')}</span>Bericht</a>
     </div>
     <h3 class="section">Häuser (${objs.length})</h3>
     ${objs.map((o) => `<a class="card link obj-card kunde-card ${o.aktiv === false ? 'inaktiv' : ''}" href="#/objekt/${o.id}"><span class="liste-av">${icon('building')}</span>

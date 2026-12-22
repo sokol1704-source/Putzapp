@@ -4,4 +4,6 @@
     <string name="title_activity_main">PURE TOTH</string>
     <string name="package_name">de.toths.reinigung</string>
     <string name="custom_url_scheme">de.toths.reinigung</string>
+    <string name="widget_name">Nächster Einsatz</string>
+    <string name="widget_text">Zeigt das nächste Haus und startet die Zeitmessung</string>
 </resources>

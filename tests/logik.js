@@ -40,6 +40,34 @@ const BASE = process.env.APP_URL || 'http://localhost:8765/';
     pruefe('Offener Termin ersetzt die automatische Planung',
       planning({ objects: [{ ...basis, id: 'a', startdatum: '2030-03-04' }], visits: [], appointments: [{ id: 't', objektId: 'a', datum: '2030-03-10', erledigt: false }] }).map((i) => i.type), ['termin']);
 
+    /* Vertragsfristen */
+    pruefe('Monate: Monatsende bleibt Monatsende', [monatePlus('2027-02-28', 1), monatePlus('2026-12-31', -3), monatePlus('2027-01-31', 1), monatePlus('2027-05-30', -3), monatePlus('2027-06-15', -3)], ['2027-03-31', '2026-09-30', '2027-02-28', '2027-02-28', '2027-03-15']);
+    const vt = (vertrag, heute, extra = {}) => { const f = fristInfo({ vertrag, ...extra }, heute); return [f.art, f.bis || '', f.ende || '', f.warnung]; };
+    pruefe('Vertrag: keiner eingetragen', vt(undefined, '2027-01-10'), ['keiner', '', '', false]);
+    pruefe('Vertrag: unbefristet, 3 Monate zum Monatsende', vt({ frist: 3 }, '2027-01-10'), ['offen', '', '2027-04-30', false]);
+    pruefe('Vertrag: Frist über den Jahreswechsel', vt({ frist: 3 }, '2026-11-30'), ['offen', '', '2027-02-28', false]);
+    const jahr = { frist: 3, laufzeit: '12', ende: '2027-12-31' };
+    pruefe('Vertrag: Verlängerung, noch viel Zeit', vt(jahr, '2027-06-01'), ['verlaengert', '2027-09-30', '2027-12-31', false]);
+    pruefe('Vertrag: Verlängerung, 45 Tage vorher warnen', vt(jahr, '2027-08-16'), ['verlaengert', '2027-09-30', '2027-12-31', true]);
+    pruefe('Vertrag: letzter Kündigungstag zählt noch', vt(jahr, '2027-09-30'), ['verlaengert', '2027-09-30', '2027-12-31', true]);
+    pruefe('Vertrag: Frist verpasst, nächstes Jahr', vt(jahr, '2027-10-01'), ['verlaengert', '2028-09-30', '2028-12-31', false]);
+    pruefe('Vertrag: gesehen heißt keine Warnung', vt(jahr, '2027-09-01', { fristGesehen: '2027-09-30' })[3], false);
+    pruefe('Vertrag: gesehen gilt nur für dieses Jahr', vt(jahr, '2028-09-01', { fristGesehen: '2027-09-30' })[3], true);
+    pruefe('Vertrag: befristet läuft aus', vt({ frist: 3, laufzeit: '0', ende: '2027-03-31' }, '2027-02-10'), ['befristet', '', '2027-03-31', true]);
+    pruefe('Vertrag: gekündigt geht vor', vt(jahr, '2027-06-01', { kuendigung: { zum: '2027-06-20' } }), ['gekuendigt', '', '2027-06-20', true]);
+    pruefe('Nach dem Vertragsende wird nichts geplant',
+      planning({ ...leer, objects: [{ ...basis, id: 'a', kuendigung: { zum: '2030-03-14' } }], visits: [{ objektId: 'a', datum: '2030-03-01' }] }).length, 0);
+    pruefe('Preis gilt seit: letzte Anpassung, sonst erster Einsatz', [preisSeit({ id: 'a', preisHistorie: [{ ab: '2025-01-01' }], preisSeit: '2025-06-01' }, []), preisSeit({ id: 'a' }, [{ objektId: 'a', datum: '2025-03-02' }, { objektId: 'a', datum: '2025-02-02' }])], ['2025-06-01', '2025-02-02']);
+
+    /* Monatsbericht */
+    const mg = (id, datum, status, erledigtAm) => ({ id, objektId: 'a', datum, ort: '', text: '', status, erledigtAm });
+    const bd = berichtDaten({ objects: [{ id: 'a', kundeId: 'k' }, { id: 'b', kundeId: 'x' }], winter: [],
+      visits: [{ objektId: 'a', datum: '2027-03-01' }, { objektId: 'a', datum: '2027-03-31' }, { objektId: 'a', datum: '2027-04-01' }, { objektId: 'b', datum: '2027-03-05' }],
+      maengel: [mg('alt', '2027-01-05', 'erledigt', '2027-02-20'), mg('fix', '2027-02-05', 'erledigt', '2027-03-10'), mg('neu', '2027-03-05', 'offen'), mg('spaeter', '2027-03-06', 'erledigt', '2027-04-10'), mg('zukunft', '2027-04-02', 'offen')] }, 'k', '2027-03');
+    pruefe('Monatsbericht: nur eigene Häuser und dieser Monat', [bd.haeuser.length, bd.reinigungen], [1, 2]);
+    pruefe('Monatsbericht: Mängel mit Stand am Monatsende', bd.haeuser[0].maengel.map((x) => [x.id, x.behoben]), [['fix', true], ['neu', false], ['spaeter', false]]);
+    pruefe('Monatsbericht: Fotos über den Monat verteilt', berichtFotos([[{ typ: 'vorher', datum: '1' }, { typ: 'nachher', datum: '1' }], [{ typ: 'nachher', datum: '2' }]], 2).map((x) => x.typ + x.datum), ['nachher1', 'nachher2']);
+
     /* Rechnungsnummern */
     for (const s of DB.stores) await DB.clear(s);
     pruefe('Erste Nummer im Jahr', await nextNumber('invoices', 'RE', '2030-01-05'), 'RE-2030-001');

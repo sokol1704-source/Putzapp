@@ -9,6 +9,9 @@ route('/nachweise', async () => {
   const pm = prevMonth();
   const cm = today().slice(0, 7);
   render('Leistungsnachweise', `
+    ${data.customers.filter((c) => data.objects.some((o) => o.kundeId === c.id && o.aktiv !== false)).length ? `<h3 class="section">Monatsbericht je Auftraggeber</h3><div class="card">
+      ${data.customers.filter((c) => data.objects.some((o) => o.kundeId === c.id && o.aktiv !== false)).map((c) => menueZeile(`#/kunde/${c.id}/monatsbericht?monat=${pm}`, 'clipboard', 'c-gruen', esc(c.name), `Alle Häuser im ${esc(monthLabel(pm))}`)).join('')}</div>
+    <h3 class="section">Leistungsnachweis je Haus</h3>` : ''}
     <p class="muted small">Monatlicher Nachweis aller Reinigungen mit Zeiten, Arbeiten und Fotos – für Hausverwaltungen und die Betriebskostenabrechnung.</p>
     ${data.objects.filter((o) => o.aktiv !== false).map((o) => `<div class="card">
       <b>🏢 ${esc(objLabel(o))}</b><div class="muted small">${esc(kundeName(data.kmap, o.kundeId))}</div>

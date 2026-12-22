@@ -234,6 +234,7 @@ async function zeigeTimerBenachrichtigung(objektId) {
     return;
   }
   const o = await DB.get('objects', objektId || S.timer.objektId);
+  if (!S.timer) return; // inzwischen beendet, z. B. über „Fertig“ im Widget
   const start = new Date(S.timer.start);
   const titel = 'Zeitmessung läuft';
   const text = () => {
@@ -351,6 +352,11 @@ async function scheduleNotifications(force = false) {
       if (at < new Date() || !anzahl) return;
       notes.push({ id: 5500 + n, title: `🗓️ Monatsende: ${anzahl} Zahlungseingänge abhaken`, body: 'Im Monatsabschluss unter Buchhaltung → Zahlungseingänge', schedule: { at: at.toISOString(), allowWhileIdle: true } });
     });
+    fristErinnerungen(data.objects, data.visits).forEach((f, n) => {
+      const at = parseISO(f.datum);
+      at.setHours(hh, mm, 0, 0);
+      if (at > new Date()) notes.push({ id: 7000 + n, title: f.titel, body: f.text, schedule: { at: at.toISOString(), allowWhileIdle: true } });
+    });
     notes.forEach((n) => { n.title = ohneEmoji(n.title); n.body = ohneEmoji(n.body); });
     if (notes.length) await native('LocalNotifications', 'schedule', { notifications: notes });
     S.geplanteErinnerungen = notes.length;
@@ -416,4 +422,60 @@ async function travelLegs(objs) {
     // offline oder Dienst nicht erreichbar: die Schätzwerte aus der Tagestour bleiben
   }
   return legs;
+}
+
+/* ---------- Widget auf dem Startbildschirm (nur Android) ---------- */
+async function widgetDaten() {
+  const data = await loadAll();
+  const t = today();
+  const erledigt = new Set(data.visits.filter((v) => v.datum === t).map((v) => v.objektId));
+  const haus = S.timer && data.omap[S.timer.objektId];
+  return {
+    timer: haus ? { name: objLabel(haus), objektId: haus.id, start: new Date(S.timer.start).getTime() } : null,
+    plan: planning(data).filter((p) => data.omap[p.objektId] && !(p.datum <= t && erledigt.has(p.objektId))).slice(0, 20).map((p) => {
+      const o = data.omap[p.objektId];
+      return { datum: p.datum, uhrzeit: p.uhrzeit || '', name: objLabel(o), adresse: objAddress(o) || '', objektId: o.id, terminId: p.type === 'termin' ? p.id : '' };
+    }),
+  };
+}
+let widgetStand = '';
+let widgetWarten = null;
+async function widgetAktualisieren() {
+  clearTimeout(widgetWarten);
+  widgetWarten = null;
+  if (!NATIVE) return;
+  try {
+    const daten = JSON.stringify(await widgetDaten());
+    if (daten === widgetStand) return;
+    await native('Widget', 'update', { daten });
+    widgetStand = daten;
+  } catch (e) {
+    console.warn('Widget', e);
+  }
+}
+// Tipp auf einen Knopf im Widget: Zeit starten, beenden oder das Haus öffnen
+async function widgetAktion() {
+  const a = await native('Widget', 'aktion', {}).catch(() => null);
+  if (!a?.was) return;
+  if (a.was === 'fertig' && S.timer) return stopTimer();
+  const o = a.objektId && await DB.get('objects', a.objektId);
+  if (a.was === 'haus' && o) return go(`#/objekt/${o.id}`);
+  if (a.was === 'start' && o && S.timer?.objektId !== o.id) {
+    const termin = a.terminId && await DB.get('appointments', a.terminId);
+    await startTimer(o.id, termin && !termin.erledigt ? termin.id : '');
+  }
+  if (location.hash && location.hash !== '#/') go('#/');
+  else router();
+}
+function setupWidget() {
+  if (!NATIVE) return;
+  DB.onChange = (store) => {
+    if (!['objects', 'visits', 'appointments', 'settings'].includes(store)) return;
+    clearTimeout(widgetWarten);
+    widgetWarten = setTimeout(widgetAktualisieren, 600);
+  };
+  window.Capacitor?.Plugins?.Widget?.addListener('aktion', widgetAktion);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && widgetWarten) widgetAktualisieren(); });
+  widgetAktion();
+  widgetAktualisieren();
 }

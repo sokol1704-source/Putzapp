@@ -72,6 +72,12 @@ route('/einstellungen', async () => {
       </label>
     `)}
 
+    ${NATIVE ? gruppe('📱 Widget', `
+      <p>Zeigt auf dem Startbildschirm das nächste Haus und startet mit einem Tipp die Zeitmessung.</p>
+      <button class="btn block" type="button" id="widgetNeu">${icon('smartphone')} Widget hinzufügen</button>
+      <p class="muted small">Klappt das nicht: lange auf eine freie Stelle im Startbildschirm drücken, „Widgets“ wählen und PURE TOTH suchen. Den Namen des Hauses sieht dort jeder, der dein entsperrtes Handy in der Hand hat. Türcodes zeigt das Widget nie.</p>
+    `) : ''}
+
     ${gruppe('💾 Datensicherung', `
       ${NATIVE ? (S.cloud ? `<div class="info-zeile"><span class="liste-av c-${S.cloud.fehler || S.cloud.lokal ? 'rot' : 'gruen'}">${icon(S.cloud.fehler || S.cloud.lokal ? 'alertCircle' : 'cloud')}</span>
           <span class="grow"><b>${esc(S.cloud.ort || 'Speicherort gewählt')}</b><small>${S.cloud.letzte ? `Zuletzt ${esc(whenLabel(S.cloud.letzte))}${S.cloud.bytes ? ` · ${fmtNum(Math.max(0.1, Math.round(S.cloud.bytes / 104857.6) / 10))} MB` : ''}` : 'Noch nicht gesichert'}</small></span></div>
@@ -112,7 +118,7 @@ route('/einstellungen', async () => {
       <button class="btn danger block" type="button" id="factoryReset">Alles löschen und neu beginnen</button>
     `, { klasse: 'gefahr' })}
 
-    <p class="muted small center">PURE TOTH · Version 3.2</p>
+    <p class="muted small center">PURE TOTH · Version 3.3</p>
   `);
 
   $('#f').addEventListener('submit', async (e) => {
@@ -132,6 +138,10 @@ route('/einstellungen', async () => {
     if (S.iban && !ibanOk(S.iban)) hinweis('Bitte die IBAN prüfen. Die Prüfziffer passt nicht, wahrscheinlich ist ein Zeichen falsch. Bis dahin erscheint kein QR-Code auf den Rechnungen.');
   });
   $('#export').addEventListener('click', exportBackup);
+  $('#widgetNeu')?.addEventListener('click', async () => {
+    const r = await native('Widget', 'anheften', {}).catch(() => null);
+    if (!r?.ok) hinweis('Dein Startbildschirm erlaubt das nicht direkt. Drücke lange auf eine freie Stelle, wähle „Widgets“ und suche PURE TOTH.');
+  });
   const cloudStart = async () => {
     toast('Sicherung läuft…');
     const ok = await cloudSicherung(true);

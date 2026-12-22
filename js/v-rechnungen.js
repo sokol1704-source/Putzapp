@@ -563,6 +563,7 @@ route('/rechnung/:id', async ({ id }) => {
         <button class="btn ghost" id="print">🖨️ Drucken</button>
         ${inv.raten || inv.zahlungen?.length ? '' : inv.status === 'bezahlt' ? '<button class="btn ghost" id="unpaid">Wieder offen</button>' : ''}
         ${overdue ? `<a class="btn ghost" href="#/rechnung/${id}/mahnung">${icon('mail')} ${mahnTitel(naechsteStufe(inv), true)}</a>` : ''}
+        ${inv.monat && inv.status !== 'storniert' ? `<a class="btn ghost" href="#/kunde/${inv.kundeId}/monatsbericht?monat=${inv.monat}">${icon('clipboard')} Mit Bericht</a>` : ''}
       </div>
       ${inv.mahnungen?.length ? `<div class="mahn-liste"><div class="grp-sub">Erinnerungen und Mahnungen</div>${inv.mahnungen.map((x, n) => `<div class="info-zeile"><span class="liste-av c-orange">${icon('mail')}</span><span class="grow"><b>${mahnTitel(x.stufe)}</b><small>vom ${fmtDate(x.datum)} · Frist bis ${fmtDate(x.frist)}</small></span>
         <button class="icon-btn" type="button" data-mahnung-weg="${n}" aria-label="Aus der Liste entfernen">✕</button></div>`).join('')}</div>` : ''}

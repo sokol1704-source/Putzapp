@@ -475,6 +475,7 @@ function planning({ objects, visits, appointments }) {
     // Ein übersprungener Termin (Abwesenheit) setzt den Zyklus neu auf dieses Datum
     const basis = [last?.datum, ...(o.uebersprungen || [])].filter(Boolean).sort().pop();
     let datum = basis ? snapWeekday(addDays(basis, o.intervallTage), o.wochentag) : snapWeekday(o.startdatum, o.wochentag);
+    if (o.kuendigung?.zum && datum > o.kuendigung.zum) continue; // nach Vertragsende nichts mehr planen
     // Vor dem Startdatum des Hauses wird nichts geplant
     if (o.startdatum && datum < o.startdatum) datum = snapWeekday(o.startdatum, o.wochentag);
     items.push({ type: 'faellig', datum, uhrzeit: o.uhrzeit, objektId: o.id, aufgaben: dueTasks(o, visits, datum) });
@@ -1036,7 +1037,7 @@ async function docToPdf(docEl) {
     const top = clone.getBoundingClientRect().top;
     const blockRects = [...clone.querySelectorAll('p, li, h2, h3, tr, figure, .giro, .sign-row, .parties, .inv-row, .inv-head, .inv-foot, .aushang-dates, .aushang-contact')]
       .map((el) => { const r = el.getBoundingClientRect(); return [r.top - top, r.bottom - top]; });
-    const headRects = [...clone.querySelectorAll('h2, h3')].map((el) => { const r = el.getBoundingClientRect(); return [r.top - top, r.bottom - top]; });
+    const headRects = [...clone.querySelectorAll('h2, h3, thead')].map((el) => { const r = el.getBoundingClientRect(); return [r.top - top, r.bottom - top]; });
     const canvas = await window.html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', logging: false });
     const k = canvas.width / clone.offsetWidth;
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
@@ -1050,9 +1051,12 @@ async function docToPdf(docEl) {
       if (end < canvas.height) {
         const cut = blockRects.filter(([t, b]) => t * k < end && b * k > end && t * k > y + avail * 0.3).map(([t]) => t * k);
         if (cut.length) end = Math.floor(Math.min(...cut)) - 4;
-        // Eine Überschrift nicht allein am Seitenende stehen lassen
-        const orphan = headRects.filter(([t, b]) => b * k <= end && b * k > end - 60 * k && t * k > y + avail * 0.3).map(([t]) => t * k);
-        if (orphan.length) end = Math.floor(Math.min(...orphan)) - 4;
+        // Überschrift und Tabellenkopf nicht allein am Seitenende stehen lassen (auch nicht beide zusammen)
+        for (let i = 0; i < 3; i++) {
+          const orphan = headRects.filter(([t, b]) => b * k <= end + 6 && b * k > end - (i ? 24 : 60) * k && t * k > y + avail * 0.3).map(([t]) => t * k);
+          if (!orphan.length) break;
+          end = Math.floor(Math.min(...orphan)) - 4;
+        }
       }
       const slice = document.createElement('canvas');
       slice.width = canvas.width;

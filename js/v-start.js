@@ -32,10 +32,7 @@ route('/', async () => {
   const ueberfaellig = data.invoices.filter((i) => i.status === 'offen' && i.faellig < t);
   const akquiseDue = (await DB.all('akquise')).filter(akquiseFaellig).length;
   const morgenPlan = plan.filter((p) => p.datum === addDays(t, 1) && p.objektId);
-  const preisAlt = data.objects.filter((o) => o.aktiv !== false && isMonthly(o) && !o.neuerPreis && (() => {
-    const letzte = o.preisHistorie?.length ? o.preisHistorie[o.preisHistorie.length - 1].ab : data.visits.filter((v) => v.objektId === o.id).map((v) => v.datum).sort()[0];
-    return letzte && daysBetween(letzte, t) >= 365;
-  })());
+  const preisAlt = data.objects.filter((o) => preisIstAlt(o, data.visits));
   const maengelAlt = data.maengel.filter((m) => m.status !== 'erledigt' && daysBetween(m.datum, t) >= NACHFASS_TAGE).length;
   const angeboteAlt = data.angebote.filter(angebotNachfassen).length;
   // Jahresrechnungen mit Frist: nachträglich bis Mitte Juni fürs Vorjahr, im Voraus ab November fürs Folgejahr
@@ -50,7 +47,7 @@ route('/', async () => {
   }).filter(Boolean);
   // Verträge, die vorbereitet, aber noch nicht vom Auftraggeber unterschrieben sind
   const unterschrieben = new Set((await DB.all('unterschriften')).map((u) => u.id));
-  const vertragOffen = data.objects.filter((o) => o.aktiv !== false && o.vertrag && !unterschrieben.has(`vertrag_${o.id}_ag`));
+  const vertragOffen = data.objects.filter((o) => o.aktiv !== false && o.vertrag && !o.vertrag.extern && !unterschrieben.has(`vertrag_${o.id}_ag`));
   // Heute fällige Häuser (inkl. überfällige) zum direkten Starten
   const erledigtHeute = new Set(data.visits.filter((v) => v.datum === t).map((v) => v.objektId));
   const heuteHaeuser = [...overdue, ...heute].filter((p) => p.objektId && data.omap[p.objektId] && !erledigtHeute.has(p.objektId))
@@ -116,6 +113,7 @@ route('/', async () => {
     morgenPlan.length && ['📨', `Morgen ${morgenPlan.length} ${morgenPlan.length === 1 ? 'Termin' : 'Termine'} – Auftraggeber Bescheid geben`, '#/bestaetigen'],
     ...jahresrechnungen.map((j) => ['📅', `Jahresrechnung ${j.jahr} für ${esc(objLabel(j.o))} ${j.modus === 'nach' ? `stellen – Frist Mitte Juni ${jahrJetzt}` : 'im Voraus stellen'}`, `#/objekt/${j.o.id}/jahresrechnung?jahr=${j.jahr}&modus=${j.modus}`]),
     monatJetzt <= 7 && data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1)) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
+    ...fristPunkte(data.objects),
     vertragOffen.length && ['✍️', `${vertragOffen.length} ${vertragOffen.length === 1 ? 'Vertrag wartet' : 'Verträge warten'} auf die Unterschrift des Auftraggebers`, `#/objekt/${vertragOffen[0].id}/vertrag`],
     preisAlt.length && ['📈', `${preisAlt.length} ${preisAlt.length === 1 ? 'Haus ohne' : 'Häuser ohne'} Preisanpassung seit über einem Jahr`, '#/preise'],
     akquiseDue && ['🎯', `${akquiseDue} ${akquiseDue === 1 ? 'Interessent wartet' : 'Interessenten warten'} auf Nachfassen`, '#/akquise'],
@@ -227,7 +225,8 @@ route('/mehr', async () => {
       ${menueZeile('#/monatsabschluss', 'checkSquare', 'c-gruen', 'Monatsabschluss', 'Rechnungen für den Vormonat')}
       ${menueZeile('#/auswertung', 'barChart', 'c-blau', 'Auswertung', 'Umsatz und Stundenlohn je Haus')}
       ${menueZeile('#/fotos', 'camera', 'c-lila', 'Fotos', 'Alle Fotos nach Haus und Monat')}
-      ${menueZeile('#/nachweise', 'clipboard', 'c-gold', 'Nachweise', 'Leistungsnachweise für Auftraggeber')}
+      ${menueZeile('#/nachweise', 'clipboard', 'c-gold', 'Nachweise', 'Monatsberichte und Leistungsnachweise')}
+      ${menueZeile('#/vertraege', 'fileEdit', 'c-lila', 'Verträge', 'Kündigungsfristen und letzte Preisänderung')}
       ${menueZeile('#/preise', 'trendUp', 'c-orange', 'Preisanpassung', 'Preise erhöhen und Briefe schreiben')}
       ${menueZeile('#/schluessel', 'key', 'c-gold', 'Schlüsselliste', 'Welche Schlüssel du hast und wo sie liegen')}
       ${menueZeile('#/papierkorb', 'trash', 'c-rot', 'Papierkorb', papierkorb ? `${papierkorb} ${papierkorb === 1 ? 'Eintrag' : 'Einträge'} zum Zurückholen` : 'Gelöschtes zurückholen')}

@@ -57,7 +57,10 @@ const DB = (() => {
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-  return {
+  // Meldet geänderte Tabellen weiter (z. B. ans Widget)
+  const melden = (store) => api.onChange?.(store);
+  const api = {
+    onChange: null,
     stores: Object.keys(STORES),
     uid,
     all: (store) => tx(store, 'readonly', (s) => s.getAll()),
@@ -65,10 +68,12 @@ const DB = (() => {
     put: async (store, obj) => {
       if (!obj.id) obj.id = uid();
       await tx(store, 'readwrite', (s) => s.put(obj));
+      melden(store);
       return obj;
     },
-    del: (store, id) => tx(store, 'readwrite', (s) => s.delete(id)),
+    del: async (store, id) => { await tx(store, 'readwrite', (s) => s.delete(id)); melden(store); },
     by: (store, index, value) => tx(store, 'readonly', (s) => s.index(index).getAll(value)),
-    clear: (store) => tx(store, 'readwrite', (s) => s.clear()),
+    clear: async (store) => { await tx(store, 'readwrite', (s) => s.clear()); melden(store); },
   };
+  return api;
 })();

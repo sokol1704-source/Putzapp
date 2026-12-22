@@ -339,6 +339,7 @@ window.addEventListener('scroll', () => document.body.classList.toggle('gescroll
   papierkorbAufraeumen();
   autoBackup().then(cloudAbgleichen).then(() => cloudSicherung());
   setupNotificationActions();
+  setupWidget();
   scheduleNotifications();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { scheduleNotifications(); cloudSicherung(); } });
   navigator.storage?.persist?.();

@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Reinigungsvertrag ---------- */
-const DEFAULT_VERTRAG = { beginn: '', frist: 3, werktags: '07:00', sonntags: '09:00', schluessel: 1, versicherung: '', haftpflicht: false, zyklus: 'monat' };
+const DEFAULT_VERTRAG = { beginn: '', frist: 3, werktags: '07:00', sonntags: '09:00', schluessel: 1, versicherung: '', haftpflicht: false, zyklus: 'monat', laufzeit: '', ende: '' };
 
 // Vergütungssatz je nach Abrechnungsart: monatlich, oder Pauschale als Jahresbetrag
 function verguetungPauschal(o, v) {
@@ -13,6 +13,16 @@ function verguetungPauschal(o, v) {
     ? 'Die Jahresrechnung wird jeweils im Voraus für das folgende Kalenderjahr gestellt.'
     : 'Die Jahresrechnung wird nachträglich für das vergangene Kalenderjahr gestellt.';
   return `pauschal <b>${monat} pro Monat</b>, das sind <b>${jahr} pro Jahr</b>. ${zeitpunkt} Auf Wunsch ist die Zahlung in zwölf monatlichen Raten möglich`;
+}
+
+// Satz zur Laufzeit, passend zu den Fristen in v-vertrag.js
+function laufzeitText(v) {
+  const frist = `<b>${v.frist} Monat${Number(v.frist) === 1 ? '' : 'en'}`;
+  if (!v.laufzeit) return `läuft auf unbestimmte Zeit. Er kann von beiden Seiten mit einer Frist von ${frist} zum Monatsende</b> in Textform gekündigt werden.`;
+  const ende = `<b>${v.ende ? fmtDate(v.ende) : '____________'}</b>`;
+  const n = Number(v.laufzeit);
+  if (!n) return `endet am ${ende}, ohne dass es einer Kündigung bedarf.`;
+  return `läuft zunächst bis zum ${ende}. Er verlängert sich jeweils um <b>${n === 12 ? 'ein Jahr' : n === 1 ? 'einen Monat' : `${n} Monate`}</b>, wenn er nicht von einer Seite mit einer Frist von ${frist}</b> zum Ende der Laufzeit in Textform gekündigt wird.`;
 }
 
 function vertragDoc(o, k, v, sigAG, sigAN) {
@@ -40,7 +50,7 @@ function vertragDoc(o, k, v, sigAG, sigAN) {
       Vergütung: ${o.winterAbrechnung === 'einsatz' ? `<b>${money(o.winterPreis || 0)} je Einsatz</b>` : 'in der monatlichen Pauschale enthalten'}.</p>`) : ''}
     ${para('Mitwirkung des Auftraggebers', `<p>Der Auftraggeber stellt den Zugang zum Objekt sowie Wasser und Strom unentgeltlich zur Verfügung. Dem Auftragnehmer werden ${Number(v.schluessel) || 1} Schlüssel bzw. die Zugangscodes übergeben; der Auftragnehmer verwahrt sie sorgfältig und meldet einen Verlust unverzüglich.</p>`)}
     ${para('Haftung und Versicherung', `<p>Der Auftragnehmer haftet für Schäden, die er bei der Ausführung schuldhaft verursacht, nach den gesetzlichen Bestimmungen.</p>${v.haftpflicht ? `<p>Der Auftragnehmer unterhält eine Betriebshaftpflichtversicherung${v.versicherung ? ` (${esc(v.versicherung)})` : ''}.</p>` : ''}`)}
-    ${para('Laufzeit und Kündigung', `<p>Der Vertrag beginnt am <b>${v.beginn ? fmtDate(v.beginn) : '____________'}</b> und läuft auf unbestimmte Zeit. Er kann von beiden Seiten mit einer Frist von <b>${v.frist} Monat${Number(v.frist) === 1 ? '' : 'en'} zum Monatsende</b> in Textform gekündigt werden. Das Recht zur außerordentlichen Kündigung bleibt unberührt.</p>`)}
+    ${para('Laufzeit und Kündigung', `<p>Der Vertrag beginnt am <b>${v.beginn ? fmtDate(v.beginn) : '____________'}</b> und ${laufzeitText(v)} Das Recht zur außerordentlichen Kündigung bleibt unberührt.</p>`)}
     ${para('Preisanpassung', '<p>Ändern sich die Kosten des Auftragnehmers (z. B. Löhne, Material, Energie), kann er die Vergütung mit einer Ankündigungsfrist von sechs Wochen angemessen anpassen. Der Auftraggeber kann in diesem Fall zum Zeitpunkt des Wirksamwerdens außerordentlich kündigen.</p>')}
     ${para('Schlussbestimmungen', '<p>Änderungen und Ergänzungen bedürfen der Textform. Sollte eine Bestimmung unwirksam sein, bleibt die Wirksamkeit der übrigen Bestimmungen unberührt.</p>')}
     <div class="sign-row">${signSlot(sigAG, 'Ort, Datum, Unterschrift Auftraggeber')}${signSlot(sigAN, `Ort, Datum, Unterschrift ${esc(S.firma)}`)}</div>
@@ -62,6 +72,8 @@ route('/objekt/:id/vertrag', async ({ id }) => {
         <label>Vertragsbeginn<input type="date" name="beginn" value="${esc(v.beginn)}"></label>
         <label>Kündigungsfrist<select name="frist">${[1, 2, 3, 6].map((m) => `<option value="${m}" ${Number(v.frist) === m ? 'selected' : ''}>${m} Monat${m === 1 ? '' : 'e'} zum Monatsende</option>`).join('')}</select></label>
       </div>
+      ${laufzeitFelder(v)}
+      <p class="muted small" id="laufzeitTipp" hidden>Bei Privatpersonen darf sich ein Vertrag nicht um feste Zeiträume verlängern. Nimm hier besser „Unbefristet“ mit 1 Monat Frist.</p>
       <label>Abrechnung<select name="zyklus">${Object.entries(ZYKLEN).map(([k, z]) => `<option value="${k}" ${(v.zyklus || 'monat') === k ? 'selected' : ''}>${z.label}</option>`).join('')}</select></label>
       <div class="grid3">
         <label>Schlüssel<input type="number" name="schluessel" min="0" value="${esc(v.schluessel)}"></label>
@@ -77,10 +89,16 @@ route('/objekt/:id/vertrag', async ({ id }) => {
     </form>
     <div class="doc-wrap" id="docWrap">${vertragDoc(o, k, v, sigAG, sigAN)}</div>
   `);
+  const laufzeitZeigen = () => {
+    $('#vf [data-ende]').hidden = !v.laufzeit;
+    $('#laufzeitTipp').hidden = !(k.privat && Number(v.laufzeit) > 0);
+  };
+  laufzeitZeigen();
   $('#vf').addEventListener('change', async () => {
     const fd = new FormData($('#vf'));
-    Object.assign(v, { beginn: fd.get('beginn'), zyklus: fd.get('zyklus') || 'monat', frist: Number(fd.get('frist')), schluessel: Number(fd.get('schluessel')), werktags: fd.get('werktags'), sonntags: fd.get('sonntags'), versicherung: fd.get('versicherung').trim(), haftpflicht: fd.has('haftpflicht') });
+    Object.assign(v, { laufzeit: fd.get('laufzeit'), ende: fd.get('laufzeit') ? fd.get('ende') : '', beginn: fd.get('beginn'), zyklus: fd.get('zyklus') || 'monat', frist: Number(fd.get('frist')), schluessel: Number(fd.get('schluessel')), werktags: fd.get('werktags'), sonntags: fd.get('sonntags'), versicherung: fd.get('versicherung').trim(), haftpflicht: fd.has('haftpflicht') });
     o.vertrag = v;
+    laufzeitZeigen();
     await DB.put('objects', o);
     $('#docWrap').innerHTML = vertragDoc(o, k, v, sigAG, sigAN);
   });
