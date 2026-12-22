@@ -1890,3 +1890,44 @@ details.grp.gefahr { --c: var(--c-rot); }
 .dauer-chips button { padding: 9px 0; text-align: center; }
 .form-abschnitt details.form-grp > summary small { white-space: nowrap; }
 .form-abschnitt details.form-grp > summary > .ic { flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 10px; color: var(--brand) !important; background: var(--brand-soft); }
+
+/* Design 7l: Termin, Einsatz-Ansicht, kleine Formulare */
+.typ-knoepfe { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+.form .typ-knopf { display: flex; align-items: center; gap: 9px; margin: 0; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; }
+.typ-knopf span { font-size: 18px; }
+.typ-knopf span .ic { width: 19px; height: 19px; color: var(--brand); }
+.form .typ-knopf.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--brand), var(--brand-deep)); box-shadow: 0 10px 20px -12px rgba(15, 118, 110, .9); }
+.typ-knopf.on span .ic { color: #fff; }
+.tag-schnell { grid-template-columns: repeat(4, 1fr); }
+.tag-schnell button { font-size: 12.5px; }
+
+.form .schalter-zeile { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--border) 28%, transparent); }
+.schalter-zeile .grow { display: flex; flex-direction: column; }
+.schalter-zeile b { font-weight: 700; color: var(--text); }
+.schalter-zeile small { font-size: 12.5px; color: var(--muted); }
+.form .schalter-zeile.on { background: color-mix(in srgb, var(--c-rot) 12%, transparent); }
+#zweckSchnell { margin-bottom: 10px; }
+#zweckSchnell .chip { font: inherit; font-size: 13px; cursor: pointer; }
+
+button.knopf-zeile { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.einsatz-hero { display: flex; flex-direction: column; gap: 2px; color: #fff; border: 0 !important; padding: 18px !important;
+  background: radial-gradient(70% 90% at 110% -10%, rgba(233, 213, 164, .35), transparent 60%), linear-gradient(145deg, #062e2b, var(--brand-deep) 45%, var(--brand)) !important; box-shadow: 0 24px 44px -24px rgba(5, 42, 39, .9) !important; }
+.einsatz-hero > .row small { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-hell); }
+.einsatz-haus { margin-top: 4px; font-size: 26px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; color: #fff !important; }
+.einsatz-hero > span { font-size: 14px; color: rgba(255, 255, 255, .78); }
+.einsatz-hero .tour-zahlen { margin: 14px 0 0; }
+.einsatz-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 800; color: #0b3b36 !important; background: #9ff0dc; }
+.einsatz-status .ic { width: 14px; height: 14px; }
+.einsatz-status.offen { color: #3a2c0c !important; background: linear-gradient(135deg, #f4e4bd, var(--gold)); }
+.einsatz-qr { margin-top: 10px; color: rgba(255, 255, 255, .8); }
+.einsatz-qr .ic { width: 15px; height: 15px; vertical-align: -2px; }
+.karten-kopf { margin-bottom: 8px; }
+.karten-kopf b { font-size: 16px; font-weight: 800; }
+.haken-liste { list-style: none; margin: 0; padding: 0; }
+.haken-liste li { display: flex; align-items: center; gap: 11px; padding: 8px 0; font-size: 15px; }
+.haken-liste li + li { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.haken-liste li > span { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; color: #fff; background: var(--c-gruen); }
+.haken-liste li > span .ic { width: 15px; height: 15px; stroke-width: 3; }
+.haken-liste li.no { color: var(--muted); }
+.haken-liste li.no > span { background: color-mix(in srgb, var(--c-rot) 75%, transparent); }
+.tag-schnell button { font-size: 12px; padding-left: 2px; padding-right: 2px; letter-spacing: -.01em; }

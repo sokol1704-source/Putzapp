@@ -98,22 +98,23 @@ async function ausgabeForm(a) {
   const pending = [];
   const haeuser = (await DB.all('objects')).filter((o) => o.aktiv !== false || o.id === a.objektId).sort((x, y) => objLabel(x).localeCompare(objLabel(y), 'de'));
   render(isNew ? 'Neue Ausgabe' : 'Ausgabe', `
-    <form id="f" class="form">
-      <div class="label">Beleg fotografieren</div>
-      <div id="photos"></div>
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Beleg', '<div id="photos"></div>', 'Betrag und Datum werden erkannt')}
+      ${abschnitt(2, 'Betrag & Kategorie', `
       <div class="grid2">
         <label>Betrag (€) *<input name="betrag" type="number" step="0.01" min="0" inputmode="decimal" required value="${centsInput(a.betrag)}"></label>
         <label>Datum<input type="date" name="datum" value="${esc(a.datum)}"></label>
       </div>
       <label>Kategorie<select name="kategorie">${KATEGORIEN.map((k) => `<option ${k === a.kategorie ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <label>Was / wo gekauft?<input name="beschreibung" value="${esc(a.beschreibung)}" placeholder="z. B. Bodenreiniger, Mikrofasertücher – Großhandel"></label>
+      <label>Bezahlt mit<select name="zahlung">${['Karte', 'Bar', 'Überweisung', 'PayPal'].map((z) => `<option ${z === a.zahlung ? 'selected' : ''}>${z}</option>`).join('')}</select></label>`)}
+      ${abschnitt(3, 'Steuer', `
       ${haeuser.length ? `<label>Für welches Haus? <span class="muted small">(optional – macht den Gewinn pro Haus genau)</span><select name="objektId"><option value="">– für alle / allgemein –</option>${haeuser.map((o) => `<option value="${o.id}" ${o.id === a.objektId ? 'selected' : ''}>${esc(objLabel(o))}</option>`).join('')}</select></label>` : ''}
       <label>Privater Anteil <span class="muted small">(z. B. Laptop oder Handy auch privat genutzt)</span><select name="privat">${[0, 10, 20, 25, 30, 40, 50, 60, 70, 75].map((pct) => `<option value="${pct}" ${Number(a.privat || 0) === pct ? 'selected' : ''}>${pct ? `${pct} % privat – ${100 - pct} % absetzbar` : 'rein beruflich – 100 % absetzbar'}</option>`).join('')}</select></label>
       <div class="card ok-note small" id="steuerHint" hidden></div>
-      <label>Bezahlt mit<select name="zahlung">${['Karte', 'Bar', 'Überweisung', 'PayPal'].map((z) => `<option ${z === a.zahlung ? 'selected' : ''}>${z}</option>`).join('')}</select></label>
       <p class="muted small">Tipp: Fährst du mit dem eigenen Auto, trage die Kilometer im Fahrtenbuch ein (0,30 €/km) – dann Tankquittungen nicht zusätzlich als Ausgabe erfassen.</p>
-      <button class="btn block" type="submit" id="save">Speichern</button>
-      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}
+      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}`)}
+      ${speicherLeiste('ausgabeInfo', '<button class="btn" type="submit" id="save">Speichern</button>')}
     </form>
   `);
   photoEditor($('#photos'), existing, pending, [['beleg', 'Beleg']]);
@@ -126,6 +127,9 @@ async function ausgabeForm(a) {
     const t = steuerHinweis(f.kategorie.value, toCents(f.betrag.value));
     $('#steuerHint').hidden = !t;
     $('#steuerHint').textContent = t;
+    const betrag = toCents(f.betrag.value);
+    const pct = Number(f.privat.value) || 0;
+    $('#ausgabeInfo').innerHTML = `<b>${betrag ? money(betrag) : 'Betrag fehlt'}</b><small>${esc(f.kategorie.value)}${betrag ? ` · ${money(Math.round((betrag * (100 - pct)) / 100))} absetzbar` : ''}</small>`;
   };
   $('#f').addEventListener('input', hint);
   $('#f').addEventListener('change', hint);
@@ -186,19 +190,23 @@ async function fahrtForm(f, q) {
   const pre = (q.objekte || '').split(',').filter(Boolean);
   f = f || { datum: q.datum || today(), km: q.km || '', kmStart: '', kmEnde: '', zweck: q.zweck || (pre.length ? 'Reinigungstour' : ''), ziel: q.ziel || '', objektIds: pre };
   render(isNew ? 'Fahrt eintragen' : 'Fahrt', `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Strecke', `
       <label>Datum<input type="date" name="datum" value="${esc(f.datum)}"></label>
+      <div class="dauer-chips" id="kmSchnell">${[5, 10, 15, 20, 30].map((k) => `<button type="button" data-km="${k}">${k} km</button>`).join('')}</div>
       <div class="grid3">
         <label>km-Stand Start<input name="kmStart" type="number" inputmode="numeric" value="${esc(f.kmStart)}"></label>
         <label>km-Stand Ende<input name="kmEnde" type="number" inputmode="numeric" value="${esc(f.kmEnde)}"></label>
         <label>Gefahren (km) *<input name="km" type="number" step="0.1" min="0" inputmode="decimal" required value="${esc(f.km)}"></label>
-      </div>
+      </div>`)}
+      ${abschnitt(2, 'Wohin & warum?', `
+      <div class="chip-row" id="zweckSchnell">${['Reinigungstour', 'Einkauf Großhandel', 'Kundentermin', 'Besichtigung'].map((z) => `<button type="button" class="chip" data-zweck="${z}">${z}</button>`).join('')}</div>
       <label>Zweck<input name="zweck" value="${esc(f.zweck)}" placeholder="z. B. Reinigungstour, Einkauf Großhandel"></label>
       <label>Ziel, wenn kein Haus <span class="muted small">(z. B. Großhandel, Lager)</span><input name="ziel" value="${esc(f.ziel || '')}"></label>
       <div class="label">Angefahrene Häuser</div>
       <div class="chip-row">${objects.map((o) => `<label class="chip toggle ${f.objektIds.includes(o.id) ? 'on' : ''}"><input type="checkbox" name="objektIds" value="${o.id}" ${f.objektIds.includes(o.id) ? 'checked' : ''} hidden>🏢 ${esc(objLabel(o))}</label>`).join('') || '<span class="muted small">Noch keine Häuser.</span>'}</div>
-      <button class="btn block" type="submit">Speichern</button>
-      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}
+      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}`)}
+      ${speicherLeiste('fahrtInfo', '<button class="btn" type="submit">Speichern</button>')}
     </form>
   `);
   const form = $('#f');
@@ -206,6 +214,28 @@ async function fahrtForm(f, q) {
   form.kmStart.addEventListener('input', calc);
   form.kmEnde.addEventListener('input', calc);
   form.addEventListener('change', (e) => { const chip = e.target.closest('.chip'); if (chip) chip.classList.toggle('on', e.target.checked); });
+  const fahrtInfo = () => {
+    const km = num(form.km.value);
+    const h = form.querySelectorAll('[name=objektIds]:checked').length;
+    $('#fahrtInfo').innerHTML = `<b>${km ? `${fmtNum(km)} km` : 'km fehlen'}</b><small>${km ? `${money(Math.round(km * KM_SATZ))} absetzbar` : '0,30 € je km'}${h ? ` · ${h} ${h === 1 ? 'Haus' : 'Häuser'}` : ''}</small>`;
+    $('#kmSchnell').querySelectorAll('[data-km]').forEach((x) => x.classList.toggle('on', Number(x.dataset.km) === km));
+  };
+  $('#kmSchnell').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-km]');
+    if (!b) return;
+    form.km.value = b.dataset.km;
+    vibrate(8);
+    fahrtInfo();
+  });
+  $('#zweckSchnell').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-zweck]');
+    if (!b) return;
+    form.zweck.value = b.dataset.zweck;
+    vibrate(8);
+  });
+  form.addEventListener('input', fahrtInfo);
+  form.addEventListener('change', fahrtInfo);
+  fahrtInfo();
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);

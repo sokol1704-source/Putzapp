@@ -102,30 +102,37 @@ async function appointmentForm(a, q) {
   }
   a.typ ||= 'reinigung';
   const tasks = a.aufgaben.map((text) => ({ text }));
-  const typOptions = Object.entries(TERMIN_TYPEN).map(([k, t]) => `<option value="${k}" ${a.typ === k ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('');
+  const typKnoepfe = Object.entries(TERMIN_TYPEN).map(([k, t]) => `<label class="typ-knopf ${a.typ === k ? 'on' : ''}"><input type="radio" name="typ" value="${k}" ${a.typ === k ? 'checked' : ''} hidden><span>${t.icon}</span>${esc(t.label)}</label>`).join('');
+  const schnellTage = [[0, 'Heute'], [1, 'Morgen'], [2, 'Übermorgen'], [7, '+1 Woche']];
 
   render(isNew ? 'Termin planen' : 'Termin', `
-    <form id="f" class="form">
-      <label>Art des Termins<select name="typ">${typOptions}</select></label>
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Was & wo', `
+      <div class="typ-knoepfe" id="typen">${typKnoepfe}</div>
       <div id="objBox">${objectSelect(objects, kmap, a.objektId, 'Haus <span class="muted small">(optional bei Gespräch im Büro)</span>').replace(' required', '')}</div>
-      <label id="ortField">Ort <span class="muted small">(z. B. Kundenbüro, Adresse)</span><input name="ort" value="${esc(a.ort)}" placeholder="z. B. Büro Schmidt, Hauptstraße 1"></label>
-      <div class="grid3">
+      <label id="ortField">Ort <span class="muted small">(z. B. Kundenbüro, Adresse)</span><input name="ort" value="${esc(a.ort)}" placeholder="z. B. Büro Schmidt, Hauptstraße 1"></label>`)}
+      ${abschnitt(2, 'Wann?', `
+      <div class="dauer-chips tag-schnell" id="tage">${schnellTage.map(([n, l]) => `<button type="button" data-tag="${addDays(today(), n)}">${l}</button>`).join('')}</div>
+      <div class="grid2">
         <label>Datum *<input type="date" name="datum" required value="${esc(a.datum)}"></label>
         <label>Uhrzeit<input type="time" name="uhrzeit" value="${esc(a.uhrzeit)}"></label>
-        <label>Dauer (Min.)<input type="number" name="dauer" min="0" step="5" inputmode="numeric" value="${esc(a.dauer || '')}" placeholder="auto"></label>
       </div>
-      <label>Fahrzeit dorthin (Min.)<input type="number" name="fahrzeit" min="0" step="5" inputmode="numeric" value="${esc(a.fahrzeit ?? 20)}"></label>
-      <p class="muted small" id="dauerHint"></p>
+      <div class="grid2">
+        <label>Dauer (Min.)<input type="number" name="dauer" min="0" step="5" inputmode="numeric" value="${esc(a.dauer || '')}" placeholder="auto"></label>
+        <label>Fahrzeit (Min.)<input type="number" name="fahrzeit" min="0" step="5" inputmode="numeric" value="${esc(a.fahrzeit ?? 20)}"></label>
+      </div>
+      <p class="muted small" id="dauerHint"></p>`)}
+      ${abschnitt(3, 'Aufgaben & Notiz', `
       <div id="reinigungBox">
       <div class="label">Was ist zu tun?</div>
       <ul class="tasks" id="tasks"></ul></div>
-      <label>Notiz<textarea name="notiz" rows="2">${esc(a.notiz)}</textarea></label>
-      <button class="btn block" type="submit">Speichern</button>
-      ${isNew ? '' : `
-        ${a.erledigt ? '' : `<a class="btn ghost block" href="#/einsatz/neu?objekt=${a.objektId}&termin=${a.id}">✓ Erledigt – Einsatz erfassen</a>`}
-        <button class="btn ghost block" type="button" id="ics">📆 In Handy-Kalender übernehmen</button>
-        <button class="btn ghost block" type="button" id="absage">📨 Absage vorbereiten</button>
-        <button class="btn danger ghost block" type="button" id="del">Termin löschen</button>`}
+      <label>Notiz<textarea name="notiz" rows="2">${esc(a.notiz)}</textarea></label>`)}
+      ${isNew ? '' : abschnitt(4, 'Aktionen', `
+        ${a.erledigt ? '' : `<a class="info-zeile" href="#/einsatz/neu?objekt=${a.objektId}&termin=${a.id}"><span class="liste-av c-gruen">${icon('check')}</span><span class="grow"><b>Erledigt</b><small>Einsatz erfassen</small></span><span class="muted">›</span></a>`}
+        <button class="info-zeile knopf-zeile" type="button" id="ics"><span class="liste-av c-blau">${icon('calendar')}</span><span class="grow"><b>In Handy-Kalender</b><small>als Kalendereintrag speichern</small></span></button>
+        <button class="info-zeile knopf-zeile" type="button" id="absage"><span class="liste-av c-gold">${icon('message')}</span><span class="grow"><b>Absage vorbereiten</b><small>Nachricht an den Auftraggeber</small></span></button>
+        <button class="info-zeile knopf-zeile" type="button" id="del"><span class="liste-av c-rot">${icon('trash')}</span><span class="grow"><b class="danger-text">Termin löschen</b></span></button>`)}
+      ${speicherLeiste('terminInfo', '<button class="btn" type="submit">Speichern</button>')}
     </form>
   `);
   const f = $('#f');
@@ -138,8 +145,26 @@ async function appointmentForm(a, q) {
       ? 'Dauer wird automatisch aus deinen letzten Einsätzen im Haus geschätzt.'
       : `Standard: ${def.dauer} Min. – leer lassen für diesen Wert.`;
   };
-  f.typ.addEventListener('change', syncType);
+  const terminInfo = () => {
+    const d = f.datum.value;
+    const t = TERMIN_TYPEN[f.typ.value] || TERMIN_TYPEN.reinigung;
+    const o = omap[f.objektId.value];
+    $('#terminInfo').innerHTML = `<b>${d ? esc(whenLabel(d)) : 'Datum fehlt'}${f.uhrzeit.value ? ` · ${esc(f.uhrzeit.value)}` : ''}</b><small>${t.icon} ${esc(t.label)}${o ? ` · ${esc(objLabel(o))}` : f.ort.value ? ` · ${esc(f.ort.value)}` : ''}</small>`;
+    $('#tage').querySelectorAll('[data-tag]').forEach((x) => x.classList.toggle('on', x.dataset.tag === d));
+    $('#typen').querySelectorAll('.typ-knopf').forEach((x) => x.classList.toggle('on', x.querySelector('input').checked));
+  };
+  $('#tage').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tag]');
+    if (!b) return;
+    f.datum.value = b.dataset.tag;
+    vibrate(8);
+    terminInfo();
+  });
+  $('#typen').addEventListener('change', syncType);
+  f.addEventListener('input', terminInfo);
+  f.addEventListener('change', terminInfo);
   syncType();
+  terminInfo();
   f.objektId.addEventListener('change', () => {
     const o = omap[f.objektId.value];
     if (o?.uhrzeit && !f.uhrzeit.value) f.uhrzeit.value = o.uhrzeit;
@@ -421,26 +446,47 @@ route('/einsatz/:id', async ({ id }) => {
     DB.by('photos', 'visitId', id),
     v.rechnungId ? DB.get('invoices', v.rechnungId) : null,
   ]);
+  const aufg = v.aufgaben || [];
+  const erledigt = aufg.filter((t) => t.erledigt).length;
+  const qOk = (v.qualitaet || []).filter((x) => x.ok).length;
+  const zusatz = (v.extras || []).reduce((s, x) => s + Math.round(num(x.menge) * (x.preis || 0)), 0);
+  const k = o ? await DB.get('customers', o.kundeId) : null;
   render('Einsatz', `
-    <div class="card">
-      <div class="row between"><a class="strong" href="#/objekt/${v.objektId}">🏢 ${esc(objLabel(o))}</a>
-        ${inv ? `<a class="badge ok" href="#/rechnung/${inv.id}">Rechnung ${esc(inv.nummer)}</a>` : '<span class="badge warn">nicht abgerechnet</span>'}</div>
-      <div class="muted">${fmtDateLong(v.datum)}${v.von ? ` · ${esc(v.von)}${v.bis ? '–' + esc(v.bis) : ''} Uhr` : ''}${v.stunden ? ` · ${fmtNum(v.stunden)} Std.` : ''}</div>
-      ${v.qrCheckin ? `<div class="small mt">${icon('qr')} Vor Ort per QR-Code bestätigt${v.von ? ` (Beginn ${esc(v.von)} Uhr)` : ''}</div>` : ''}
-      <ul class="done-list mt">${(v.aufgaben || []).map((t) => `<li class="${t.erledigt ? 'ok' : 'no'}">${t.erledigt ? '✓' : '✗'} ${esc(t.text)}</li>`).join('')}</ul>
-      ${v.extras?.length ? `<div class="small muted mt">Zusatzleistungen</div><ul class="done-list">${v.extras.map((x) => `<li class="ok">➕ ${esc(x.name)} · ${fmtNum(x.menge)} ${esc(x.einheit)} à ${money(x.preis)}</li>`).join('')}</ul>` : ''}
-      ${v.notiz ? `<div class="mt">📝 ${nl2br(v.notiz)}</div>` : ''}
-      ${v.qualitaet?.length ? `<div class="small mt">🔎 Qualitätscheck: ${v.qualitaet.filter((q) => q.ok).length} von ${v.qualitaet.length} geprüft${v.qualitaet.some((q) => !q.ok) ? ` · nicht geprüft: ${esc(v.qualitaet.filter((q) => !q.ok).map((q) => q.text).join(', '))}` : ''}</div>` : ''}
-      ${gallery(photos.filter((p) => p.typ === 'vorher'), 'Vorher')}${gallery(photos.filter((p) => p.typ === 'nachher'), 'Nachher')}
+    <div class="card einsatz-hero ${inv ? 'abgerechnet' : ''}">
+      <div class="row between"><small>${esc(fmtDateLong(v.datum))}</small>
+        ${inv ? `<a class="einsatz-status" href="#/rechnung/${inv.id}">${icon('checkCircle')} ${esc(inv.nummer)}</a>` : '<span class="einsatz-status offen">nicht abgerechnet</span>'}</div>
+      <a class="einsatz-haus" href="#/objekt/${v.objektId}">${esc(objLabel(o))}</a>
+      <span>${esc(k?.name || '')}</span>
+      <div class="tour-zahlen">
+        <div><small>Zeit</small><b>${v.von ? `${esc(v.von)}${v.bis ? `–${esc(v.bis)}` : ''}` : '–'}</b></div>
+        <div><small>Stunden</small><b>${v.stunden ? fmtNum(v.stunden) : '–'}</b></div>
+        <div><small>Fotos</small><b>${photos.length}</b></div>
+      </div>
+      ${v.qrCheckin ? `<div class="small einsatz-qr">${icon('qr')} Vor Ort per QR-Code bestätigt${v.von ? ` (Beginn ${esc(v.von)} Uhr)` : ''}</div>` : ''}
     </div>
-    <div class="quick">
-      <a class="btn ghost" href="#/einsatz/${id}/bearbeiten">Bearbeiten</a>
-      ${photos.length && (NATIVE || navigator.canShare) ? '<button class="btn ghost" id="share">📤 Fotos teilen</button>' : ''}
-      <a class="btn ghost" href="#/mangel/neu?objekt=${v.objektId}">⚠️ Mangel melden</a>
+    ${aufg.length ? `<div class="card">
+      <div class="row between karten-kopf"><b>Aufgaben</b><span class="badge ${erledigt === aufg.length ? 'ok' : 'warn'}">${erledigt} von ${aufg.length}</span></div>
+      <ul class="haken-liste">${aufg.map((t) => `<li class="${t.erledigt ? 'ok' : 'no'}"><span>${icon(t.erledigt ? 'check' : 'x')}</span>${esc(t.text)}</li>`).join('')}</ul>
+    </div>` : ''}
+    ${v.extras?.length ? `<div class="card">
+      <div class="row between karten-kopf"><b>Zusatzleistungen</b><span class="badge">${money(zusatz)}</span></div>
+      ${v.extras.map((x) => `<div class="info-zeile"><span class="liste-av c-gold">${icon('plus')}</span><span class="grow"><b>${esc(x.name)}</b><small>${fmtNum(x.menge)} ${esc(x.einheit)} à ${money(x.preis)}</small></span></div>`).join('')}
+    </div>` : ''}
+    ${v.notiz || v.qualitaet?.length ? `<div class="card">
+      ${v.notiz ? `<div class="info-zeile"><span class="liste-av c-orange">${icon('fileEdit')}</span><span class="grow"><b>${nl2br(v.notiz)}</b><small>Notiz</small></span></div>` : ''}
+      ${v.qualitaet?.length ? `<div class="info-zeile"><span class="liste-av c-lila">${icon('search')}</span><span class="grow"><b>Qualitätscheck: ${qOk} von ${v.qualitaet.length} geprüft</b><small>${v.qualitaet.some((q) => !q.ok) ? `nicht geprüft: ${esc(v.qualitaet.filter((q) => !q.ok).map((q) => q.text).join(', '))}` : 'alles geprüft'}</small></span></div>` : ''}
+    </div>` : ''}
+    ${photos.length ? `<div class="card">${gallery(photos.filter((p) => p.typ === 'vorher'), 'Vorher')}${gallery(photos.filter((p) => p.typ === 'nachher'), 'Nachher')}</div>` : ''}
+    <div class="qa kunde-qa">
+      <a href="#/einsatz/${id}/bearbeiten"><span>${icon('edit')}</span>Bearbeiten</a>
+      ${photos.length && (NATIVE || navigator.canShare) ? `<button type="button" id="share"><span>${icon('share')}</span>Fotos teilen</button>` : `<a href="#/objekt/${v.objektId}"><span>${icon('building')}</span>Zum Haus</a>`}
+      <a href="#/mangel/neu?objekt=${v.objektId}"><span>⚠️</span>Mangel</a>
     </div>
-    ${v.rechnungId ? '' : `<a class="btn block" href="#/rechnung/neu?kunde=${v.kundeId}&monat=${v.datum.slice(0, 7)}">🧾 Mit der Rechnung für ${esc(monthLabel(v.datum.slice(0, 7)))}</a>
-    <a class="btn ghost block" href="#/rechnung/neu?kunde=${v.kundeId}&monat=${v.datum.slice(0, 7)}&einsatz=${id}">🧾 Eigene Rechnung nur für diesen Einsatz</a>`}
-    ${v.rechnungId ? '' : '<button class="btn danger ghost block" id="del">Einsatz löschen</button>'}
+    ${v.rechnungId ? '' : `<div class="card">
+      <a class="info-zeile" href="#/rechnung/neu?kunde=${v.kundeId}&monat=${v.datum.slice(0, 7)}"><span class="liste-av c-gruen">${icon('receipt')}</span><span class="grow"><b>Mit der Rechnung für ${esc(monthLabel(v.datum.slice(0, 7)))}</b><small>zusammen mit dem ganzen Monat</small></span><span class="muted">›</span></a>
+      <a class="info-zeile" href="#/rechnung/neu?kunde=${v.kundeId}&monat=${v.datum.slice(0, 7)}&einsatz=${id}"><span class="liste-av c-blau">${icon('file')}</span><span class="grow"><b>Eigene Rechnung</b><small>nur für diesen Einsatz</small></span><span class="muted">›</span></a>
+      <button class="info-zeile knopf-zeile" type="button" id="del"><span class="liste-av c-rot">${icon('trash')}</span><span class="grow"><b class="danger-text">Einsatz löschen</b><small>inklusive Fotos</small></span></button>
+    </div>`}
   `);
   onView('click', (e) => { const img = e.target.closest('[data-view]'); if (img) lightbox(img.src); });
   $('#share')?.addEventListener('click', async () => {

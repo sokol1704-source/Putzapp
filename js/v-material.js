@@ -234,13 +234,16 @@ async function materialForm(m, q = {}) {
   const existing = isNew ? [] : await DB.by('photos', 'visitId', m.id);
   const pending = [];
   render(isNew ? 'Neues Material' : m.name, `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Was?', `
       <label>Bezeichnung *<input name="name" required value="${esc(m.name)}" placeholder="z. B. Neutralreiniger (10 l)"></label>
       <div class="grid2">
         <label>Einheit<input name="einheit" list="matUnits" value="${esc(m.einheit)}"></label>
         <label>Kategorie<select name="kategorie">${MAT_KATEGORIEN.map((k) => `<option ${k === m.kategorie ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       </div>
       <datalist id="matUnits">${MAT_EINHEITEN.map((u) => `<option value="${u}">`).join('')}</datalist>
+      <label>Preis je Einheit (€)<input name="preis" type="number" step="0.01" min="0" inputmode="decimal" value="${centsInput(m.preis)}"></label>`)}
+      ${abschnitt(2, 'Bestand & Verbrauch', `
       <div class="grid3">
         <label>Bestand<input name="bestand" type="number" step="0.1" min="0" inputmode="decimal" value="${esc(m.bestand)}"></label>
         <label>Mindest­bestand<input name="mindest" type="number" step="0.5" min="0" inputmode="decimal" value="${esc(m.mindest)}"></label>
@@ -251,17 +254,24 @@ async function materialForm(m, q = {}) {
         <label>je Reinigung<input name="proEinsatz" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(m.proEinsatz)}"></label>
         <label>je Winter-Einsatz<input name="proWinter" type="number" step="0.05" min="0" inputmode="decimal" value="${esc(m.proWinter)}"></label>
       </div>
-      <p class="muted small">Beispiel: Ein 10-l-Kanister reicht für etwa 20 Reinigungen → 0,05 je Reinigung. Ein Sack Splitt reicht für etwa 3 Einsätze → 0,3.</p>
-      <label>Preis je Einheit (€)<input name="preis" type="number" step="0.01" min="0" inputmode="decimal" value="${centsInput(m.preis)}"></label>
+      <p class="muted small">Beispiel: Ein 10-l-Kanister reicht für etwa 20 Reinigungen → 0,05 je Reinigung. Ein Sack Splitt reicht für etwa 3 Einsätze → 0,3.</p>`)}
+      ${abschnitt(3, 'Notiz, Barcode & Foto', `
       <label>Notiz<input name="notiz" value="${esc(m.notiz)}"></label>
       <label>Barcode <span class="muted small">(wird beim Scannen eingetragen)</span><input name="barcode" value="${esc(m.barcode || '')}"></label>
-      <div class="label">Foto</div>
       <div id="photos"></div>
-      <button class="btn block" type="submit">Speichern</button>
-      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}
+      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}`)}
+      ${speicherLeiste('matInfo', '<button class="btn" type="submit">Speichern</button>')}
     </form>
   `);
   photoEditor($('#photos'), existing, pending, [['material', 'Foto']]);
+  const matInfo = () => {
+    const f = $('#f');
+    const b = num(f.bestand.value);
+    const mi = num(f.mindest.value);
+    $('#matInfo').innerHTML = `<b>${esc(f.name.value.trim() || 'Neues Material')}</b><small>${fmtNum(b)} ${esc(f.einheit.value || 'Stück')} auf Lager${b <= mi ? ' · fast leer' : ''}</small>`;
+  };
+  $('#f').addEventListener('input', matInfo);
+  matInfo();
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);

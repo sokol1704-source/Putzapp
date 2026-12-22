@@ -181,21 +181,33 @@ async function mangelForm(m, q) {
   const existing = isNew ? [] : await DB.by('photos', 'visitId', m.id);
   const pending = [];
   render(isNew ? 'Mangel melden' : 'Mangel bearbeiten', `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Wo?', `
       ${objectSelect(objects.filter((o) => o.aktiv !== false || o.id === m.objektId), kmap, m.objektId)}
       <div class="grid2">
         <label>Wo?<input name="ort" list="orte" value="${esc(m.ort)}" placeholder="z. B. 3. OG links"></label>
         <label>Datum<input type="date" name="datum" value="${esc(m.datum)}"></label>
       </div>
-      <datalist id="orte">${ORTE.map((x) => `<option value="${x}">`).join('')}</datalist>
-      <label>Was ist los? * <span class="muted small">🎤 Diktieren: Mikrofon-Taste der Tastatur</span><textarea name="text" rows="3" required placeholder="z. B. Deckenlampe defekt, Graffiti an der Haustür, Sperrmüll im Keller…">${esc(m.text)}</textarea></label>
-      <label class="check"><input type="checkbox" name="dringend" ${m.dringend ? 'checked' : ''}> 🚨 Dringend (z. B. Gefahr, Wasserschaden)</label>
-      <div class="label">Fotos</div>
-      <div id="photos"></div>
-      <button class="btn block" type="submit" id="save">Speichern</button>
+      <datalist id="orte">${ORTE.map((x) => `<option value="${x}">`).join('')}</datalist>`)}
+      ${abschnitt(2, 'Was ist los?', `
+      <label>Beschreibung * <span class="muted small">🎤 Diktieren: Mikrofon-Taste der Tastatur</span><textarea name="text" rows="3" required placeholder="z. B. Deckenlampe defekt, Graffiti an der Haustür, Sperrmüll im Keller…">${esc(m.text)}</textarea></label>
+      <label class="check schalter-zeile ${m.dringend ? 'on' : ''}"><input type="checkbox" name="dringend" ${m.dringend ? 'checked' : ''}><span class="grow"><b>🚨 Dringend</b><small>z. B. Gefahr, Wasserschaden</small></span></label>`)}
+      ${abschnitt(3, 'Fotos', '<div id="photos"></div>', 'mit Datum und Haus im Bild')}
+      ${speicherLeiste('mangelInfo', '<button class="btn" type="submit" id="save">Speichern</button>')}
     </form>
   `);
   photoEditor($('#photos'), existing, pending, [['mangel', 'Fotos']], { stempel: true });
+  const mangelInfo = () => {
+    const f = $('#f');
+    const dringend = f.dringend.checked;
+    f.querySelector('.schalter-zeile').classList.toggle('on', dringend);
+    const n = existing.length + pending.length;
+    $('#mangelInfo').innerHTML = `<b>${dringend ? '🚨 Dringend' : 'Mangel'}${f.ort.value.trim() ? ` · ${esc(f.ort.value.trim())}` : ''}</b><small>${f.text.value.trim() ? esc(f.text.value.trim().slice(0, 40)) : 'Beschreibung fehlt'}${n ? ` · ${n} ${n === 1 ? 'Foto' : 'Fotos'}` : ''}</small>`;
+  };
+  $('#f').addEventListener('input', mangelInfo);
+  $('#f').addEventListener('change', mangelInfo);
+  new MutationObserver(mangelInfo).observe($('#photos'), { childList: true, subtree: true });
+  mangelInfo();
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#save').disabled = true;
@@ -374,7 +386,8 @@ async function winterForm(w, q) {
   const sorted = [...winterObjs, ...objects.filter((o) => !winterObjs.includes(o))].filter((o) => o.aktiv !== false || o.id === w.objektId);
   const checks = (name, options, selected) => `<div class="chip-row">${options.map((x) => `<label class="chip toggle ${selected.includes(x) ? 'on' : ''}"><input type="checkbox" name="${name}" value="${esc(x)}" ${selected.includes(x) ? 'checked' : ''} hidden>${esc(x)}</label>`).join('')}</div>`;
   render(isNew ? 'Winterdienst' : 'Winterdienst bearbeiten', `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Wann & wo', `
       ${objectSelect(sorted, kmap, w.objektId)}
       <div class="grid3">
         <label>Datum<input type="date" name="datum" value="${esc(w.datum)}"></label>
@@ -384,19 +397,26 @@ async function winterForm(w, q) {
       <div class="grid2">
         <label>Wetter<select name="wetter">${WETTER.map((x) => `<option ${x === w.wetter ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label>Temperatur (°C)<input name="temperatur" type="number" step="1" inputmode="numeric" value="${esc(w.temperatur)}"></label>
-      </div>
-      <div class="label">Was wurde gemacht?</div>${checks('massnahmen', MASSNAHMEN, w.massnahmen)}
+      </div>`)}
+      ${abschnitt(2, 'Was wurde gemacht?', `
+      <div class="label">Maßnahmen</div>${checks('massnahmen', MASSNAHMEN, w.massnahmen)}
       <div class="label">Welche Flächen?</div>${checks('flaechen', FLAECHEN, w.flaechen)}
       <label>Streumittel<select name="streumittel"><option value="">– keins –</option>${STREUMITTEL.map((x) => `<option ${x === w.streumittel ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <label>Notiz<textarea name="notiz" rows="2" placeholder="z. B. zweiter Durchgang um 14 Uhr nötig">${esc(w.notiz)}</textarea></label>
-      <div class="label">Fotos <span class="muted small">(Beweis bei Unfällen)</span></div>
-      <div id="photos"></div>
-      <button class="btn block winter-btn" type="submit" id="save">❄️ Speichern</button>
+      <label>Notiz<textarea name="notiz" rows="2" placeholder="z. B. zweiter Durchgang um 14 Uhr nötig">${esc(w.notiz)}</textarea></label>`)}
+      ${abschnitt(3, 'Fotos', '<div id="photos"></div>', 'Beweis bei Unfällen')}
+      ${speicherLeiste('winterInfo', '<button class="btn" type="submit" id="save">❄️ Speichern</button>')}
     </form>
   `);
   photoEditor($('#photos'), existing, pending, [['winter', 'Fotos']], { stempel: true });
   const f = $('#f');
   f.addEventListener('change', (e) => { const chip = e.target.closest('.chip'); if (chip) chip.classList.toggle('on', e.target.checked); });
+  const winterInfo = () => {
+    const m = [...f.querySelectorAll('[name=massnahmen]:checked')].map((x) => x.value);
+    $('#winterInfo').innerHTML = `<b>${esc(f.wetter.value)}${f.temperatur.value !== '' ? ` · ${esc(f.temperatur.value)} °C` : ''}</b><small>${m.length ? esc(m.join(', ')) : 'Maßnahme fehlt'}${f.von.value ? ` · ab ${esc(f.von.value)} Uhr` : ''}</small>`;
+  };
+  f.addEventListener('input', winterInfo);
+  f.addEventListener('change', winterInfo);
+  winterInfo();
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#save').disabled = true;

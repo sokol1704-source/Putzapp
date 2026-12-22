@@ -435,21 +435,33 @@ function customerForm(c) {
   const isNew = !c;
   c = c || { name: '', ansprechpartner: '', strasse: '', plzOrt: '', telefon: '', email: '', privat: false, notizen: '' };
   render(isNew ? 'Neuer Auftraggeber' : 'Auftraggeber bearbeiten', `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Wer?', `
       <label>Name / Firma *<input name="name" required value="${esc(c.name)}" placeholder="z. B. Hausverwaltung Schmidt GmbH" autocomplete="off"></label>
       <label>Ansprechpartner<input name="ansprechpartner" value="${esc(c.ansprechpartner)}" placeholder="z. B. Frau Meier"></label>
+      <label class="check schalter-zeile ${c.privat ? 'on' : ''}"><input type="checkbox" name="privat" ${c.privat ? 'checked' : ''}><span class="grow"><b>Privatperson</b><small>z. B. Eigentümer, nicht Hausverwaltung</small></span></label>`)}
+      ${abschnitt(2, 'Adresse & Kontakt', `
       <label>Straße & Hausnr. <span class="muted small">(Rechnungsadresse)</span><input name="strasse" value="${esc(c.strasse)}"></label>
       <label>PLZ & Ort<input name="plzOrt" value="${esc(c.plzOrt)}"></label>
       <div class="grid2">
         <label>Telefon<input name="telefon" type="tel" value="${esc(c.telefon)}"></label>
         <label>E-Mail<input name="email" type="email" value="${esc(c.email)}"></label>
-      </div>
-      <label class="check"><input type="checkbox" name="privat" ${c.privat ? 'checked' : ''}> Privatperson (z. B. Eigentümer, nicht Hausverwaltung)</label>
+      </div>`, 'die Adresse steht auf der Rechnung')}
+      ${abschnitt(3, 'Notizen', `
       <label>Notizen<textarea name="notizen" rows="3">${esc(c.notizen)}</textarea></label>
-      <button class="btn block" type="submit">Speichern</button>
-      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Auftraggeber löschen</button>'}
+      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Auftraggeber löschen</button>'}`)}
+      ${speicherLeiste('kundeInfo', '<button class="btn" type="submit">Speichern</button>')}
     </form>
   `);
+  const kundeInfo = () => {
+    const f = $('#f');
+    f.querySelector('.schalter-zeile').classList.toggle('on', f.privat.checked);
+    const adresse = f.strasse.value.trim() && f.plzOrt.value.trim();
+    $('#kundeInfo').innerHTML = `<b>${esc(f.name.value.trim() || 'Neuer Auftraggeber')}</b><small>${adresse ? 'Rechnungsadresse vollständig' : 'Rechnungsadresse fehlt noch'}</small>`;
+  };
+  $('#f').addEventListener('input', kundeInfo);
+  $('#f').addEventListener('change', kundeInfo);
+  kundeInfo();
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
