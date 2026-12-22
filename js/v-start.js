@@ -7,7 +7,7 @@ route('/', async () => {
   const t = today();
   const overdue = plan.filter((p) => p.datum < t);
   const heute = plan.filter((p) => p.datum === t);
-  const unbilled = data.visits.filter((v) => !v.rechnungId).length;
+  const unbilled = data.visits.filter((v) => einsatzOffen(data, v)).length;
   const offen = data.invoices.filter((i) => i.status === 'offen');
   const offenSumme = offen.reduce((s, i) => s + restBetrag(i), 0);
   const maengelOffen = data.maengel.filter((m) => m.status !== 'erledigt').length;
@@ -21,10 +21,9 @@ route('/', async () => {
   const nochGeplant = plan.filter((p) => p.objektId && p.datum >= t && p.datum.startsWith(t.slice(0, 7))).length;
   const monatGesamt = einsaetzeMonat.length + nochGeplant;
 
-  // Auftraggeber mit nicht abgerechneten Einsätzen im Vormonat → Monatsrechnung fällig
+  // Auftraggeber, bei denen aus dem Vormonat noch etwas abzurechnen ist (gleiche Regel wie im Monatsabschluss)
   const pm = prevMonth();
-  const dueCustomers = data.customers.filter((c) => data.visits.some((v) => v.kundeId === c.id && !v.rechnungId && v.datum.startsWith(pm))
-    || data.winter.some((w) => data.omap[w.objektId]?.kundeId === c.id && !w.rechnungId && w.datum.startsWith(pm) && data.omap[w.objektId]?.winterAbrechnung === 'einsatz'));
+  const dueCustomers = data.customers.filter((c) => offenImMonat(data, c.id, pm).etwas);
 
   // Mit automatischer Sicherung (Android-App) reicht es, ab und zu eine Kopie in die Cloud zu legen
   const cloudOk = S.cloud && !S.cloud.fehler && !S.cloud.lokal;
@@ -191,7 +190,7 @@ route('/mehr', async () => {
   const season = seasonOf(t);
   const winterCount = data.winter.filter((w) => seasonOf(w.datum) === season).length;
   const angeboteOffen = data.angebote.filter((a) => a.status === 'offen').length;
-  const unbilled = data.visits.filter((v) => !v.rechnungId).length;
+  const unbilled = data.visits.filter((v) => einsatzOffen(data, v)).length;
   const material = await DB.all('material');
   const papierkorb = (await DB.all('papierkorb')).length;
   const overdue = data.invoices.filter((i) => i.status === 'offen' && i.faellig < t).length;

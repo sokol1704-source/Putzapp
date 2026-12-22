@@ -504,11 +504,11 @@ route('/buchhaltung/tipps', () => {
 
 /* ---------- Jahresabschluss-Assistent: Schritt für Schritt zur EÜR ---------- */
 // Prüft das Jahr auf typische Lücken, bevor die Werte in die Anlage EÜR (ELSTER) übertragen werden.
-function jahresabschlussPruefung(jahr, d, invoices, visits) {
+function jahresabschlussPruefung(jahr, d, invoices, visits, omap = {}) {
   const luecken = nummernLuecken(invoices).filter((l) => l.key.endsWith(`-${jahr}`));
   const ohneBeleg = d.aus.filter((a) => !a.fotoAnzahl && a.kategorie !== KFZ_KATEGORIE);
   const offen = invoices.filter((i) => i.status === 'offen' && yearOf(i.datum) === jahr);
-  const unbilled = visits.filter((v) => yearOf(v.datum) === jahr && !v.rechnungId);
+  const unbilled = visits.filter((v) => yearOf(v.datum) === jahr && einsatzOffen({ invoices, omap }, v));
   const fahrtenFehler = d.fa.filter((f) => fahrtMaengel(f).length);
   const gross = d.abzug.filter((a) => betrieblich(a) > 80000);
   const ku = d.umsatz <= KU_GRENZE_VORJAHR;
@@ -523,7 +523,7 @@ function jahresabschlussPruefung(jahr, d, invoices, visits) {
       text: offen.length ? `${offen.length} Rechnung${offen.length === 1 ? '' : 'en'} aus ${jahr} noch offen (${money(offen.reduce((s, i) => s + restBetrag(i), 0))}). Sie zählen erst im Jahr der Zahlung als Einnahme.` : 'Alle Rechnungen des Jahres sind bezahlt oder storniert.',
       href: '#/rechnungen?filter=offen' },
     { ok: !unbilled.length, titel: 'Alle Einsätze abgerechnet', warn: true,
-      text: unbilled.length ? `${unbilled.length} Einsatz${unbilled.length === 1 ? '' : 'e'} aus ${jahr} ohne Rechnung. Prüfe im Monatsabschluss, ob etwas vergessen wurde.` : 'Jeder Einsatz steckt in einer Rechnung.',
+      text: unbilled.length ? `${unbilled.length} ${unbilled.length === 1 ? 'Einsatz' : 'Einsätze'} aus ${jahr} ohne Rechnung. Prüfe im Monatsabschluss, ob etwas vergessen wurde.` : 'Jeder Einsatz steckt in einer Rechnung.',
       href: '#/monatsabschluss' },
     { ok: !fahrtenFehler.length, titel: 'Fahrtenbuch vollständig',
       text: fahrtenFehler.length ? `${fahrtenFehler.length} von ${d.fa.length} Fahrten sind unvollständig (Datum, km-Stand, Strecke, Zweck, Ziel).` : `${d.fa.length} Fahrten, ${fmtNum(d.km)} km = ${money(d.fahrtkosten)} Fahrtkosten.`,
@@ -540,8 +540,8 @@ function jahresabschlussPruefung(jahr, d, invoices, visits) {
 route('/jahresabschluss', async (_, q) => {
   const jetzt = new Date();
   const jahr = q.jahr || String(jetzt.getMonth() < 7 ? jetzt.getFullYear() - 1 : jetzt.getFullYear());
-  const [d, invoices, visits] = await Promise.all([financeData(jahr), DB.all('invoices'), DB.all('visits')]);
-  const checks = jahresabschlussPruefung(jahr, d, invoices, visits);
+  const [d, { invoices, visits, omap }] = await Promise.all([financeData(jahr), loadAll()]);
+  const checks = jahresabschlussPruefung(jahr, d, invoices, visits, omap);
   const fertig = checks.filter((c) => c.ok).length;
   const pos = euerPositionen(d);
   const erledigt = S.jahresabschluss?.[jahr];

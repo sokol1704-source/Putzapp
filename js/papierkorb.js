@@ -37,7 +37,7 @@ async function papierkorbHindernis(p) {
   return '';
 }
 async function fotoBesitzer(id) {
-  for (const store of ['visits', 'maengel', 'winter', 'ausgaben', 'material']) {
+  for (const store of ['visits', 'maengel', 'winter', 'ausgaben', 'material', 'angebote']) {
     const item = await DB.get(store, id);
     if (item) return { store, item };
   }

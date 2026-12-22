@@ -308,9 +308,9 @@ route('/rechnung/neu', async (_, q) => {
   `);
 
   const f = $('#f');
-  const objsOf = () => data.objects.filter((o) => o.kundeId === f.kundeId.value && (o.aktiv !== false || objSel.has(o.id)));
+  const objsOf = () => data.objects.filter((o) => o.kundeId === f.kundeId.value && (o.aktiv !== false || objSel.has(o.id) || offenImMonat(data, o.kundeId, f.monat.value || defaultMonth).haeuser.includes(o)));
   const month = () => f.monat.value;
-  const openVisits = () => data.visits.filter((v) => objSel.has(v.objektId) && !v.rechnungId && v.datum.startsWith(month()) && (!einsatzId || v.id === einsatzId)).sort((a, b) => a.datum.localeCompare(b.datum));
+  const openVisits = () => data.visits.filter((v) => objSel.has(v.objektId) && (einsatzId ? v.id === einsatzId && !v.rechnungId : einsatzImMonat(data, v)) && v.datum.startsWith(month())).sort((a, b) => a.datum.localeCompare(b.datum));
   const openWinter = () => einsatzId ? [] : data.winter.filter((w) => objSel.has(w.objektId) && !w.rechnungId && w.datum.startsWith(month()) && data.omap[w.objektId]?.winterAbrechnung === 'einsatz').sort((a, b) => a.datum.localeCompare(b.datum));
 
   // Positionen aus Häusern, Einsätzen und Winterdienst des Monats
@@ -324,6 +324,12 @@ route('/rechnung/neu', async (_, q) => {
       const sel = openVisits().filter((v) => v.objektId === o.id && selV.has(v.id));
       if (isMonthly(o) && einsatzId) {
         // Einzelrechnung: die Monatspauschale gehört nicht dazu
+      } else if (!monatlichAbgerechnet(o) && !einsatzId) {
+        // Jahresrechnung: hier nur Winterdienst und Zusatzleistungen
+      } else if (isMonthly(o) && !betreutIm(o, m) && !sel.length) {
+        // Vertrag hat noch nicht begonnen oder ist schon beendet
+      } else if (isMonthly(o) && pauschaleBerechnet(data.invoices, o, m)) {
+        // Die Pauschale steht schon auf einer anderen Rechnung, hier kommt nur noch der Rest dazu
       } else if (isMonthly(o)) {
         const old = positions.find((p) => p.pauschale && p.objektId === o.id);
         out.push({
@@ -363,13 +369,22 @@ route('/rechnung/neu', async (_, q) => {
     $('#visits').innerHTML = (vs.length ? `<div class="label">Einsätze im ${esc(monthLabel(month()))}</div>${vs.map((v) => `<label class="check"><input type="checkbox" data-visit="${v.id}" checked>
         ${multi ? `${esc(objLabel(data.omap[v.objektId]))} · ` : ''}${fmtDateLong(v.datum)}${v.stunden ? ` · ${fmtNum(v.stunden)} Std.` : ''}</label>`).join('')}` : (objSel.size ? `<p class="muted small">Keine offenen Einsätze im ${esc(monthLabel(month()))}.</p>` : ''))
       + (ws.length ? `<div class="label">❄️ Winterdienst-Einsätze</div>${ws.map((w) => `<label class="check"><input type="checkbox" data-winter="${w.id}" checked> ${multi ? `${esc(objLabel(data.omap[w.objektId]))} · ` : ''}${fmtDateLong(w.datum)} ${esc(w.von || '')}</label>`).join('')}` : '');
+    const hinweise = [...objSel].map((id) => data.omap[id]).filter((o) => o && !einsatzId).map((o) => {
+      const schon = isMonthly(o) && month() && pauschaleBerechnet(data.invoices, o, month());
+      if (schon) return `${objLabel(o)}: Die Pauschale steht schon in Rechnung ${schon.nummer}.`;
+      if (!monatlichAbgerechnet(o)) return `${objLabel(o)} bekommt eine Jahresrechnung. Hier stehen nur Winterdienst und Zusatzleistungen.`;
+      return isMonthly(o) && month() && !betreutIm(o, month()) ? `${objLabel(o)}: In diesem Monat läuft kein Vertrag, deshalb keine Pauschale.` : '';
+    }).filter(Boolean);
+    $('#visits').insertAdjacentHTML('beforeend', hinweise.map((h) => `<p class="card hint small">${esc(h)}</p>`).join(''));
     positions = positions.filter((p) => !p.auto);
     rebuild();
   };
   const drawObjects = () => {
     const objs = objsOf();
     objSel.clear();
-    objs.filter((o) => !q.objekt || o.id === q.objekt).forEach((o) => objSel.add(o.id));
+    // Vorausgewählt sind die Häuser, bei denen für den Monat noch etwas offen ist
+    const offen = offenImMonat(data, f.kundeId.value, month() || defaultMonth).haeuser;
+    objs.filter((o) => (q.objekt ? o.id === q.objekt : offen.includes(o))).forEach((o) => objSel.add(o.id));
     if (!objSel.size) objs.forEach((o) => objSel.add(o.id));
     q.objekt = '';
     $('#objBox').innerHTML = objs.length > 1 ? `<div class="label">Welche Häuser? <span class="muted small">(mehrere = Sammelrechnung)</span></div>
@@ -378,7 +393,11 @@ route('/rechnung/neu', async (_, q) => {
   };
 
   f.kundeId.addEventListener('change', drawObjects);
-  f.monat.addEventListener('change', drawVisits);
+  // Andere Häuser im neuen Monat offen (z. B. nach einer Kündigung)? Dann die Auswahl neu aufbauen
+  f.monat.addEventListener('change', () => {
+    const gezeigt = [...$('#objBox').querySelectorAll('[data-obj]')].map((x) => x.dataset.obj);
+    if (gezeigt.length && objsOf().every((o) => gezeigt.includes(o.id))) drawVisits(); else drawObjects();
+  });
   $('#objBox').addEventListener('change', (e) => {
     const id = e.target.dataset.obj;
     if (!id) return;
@@ -429,8 +448,6 @@ route('/rechnung/neu', async (_, q) => {
     const monat = items.some((p) => p.pauschale) ? fd.get('monat') : null;
     if (monat && data.invoices.some((i) => i.kundeId === k.id && i.monat === monat && i.status !== 'storniert' && i.objekte?.some((x) => objSel.has(x.id)))
       && !await frage(`Für ${monthLabel(monat)} gibt es schon eine Rechnung für dieses Haus. Trotzdem noch eine erstellen?`)) return;
-    const jaehrlich = [...objSel].map((id) => data.omap[id]).filter((o) => o && !monatlichAbgerechnet(o));
-    if (jaehrlich.length && !einsatzId && !await frage(`${jaehrlich.map((o) => objLabel(o)).join(', ')} wird jährlich abgerechnet. Trotzdem monatlich abrechnen? Sonst wird doppelt berechnet.`)) return;
     $('#save').disabled = true;
     const datum = fd.get('datum');
     const positionen = items.map(({ auto, ...p }) => ({ ...p, beschreibung: p.beschreibung.trim(), menge: num(p.menge), betrag: positionTotal(p) }));
@@ -613,7 +630,7 @@ route('/rechnung/:id', async ({ id }) => {
     inv.status = 'storniert';
     inv.storniertAm = today();
     await DB.put('invoices', inv);
-    for (const v of await DB.by('visits', 'kundeId', inv.kundeId)) if (v.rechnungId === inv.id) { v.rechnungId = null; await DB.put('visits', v); }
+    for (const v of await DB.all('visits')) if (v.rechnungId === inv.id) { v.rechnungId = null; await DB.put('visits', v); }
     for (const w of await DB.all('winter')) if (w.rechnungId === inv.id) { w.rechnungId = null; await DB.put('winter', w); }
     toast('Rechnung storniert');
     router();
@@ -622,7 +639,7 @@ route('/rechnung/:id', async ({ id }) => {
     if (!await frage(`Rechnung ${inv.nummer} löschen?`, { text: 'Sie kommt für 30 Tage in den Papierkorb. Die Einsätze gelten wieder als „nicht abgerechnet“.', gefahr: true, ja: 'Löschen' })) return;
     const wieder = [];
     const merken = (store, x) => wieder.push({ store, id: x.id, felder: { rechnungId: inv.id } });
-    for (const v of await DB.by('visits', 'kundeId', inv.kundeId)) if (v.rechnungId === inv.id) { merken('visits', v); v.rechnungId = null; await DB.put('visits', v); }
+    for (const v of await DB.all('visits')) if (v.rechnungId === inv.id) { merken('visits', v); v.rechnungId = null; await DB.put('visits', v); }
     for (const w of await DB.all('winter')) if (w.rechnungId === inv.id) { merken('winter', w); w.rechnungId = null; await DB.put('winter', w); }
     await inPapierkorb({ titel: `Rechnung ${inv.nummer}`, unter: `${inv.kunde.name} · ${money(inv.summe)}`, eintraege: [{ store: 'invoices', item: inv }], wieder });
     go('#/rechnungen', true);
@@ -1160,7 +1177,7 @@ route('/angebot/:id', async ({ id }) => {
   }));
   $('#del').addEventListener('click', async () => {
     if (!await frage('Angebot löschen?')) return;
-    await inPapierkorb({ titel: `Angebot ${a.nummer}`, unter: a.empfaenger.name, eintraege: [{ store: 'angebote', item: a }] });
+    await inPapierkorb({ titel: `Angebot ${a.nummer}`, unter: a.empfaenger.name, eintraege: [{ store: 'angebote', item: a }], fotos: await fotoIds(a.id) });
     go('#/angebote', true);
   });
 });
@@ -1195,6 +1212,7 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
       });
     }
   }
+  const monatsRaten = positionen.length;
   if (modus === 'nach') {
     const visits = (await DB.all('visits')).filter((v) => v.objektId === o.id && v.datum.startsWith(jahr) && !v.rechnungId).sort((a, b) => a.datum.localeCompare(b.datum));
     if (isMonthly(o)) {
@@ -1203,6 +1221,8 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
     } else {
       positionen.push(...visits.map((v) => ({ ...visitToPosition(v, o), objektId: o.id, visitIds: [v.id] })));
     }
+    // Zusatzleistungen des Jahres kommen in beiden Fällen dazu
+    positionen.push(...extraPositions(visits).map((p) => ({ ...p, objektId: o.id, visitIds: visits.filter((v) => v.extras?.length).map((v) => v.id) })));
   } else if (!isMonthly(o)) {
     hinweise.push('Im Voraus geht nur mit Monatspauschale. Bei Stundenabrechnung bitte nachträglich abrechnen.');
   }
@@ -1221,7 +1241,7 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
         <label>Rechnungsdatum<input type="date" name="datum" required value="${today()}"></label>
         <label id="jziel">Zahlungsziel (Tage)<input type="number" name="zahlungsziel" min="0" value="${S.zahlungsziel}"></label>
       </div>
-      <label>Zahlung<select name="zahlung" id="jzahlung"><option value="einmal">in einer Summe</option><option value="raten">${isMonthly(o) ? `in ${positionen.length} Monatsraten (je Monatsbetrag)` : 'in 12 Monatsraten'}</option></select></label>
+      <label>Zahlung<select name="zahlung" id="jzahlung"><option value="einmal">in einer Summe</option><option value="raten">${isMonthly(o) ? `in ${monatsRaten} Monatsraten (je Monatsbetrag)` : 'in 12 Monatsraten'}</option></select></label>
       <label id="jrate" hidden>Erste Rate fällig am<input type="date" name="ersteRate" value="${beginn > today() ? beginn : isoDate(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1))}"></label>
       <div class="label">Positionen</div>
       ${positionen.length ? `<table class="inv-items"><thead><tr><th>Leistung</th><th class="r">Betrag</th></tr></thead><tbody>${positionen.map((p) => `<tr><td>${esc(p.beschreibung)}</td><td class="r">${money(Math.round((p.preis || 0) * (p.menge || 0)))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty small">Im Zeitraum gibt es nichts abzurechnen.</div>'}
@@ -1250,7 +1270,7 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
     const summeNeu = pos.reduce((s, p) => s + p.betrag, 0);
     // Bei Monatspauschale entspricht jede Rate dem Monatsbetrag (erster Monat ggf. anteilig), sonst gleich große Raten
     const raten = fd.get('zahlung') === 'raten' && fd.get('ersteRate')
-      ? (isMonthly(o) ? ratenPlan(summeNeu, pos.length, fd.get('ersteRate')).map((r, i) => ({ ...r, betrag: pos[i].betrag })) : ratenPlan(summeNeu, 12, fd.get('ersteRate')))
+      ? (isMonthly(o) ? ratenPlan(summeNeu, monatsRaten, fd.get('ersteRate')).map((r, i) => ({ ...r, betrag: pos[i].betrag + (i === monatsRaten - 1 ? pos.slice(monatsRaten).reduce((s, p) => s + p.betrag, 0) : 0) })) : ratenPlan(summeNeu, 12, fd.get('ersteRate')))
       : null;
     const inv = {
       nummer: await nextNumber('invoices', S.nrPrefix || 'RE', datum, S.nrStart),

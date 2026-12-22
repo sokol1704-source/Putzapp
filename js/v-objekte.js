@@ -334,7 +334,7 @@ route('/objekt/:id/plan', async ({ id }, q) => {
   }
   const start = nextPlanStart(o, visits);
   const end = addDays(start, Math.round(monate * 30.4));
-  const dates = planDates(o, start, 400).filter((d) => d <= end);
+  const dates = planDates(o, start, 400).filter((d) => d <= end && !(o.kuendigung?.zum && d > o.kuendigung.zum));
   const entries = buildPlan(o, visits, dates);
   const manual = appts.filter((a) => !a.erledigt && !a.ausPlan);
   const immer = taskList(o).filter((t) => !(t.alleTage > 0)).map((t) => t.text);
@@ -395,7 +395,7 @@ route('/objekt/:id/plan', async ({ id }, q) => {
       n++;
     }
     vibrate(15);
-    toast(`✓ ${n} Termine eingetragen`);
+    toast(`✓ ${n} ${n === 1 ? 'Termin' : 'Termine'} eingetragen`);
     scheduleNotifications(true);
     navDirection = 'tab';
     go('#/termine');

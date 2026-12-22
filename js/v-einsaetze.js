@@ -239,11 +239,11 @@ route('/einsaetze', async (_, q) => {
   const data = await loadAll();
   const filter = q.filter || 'alle';
   const visits = data.visits
-    .filter((v) => filter !== 'offen' || !v.rechnungId)
+    .filter((v) => filter !== 'offen' || einsatzOffen(data, v))
     .sort((a, b) => b.datum.localeCompare(a.datum));
   const monat = today().slice(0, 7);
   const imMonat = data.visits.filter((v) => v.datum.startsWith(monat));
-  const offenAnz = data.visits.filter((v) => !v.rechnungId).length;
+  const offenAnz = data.visits.filter((v) => einsatzOffen(data, v)).length;
   render('Einsätze', `
     ${data.visits.length ? `<div class="card haus-stats">
       <div><small>${esc(monthLabel(monat).split(' ')[0])}</small><b>${imMonat.length}</b></div>
@@ -270,6 +270,16 @@ route('/einsaetze', async (_, q) => {
 
 route('/einsatz/neu', (_, q) => visitForm(null, q));
 route('/einsatz/:id/bearbeiten', async ({ id }) => visitForm(await DB.get('visits', id), {}));
+
+// Offene Reinigungstermine, die zu einem Einsatz ohne Termin passen: der vom selben Tag, sonst alle überfälligen,
+// sonst der nächste, wenn die Reinigung nur etwas vorgezogen wurde
+function passendeTermine(termine, datum, intervall) {
+  const offen = termine.filter((a) => !a.erledigt && (a.typ || 'reinigung') === 'reinigung').sort((a, b) => a.datum.localeCompare(b.datum));
+  const bisher = offen.filter((a) => a.datum <= datum);
+  if (bisher.length) return bisher;
+  const spielraum = Math.max(1, Math.min(7, Math.floor((intervall || 0) / 2)));
+  return offen.filter((a) => daysBetween(datum, a.datum) <= spielraum).slice(0, 1);
+}
 
 async function visitForm(v, q) {
   const [allObjects, customers, allVisits] = await Promise.all([DB.all('objects'), DB.all('customers'), DB.all('visits')]);
@@ -424,10 +434,18 @@ async function visitForm(v, q) {
       Object.assign(termin, { erledigt: true, visitId: v.id });
       await DB.put('appointments', termin);
     }
+    // Einsatz ohne Termin erfasst (Plus-Knopf, QR-Code): Der passende offene Termin ist damit meist auch erledigt
+    if (isNew && !termin) {
+      const passend = passendeTermine(await DB.by('appointments', 'objektId', o.id), v.datum, o.intervallTage);
+      if (passend.length && (passend.every((a) => a.datum === v.datum) || await frage(passend.length === 1 ? `Ist damit auch der Termin vom ${fmtDateLong(passend[0].datum)} erledigt?` : `Sind damit auch die ${passend.length} offenen Termine seit ${fmtDateLong(passend[0].datum)} erledigt?`, { ja: 'Ja, erledigt', nein: 'Nein, offen lassen', gefahr: false }))) {
+        for (const a of passend) await DB.put('appointments', { ...a, erledigt: true, visitId: v.id });
+      }
+    }
     if (isNew && o.intervallTage > 0) {
       const openAppts = (await DB.by('appointments', 'objektId', o.id)).filter((a) => !a.erledigt);
       const nextDate = snapWeekday(addDays(v.datum, o.intervallTage), o.wochentag);
-      if (!openAppts.length && await frage(`Nächste Reinigung in ${objLabel(o)} am ${fmtDateLong(nextDate)} als Termin eintragen?`)) {
+      const vorbei = o.kuendigung?.zum && nextDate > o.kuendigung.zum;
+      if (!openAppts.length && !vorbei && await frage(`Nächste Reinigung in ${objLabel(o)} am ${fmtDateLong(nextDate)} als Termin eintragen?`)) {
         await DB.put('appointments', { kundeId: o.kundeId, objektId: o.id, datum: nextDate, uhrzeit: o.uhrzeit || v.von || '', aufgaben: dueTasks(o, await DB.all('visits'), nextDate), notiz: '', erledigt: false });
       }
     }

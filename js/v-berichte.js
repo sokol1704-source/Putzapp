@@ -103,7 +103,7 @@ route('/objekt/:id/aushang', async ({ id }) => {
   const [o, visits, appts] = await Promise.all([DB.get('objects', id), DB.all('visits'), DB.by('appointments', 'objektId', id)]);
   if (!o) return go('#/objekte', true);
   const planned = appts.filter((a) => !a.erledigt && a.datum >= today()).map((a) => a.datum).sort();
-  const dates = planned.length >= 4 ? planned.slice(0, 8) : (o.intervallTage > 0 ? planDates(o, nextPlanStart(o, visits), 8) : planned);
+  const dates = planned.length >= 4 ? planned.slice(0, 8) : (o.intervallTage > 0 ? planDates(o, nextPlanStart(o, visits), 8).filter((d) => !(o.kuendigung?.zum && d > o.kuendigung.zum)) : planned);
   const tl = taskList(o);
   const every = { 7: 'jede Woche', 14: 'alle zwei Wochen', 21: 'alle drei Wochen', 28: 'alle vier Wochen' }[o.intervallTage];
   const day = o.wochentag !== '' && o.wochentag != null ? ` am ${WEEKDAYS[o.wochentag]}` : '';

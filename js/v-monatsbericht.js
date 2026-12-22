@@ -74,7 +74,7 @@ route('/kunde/:id/monatsbericht', async ({ id }, q) => {
   const wahl = { ...BERICHT_STANDARD, ...S.bericht };
   const stand = k.berichte?.[m] || {};
   let notiz = stand.notiz || '';
-  const rechnung = data.invoices.find((i) => i.kundeId === id && i.monat === m && i.status !== 'storniert');
+  const rechnung = rechnungFuer(data, id, m);
   // Alle Bilder einmal laden, die Auswahl passiert beim Zeichnen
   const bilder = {};
   for (const h of d.haeuser) {

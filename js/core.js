@@ -359,6 +359,41 @@ function zufluesse(invoices) {
 const summeIn = (zu, prefix) => zu.filter((z) => z.datum.startsWith(prefix)).reduce((s, z) => s + z.betrag, 0);
 const KU_GRENZE_VORJAHR = 2500000; // 25.000 € Einnahmen im Vorjahr
 const KU_GRENZE_LAUFEND = 10000000; // 100.000 € Einnahmen im laufenden Jahr
+// Rechnung eines Auftraggebers für einen Monat. Bei Abrechnung nach Stunden steht kein Monat darauf, dann zählen die Einsätze.
+const rechnungFuer = (data, kundeId, m) => data.invoices.find((i) => i.kundeId === kundeId && i.status !== 'storniert' && i.monat === m)
+  || data.invoices.find((i) => i.kundeId === kundeId && i.status !== 'storniert' && !i.zeitraum && data.visits.some((v) => v.rechnungId === i.id && v.datum.startsWith(m)));
+// Lief der Vertrag in diesem Monat schon und noch? Ohne Angaben gilt: ja.
+function betreutIm(o, m) {
+  const beginn = [o.startdatum, o.vertrag?.beginn].filter(Boolean).sort()[0] || S.betriebsstart;
+  const ende = o.kuendigung?.zum || (o.vertrag?.laufzeit === '0' && o.vertrag.ende) || '';
+  return !(beginn && beginn > lastOfMonth(m)) && !(ende && ende < `${m}-01`);
+}
+// Steckt die Pauschale dieses Hauses für den Monat schon in einer Monats- oder Jahresrechnung?
+const pauschaleBerechnet = (invoices, o, m) => invoices.find((i) => i.status !== 'storniert' && i.objekte?.some((x) => x.id === o.id)
+  && (i.zeitraum === m.slice(0, 4) || (i.monat === m && (i.positionen.some((p) => p.pauschale && p.objektId === o.id) || !i.positionen.some((p) => p.pauschale && p.objektId)))));
+// Muss dieser Einsatz noch auf eine Rechnung? Bei schon berechneter Pauschale zählen nur noch Zusatzleistungen.
+function einsatzOffen(data, v) {
+  if (v.rechnungId) return false;
+  const o = data.omap[v.objektId];
+  return !(o && isMonthly(o) && !v.extras?.length && pauschaleBerechnet(data.invoices, o, v.datum.slice(0, 7)));
+}
+// Gehört der Einsatz auf die Monatsrechnung? Bei Vorauszahlung fürs Jahr nur wegen Zusatzleistungen,
+// bei nachträglicher Jahresrechnung gar nicht (kommt alles am Jahresende).
+function einsatzImMonat(data, v) {
+  const z = zyklusOf(data.omap[v.objektId]);
+  return z !== 'jahr' && (z === 'monat' || !!v.extras?.length) && einsatzOffen(data, v);
+}
+// Alles, was für einen Auftraggeber in diesem Monat noch auf die Monatsrechnung gehört.
+// Pausierte Häuser zählen mit, solange aus dem Monat noch etwas offen ist (z. B. nach einer Kündigung).
+function offenImMonat(data, kundeId, m) {
+  const haeuser = data.objects.filter((o) => o.kundeId === kundeId);
+  const monatlich = new Set(haeuser.filter(monatlichAbgerechnet).map((o) => o.id));
+  const visits = data.visits.filter((v) => data.omap[v.objektId]?.kundeId === kundeId && v.datum.startsWith(m) && einsatzImMonat(data, v));
+  const winter = data.winter.filter((w) => !w.rechnungId && w.datum.startsWith(m) && data.omap[w.objektId]?.kundeId === kundeId && data.omap[w.objektId].winterAbrechnung === 'einsatz');
+  const pauschal = haeuser.filter((o) => monatlich.has(o.id) && isMonthly(o) && (o.aktiv !== false || o.kuendigung?.zum) && betreutIm(o, m) && !pauschaleBerechnet(data.invoices, o, m));
+  const ids = new Set([...visits, ...winter].map((x) => x.objektId).concat(pauschal.map((o) => o.id)));
+  return { visits, winter, pauschal, haeuser: haeuser.filter((o) => ids.has(o.id)), etwas: ids.size > 0 };
+}
 const priceLabel = (o) => (isMonthly(o) ? `${money(o.monatspauschale || 0)}/Monat` : `${money(o.stundensatz || 0)}/Std.`);
 const mapsUrl = (addr) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
 
@@ -463,8 +498,9 @@ const terminTyp = (a) => TERMIN_TYPEN[a.typ || 'reinigung'] || TERMIN_TYPEN.rein
 const isReinigung = (a) => (a.typ || 'reinigung') === 'reinigung';
 
 function planning({ objects, visits, appointments }) {
+  const pausiert = new Set(objects.filter((o) => o.aktiv === false).map((o) => o.id));
   const items = appointments
-    .filter((a) => !a.erledigt)
+    .filter((a) => !a.erledigt && !((a.typ || 'reinigung') === 'reinigung' && pausiert.has(a.objektId)))
     .map((a) => ({ type: 'termin', id: a.id, datum: a.datum, uhrzeit: a.uhrzeit, objektId: a.objektId || '', aufgaben: a.aufgaben || [], notiz: a.notiz,
       typ: a.typ || 'reinigung', ort: a.ort || '', dauer: Number(a.dauer) || 0, fahrzeit: a.fahrzeit ?? 20 }));
   for (const o of objects) {
@@ -782,7 +818,7 @@ function visitCard(v, data, showName = true) {
   return `<a class="card link mit-datum" href="#/einsatz/${v.id}">${datumKachel(v.datum, v.rechnungId ? 'ok' : 'gold')}<div class="grow">
     <div class="row between">
       <b>${showName ? esc(objLabel(o)) : fmtDateLong(v.datum)}</b>
-      ${v.rechnungId ? '<span class="badge ok">abgerechnet</span>' : '<span class="badge warn">offen</span>'}
+      ${v.rechnungId ? '<span class="badge ok">abgerechnet</span>' : data.invoices && !einsatzOffen(data, v) ? '<span class="badge ok">in Pauschale</span>' : '<span class="badge warn">offen</span>'}
     </div>
     <div class="muted small">${showName ? fmtDateLong(v.datum) + ' · ' : ''}${v.von ? `${esc(v.von)}–${esc(v.bis || '')} · ` : ''}${v.stunden ? fmtNum(v.stunden) + ' Std.' : ''}${v.fotoAnzahl ? ` · 📷 ${v.fotoAnzahl}` : ''}</div>
     ${done.length ? `<div class="small">${esc(done.join(' · '))}</div>` : ''}

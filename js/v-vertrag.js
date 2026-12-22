@@ -28,7 +28,9 @@ function fristInfo(o, heute = today()) {
       : { art: 'gekuendigt', ende: k.zum, warnung: tage <= 30, titel: `Endet am ${fmtDate(k.zum)}`, unter: k.von === 'ich' ? 'Von dir gekündigt' : 'Vom Auftraggeber gekündigt' };
   }
   if (!v) return { art: 'keiner', warnung: false, titel: 'Kein Vertrag eingetragen', unter: 'Beginn und Kündigungsfrist eintragen' };
-  const frist = Number(v.frist) || 0;
+  // Aus einem angenommenen Angebot: Der Vertrag ist vorgemerkt, aber noch nicht ausgefüllt
+  if (!v.beginn && !v.laufzeit) return { art: 'keiner', warnung: false, titel: 'Vertrag noch offen', unter: 'Beginn und Kündigungsfrist eintragen' };
+  const frist = Number(v.frist ?? DEFAULT_VERTRAG.frist);
   if (!v.laufzeit || !v.ende) {
     const ab = v.beginn && v.beginn > heute ? v.beginn : heute;
     const ende = lastOfMonth(monatePlus(`${ab.slice(0, 7)}-01`, frist).slice(0, 7));
@@ -187,7 +189,7 @@ route('/objekt/:id/fristen', async ({ id }) => {
     if (form.gekuendigt.checked && !form.zum.value) return toast('Bitte den letzten Vertragstag eintragen');
     const neu = lesen();
     // Ein von Hand gesetztes früheres Datum darf nicht von der Preishistorie überdeckt werden
-    if (neu.preisSeit && neu.preisSeit < seit && o.preisHistorie?.some((h) => h.ab > neu.preisSeit)) return hinweis('Seit diesem Datum gab es schon eine Preisanpassung. Trage bitte ein späteres Datum ein.');
+    if (form.preisSeit.value && form.preisSeit.value < seit && o.preisHistorie?.some((h) => h.ab > form.preisSeit.value)) return hinweis('Seit diesem Datum gab es schon eine Preisanpassung. Trage bitte ein späteres Datum ein.');
     await DB.put('objects', neu);
     if (neu.kuendigung) {
       const spaeter = (await DB.by('appointments', 'objektId', id)).filter((a) => !a.erledigt && a.datum > neu.kuendigung.zum);
