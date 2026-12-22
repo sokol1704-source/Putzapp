@@ -495,7 +495,7 @@ const TABS = [
   { name: 'mehr', hash: '#/mehr', label: 'Mehr', icon: '✨' },
 ];
 let currentTab = -1;
-const ANIMATED = '.card, .stat, .tile, .hero, .section, .quick, .seg, .empty, .form > label, .form > .grid2, .form > .grid3, .form > .tasks, .form > .btn, .doc-wrap';
+const ANIMATED = '.card, .stat, .tile, .hero, .section, .quick, .seg, .empty, .form > label, .form > .grid2, .form > .grid3, .form > .tasks, .form > .btn, .doc-wrap, .form-abschnitt, .qa, .wochen-streifen, .kpi-grid';
 
 function render(title, html, { tab = '', back = true } = {}) {
   const view = $('#view');
@@ -522,6 +522,63 @@ function render(title, html, { tab = '', back = true } = {}) {
   navDirection = 'forward';
   $$(ANIMATED, view).forEach((el, i) => el.style.setProperty('--i', Math.min(i, 12)));
   $$('[data-count]', view).forEach(countUp);
+  belebe(view);
+}
+
+// Mehr Leben auf jeder Seite: Zahlen zählen hoch, Karten weiter unten erscheinen beim Scrollen,
+// die Zusammenfassung in der Speichern-Leiste blitzt kurz auf, wenn sie sich ändert
+const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let sichtbarBeobachter = null;
+function belebe(view) {
+  if (ruhig()) return;
+  $$('.haus-stats b, .tour-zahlen b, .mehr-hero-zahlen b, .inv-hero > .grow > b, .kunde-hero b, .speicher-info b', view).forEach(zaehleText);
+  // Karten unterhalb des Bildschirms erst beim Hineinscrollen einblenden
+  sichtbarBeobachter?.disconnect();
+  if ('IntersectionObserver' in window) {
+    const unten = innerHeight * 1.02;
+    const spaeter = $$(ANIMATED, view).filter((el) => !el.closest('.speicher-leiste') && el.getBoundingClientRect().top > unten);
+    if (spaeter.length) {
+      sichtbarBeobachter = new IntersectionObserver((eintraege) => eintraege.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.remove('warte');
+        e.target.classList.add('auftauchen');
+        sichtbarBeobachter.unobserve(e.target);
+      }), { rootMargin: '0px 0px -6% 0px' });
+      spaeter.forEach((el) => { el.classList.add('warte'); sichtbarBeobachter.observe(el); });
+    }
+  }
+  $$('.speicher-info', view).forEach((el) => {
+    let alt = el.textContent;
+    new MutationObserver(() => {
+      if (el.textContent === alt) return;
+      alt = el.textContent;
+      el.classList.remove('tick');
+      void el.offsetWidth;
+      el.classList.add('tick');
+    }).observe(el, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+// Zahl im Text (z. B. „1.250 €“, „≈ 125 €“, „2,5“, „12 km“) von 0 hochzählen, Format bleibt gleich
+function zaehleText(el) {
+  if (el.children.length > 1 || el.dataset.count) return;
+  const knoten = [...el.childNodes].find((n) => n.nodeType === 3 && /\d/.test(n.textContent));
+  if (!knoten) return;
+  const m = knoten.textContent.match(/^(\s*(?:≈\s*)?)(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d+))?(\s*(?:€|h|km|°C)?\s*)$/);
+  if (!m) return;
+  const stellen = m[3] ? m[3].length : 0;
+  const ziel = Number(m[2].replace(/\./g, '') + (m[3] ? `.${m[3]}` : ''));
+  if (!ziel) return;
+  const fmt = (n) => `${m[1]}${n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen })}${m[4]}`;
+  const start = performance.now();
+  const schritt = (t) => {
+    const p = Math.min(1, (t - start) / 800);
+    knoten.textContent = fmt(ziel * (1 - (1 - p) ** 3));
+    if (p < 1) requestAnimationFrame(schritt);
+    else knoten.textContent = fmt(ziel);
+  };
+  knoten.textContent = fmt(0);
+  requestAnimationFrame(schritt);
 }
 
 // Ereignisse auf dem Seitenbereich: werden beim nächsten Seitenwechsel automatisch entfernt,

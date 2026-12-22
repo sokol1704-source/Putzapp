@@ -112,7 +112,7 @@ route('/', async () => {
       <div class="hero-bubbles"><span></span><span></span><span></span><span></span></div>
       ${monatGesamt ? ring : ''}
       <div class="hero-date">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <div class="hero-title">${greet}${firstName ? `, ${esc(firstName)}` : ''} 👋</div>
+      <div class="hero-title">${greet}${firstName ? `, ${esc(firstName)}` : ''} <span class="winke">👋</span></div>
       <div class="hero-sub">${todayCount ? `Heute stehen <b>${todayCount} ${todayCount === 1 ? 'Haus' : 'Häuser'}</b> an${overdue.length ? ` (davon ${overdue.length} überfällig)` : ''}.` : 'Heute ist nichts geplant – Zeit für Büroarbeit ☕'}</div>
       <div class="row gap mt">
         <a class="btn light" href="#/tour">🚐 Tour heute</a>

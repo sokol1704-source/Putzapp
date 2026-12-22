@@ -1931,3 +1931,86 @@ button.knopf-zeile { width: 100%; border: 0; background: none; font: inherit; te
 .haken-liste li.no { color: var(--muted); }
 .haken-liste li.no > span { background: color-mix(in srgb, var(--c-rot) 75%, transparent); }
 .tag-schnell button { font-size: 12px; padding-left: 2px; padding-right: 2px; letter-spacing: -.01em; }
+
+/* Design 8: mehr Bewegung */
+@keyframes feder { 0% { opacity: 0; transform: translateY(26px) scale(.96); } 60% { opacity: 1; transform: translateY(-3px) scale(1.005); } 100% { opacity: 1; transform: none; } }
+@keyframes streifen-glanz { 0% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(260%) skewX(-18deg); } }
+@keyframes glow-wandern { 0%, 100% { background-position: 0% 0%; } 50% { background-position: 100% 60%; } }
+@keyframes hoch { from { opacity: 0; transform: translateY(110%); } to { opacity: 1; transform: none; } }
+@keyframes tick { 0% { transform: scale(1); } 35% { transform: scale(1.06); color: var(--gold-hell); } 100% { transform: scale(1); } }
+@keyframes atmen { 0%, 100% { box-shadow: 0 14px 30px -12px rgba(200, 165, 90, .75), 0 0 0 0 rgba(233, 213, 164, .5); } 50% { box-shadow: 0 14px 30px -12px rgba(200, 165, 90, .75), 0 0 0 10px rgba(233, 213, 164, 0); } }
+@keyframes warn-puls { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 71, 91, .45); } 60% { box-shadow: 0 0 0 7px rgba(224, 71, 91, 0); } }
+@keyframes unterstrich { from { width: 0; } to { width: 36px; } }
+@keyframes kopf-text { from { opacity: 0; transform: translateY(12px); letter-spacing: -.01em; } to { opacity: 1; transform: none; } }
+@keyframes winken { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-8deg); } }
+@keyframes symbol-pop { 0% { transform: scale(.4) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.12) rotate(3deg); opacity: 1; } 100% { transform: none; } }
+
+/* Karten beim Scrollen auftauchen lassen */
+.view .warte { opacity: 0; transform: translateY(26px); animation: none !important; }
+.view .auftauchen { animation: feder .6s cubic-bezier(.2, .8, .2, 1) both !important; }
+
+/* Seitentitel gleitet herein, Goldstrich wächst */
+.view[class*="enter-"] .seite-kopf h2 { animation: kopf-text .5s cubic-bezier(.2, .8, .2, 1) both; }
+.view[class*="enter-"] .seite-kopf h2::after { animation: unterstrich .6s cubic-bezier(.2, .8, .2, 1) .25s both; }
+
+/* Dunkle Kopfkarten: Lichtstreifen beim Öffnen, Schimmer wandert langsam */
+:is(.monat-hero, .haus-hero, .kunde-hero, .mehr-hero, .einsatz-hero, .inv-hero, .kpi.hero-kpi) { position: relative; overflow: hidden; isolation: isolate; }
+:is(.monat-hero, .haus-hero, .kunde-hero, .mehr-hero, .einsatz-hero, .inv-hero)::after {
+  content: ''; position: absolute; inset: -20% auto -20% 0; width: 38%; z-index: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .16), transparent);
+  animation: streifen-glanz 1.4s cubic-bezier(.4, 0, .2, 1) .35s both;
+}
+:is(.monat-hero, .haus-hero, .kunde-hero, .mehr-hero, .einsatz-hero, .inv-hero) > * { position: relative; z-index: 1; }
+:is(.monat-hero, .haus-hero, .kunde-hero, .mehr-hero, .einsatz-hero) { background-size: 160% 160% !important; animation: glow-wandern 14s ease-in-out infinite; }
+
+/* Speichern-Leiste fährt von unten herein, Zusammenfassung blitzt bei Änderungen */
+.speicher-leiste { animation: hoch .5s cubic-bezier(.2, 1.2, .4, 1) .3s both; }
+.speicher-info { transform-origin: left center; }
+.speicher-info.tick b { display: inline-block; animation: tick .4s ease; }
+.speicher-leiste .btn { animation: atmen 2.8s ease-in-out 1.2s infinite; }
+
+/* Symbole und Nummern springen herein */
+.view[class*="enter-"] :is(.abschnitt-nr, .tour-nr, .liste-av, .kunde-hero-av, .inv-hero-ic, .kpi-ic, .rang) { animation: symbol-pop .5s cubic-bezier(.2, .8, .2, 1.2) both; animation-delay: calc(var(--i, 0) * 45ms + 180ms); }
+.view[class*="enter-"] .qa > * { animation: feder .5s cubic-bezier(.2, .8, .2, 1) both; }
+.view[class*="enter-"] .qa > :nth-child(2) { animation-delay: 60ms; } .view[class*="enter-"] .qa > :nth-child(3) { animation-delay: 120ms; }
+.view[class*="enter-"] .qa > :nth-child(4) { animation-delay: 180ms; } .view[class*="enter-"] .qa > :nth-child(5) { animation-delay: 240ms; }
+.view[class*="enter-"] .qa > :nth-child(n+6) { animation-delay: 300ms; }
+.view[class*="enter-"] .tag-chip { animation: feder .45s cubic-bezier(.2, .8, .2, 1) both; }
+.tag-chip:nth-child(2) { animation-delay: 40ms !important; } .tag-chip:nth-child(3) { animation-delay: 80ms !important; } .tag-chip:nth-child(4) { animation-delay: 120ms !important; }
+.tag-chip:nth-child(5) { animation-delay: 160ms !important; } .tag-chip:nth-child(6) { animation-delay: 200ms !important; } .tag-chip:nth-child(7) { animation-delay: 240ms !important; }
+.view[class*="enter-"] .card > .info-zeile, .view[class*="enter-"] .haken-liste li, .view[class*="enter-"] .heute-zeile { animation: slide-in-right .45s cubic-bezier(.2, .8, .2, 1) both; }
+.card > .info-zeile:nth-child(2), .haken-liste li:nth-child(2), .heute-zeile:nth-child(3) { animation-delay: 70ms !important; }
+.card > .info-zeile:nth-child(3), .haken-liste li:nth-child(3), .heute-zeile:nth-child(4) { animation-delay: 140ms !important; }
+.card > .info-zeile:nth-child(n+4), .haken-liste li:nth-child(n+4), .heute-zeile:nth-child(n+5) { animation-delay: 210ms !important; }
+
+/* Begrüßung winkt */
+.hero-title .winke { display: inline-block; transform-origin: 70% 80%; animation: winken 2.2s ease-in-out .8s 2; }
+
+/* Auswahl-Knöpfe federn beim Umschalten */
+.typ-knopf, .dauer-chips button, .chip.toggle, .seg a, .haus-wann, .mini-bezahlt { transition: transform .35s cubic-bezier(.2, 1.6, .4, 1), background .25s ease, color .25s ease, box-shadow .25s ease; }
+.typ-knopf.on, .dauer-chips button.on, .chip.toggle.on { transform: scale(1.04); }
+.typ-knopf:active, .chip.toggle:active { transform: scale(.94); }
+.schalter-zeile { transition: background .3s ease; }
+
+/* Dringendes pulsiert sanft */
+.haus-wann.ueber, .haus-wann.heute, .heute-zeile.ueber .liste-av, .badge.bad { animation: warn-puls 2s ease-out 1s 3; }
+.haus-wann.heute { --c: var(--c-orange); }
+
+/* Balken wachsen */
+.anteil div, .tour-head .bar div { transform-origin: left; animation: grow 1s cubic-bezier(.2, .8, .2, 1) .35s both; }
+
+/* Plus-Knopf atmet, Tabs federn */
+.fab { animation: atmen 3.2s ease-in-out 1.5s infinite; }
+.tabbar a:active .ico { transform: scale(.82); transition: transform .12s ease; }
+.tabbar a .ico { transition: transform .35s cubic-bezier(.2, 1.6, .4, 1); }
+
+/* Aufklappbereiche: Pfeil dreht weich, Inhalt gleitet */
+details > summary::after { transition: transform .3s cubic-bezier(.2, 1.4, .4, 1) !important; }
+details[open] > :not(summary) { animation: feder .4s cubic-bezier(.2, .8, .2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .view .warte { opacity: 1; transform: none; }
+  :is(.monat-hero, .haus-hero, .kunde-hero, .mehr-hero, .einsatz-hero, .inv-hero)::after { display: none; }
+}
+/* Beim Hinscrollen nicht hinter Speichern-Leiste und Tab-Leiste verschwinden */
+.form.stufen :is(input, select, textarea, button, a, label) { scroll-margin-bottom: calc(var(--tabbar-h) + 110px); }
