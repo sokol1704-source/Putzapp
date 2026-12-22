@@ -273,8 +273,10 @@ async function visitForm(v, q) {
   const existing = isNew ? [] : await DB.by('photos', 'visitId', v.id);
   const pending = [];
 
+  const qualiAnz = (v.qualitaet || []).filter((x) => x.ok).length;
   render(isNew ? 'Einsatz erfassen' : 'Einsatz bearbeiten', `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Wann & wo', `
       ${objectSelect(objects, kmap, v.objektId)}
       <label>Datum *<input type="date" name="datum" required value="${esc(v.datum)}"></label>
       <div class="grid3">
@@ -282,20 +284,23 @@ async function visitForm(v, q) {
         <label>Bis<input type="time" name="bis" value="${esc(v.bis)}"></label>
         <label>Stunden<input type="number" name="stunden" step="0.25" min="0" inputmode="decimal" value="${esc(v.stunden)}"></label>
       </div>
+      <div class="dauer-chips" id="dauer">${[1, 1.5, 2, 2.5, 3].map((h) => `<button type="button" data-h="${h}">${fmtNum(h)} h</button>`).join('')}</div>
       ${q.von && q.bis ? `<div class="card ok-note small">⏱️ Zeit aus der Stoppuhr übernommen: ${esc(q.von)}–${esc(q.bis)} Uhr</div>` : ''}
-      ${isNew && lastOfObjekt ? `<button type="button" class="btn ghost block" id="sameAsLast">🔁 Wie beim letzten Mal (${fmtDateLong(lastOfObjekt.datum)})</button>` : ''}
-      <div class="label">Was wurde gereinigt?</div>
+      ${isNew && lastOfObjekt ? `<button type="button" class="btn ghost block" id="sameAsLast">🔁 Wie beim letzten Mal (${fmtDateLong(lastOfObjekt.datum)})</button>` : ''}`)}
+      ${abschnitt(2, 'Was wurde gemacht?', `
       <ul class="tasks" id="tasks"></ul>
-      <div class="label">Qualitätscheck <span class="muted small">(Haken, was du geprüft hast)</span></div>
-      <div class="form" id="quali">${QUALITAET_PUNKTE.map((text, i) => `<label class="check"><input type="checkbox" data-q="${i}" ${(v.qualitaet || []).some((q) => q.text === text && q.ok) ? 'checked' : ''}> ${esc(text)}</label>`).join('')}</div>
-      <div class="label">Zusatzleistungen <span class="muted small">(werden extra berechnet)</span></div>
-      <ul class="tasks extras" id="extras"></ul>
-      <div class="label">Fotos</div>
+      <details class="grp form-grp" ${qualiAnz ? 'open' : ''}><summary>${icon('checkSquare')}<span class="grow">Qualitätscheck</span><small id="qualiZahl">${qualiAnz} von ${QUALITAET_PUNKTE.length}</small></summary>
+        <div class="form" id="quali">${QUALITAET_PUNKTE.map((text, i) => `<label class="check"><input type="checkbox" data-q="${i}" ${(v.qualitaet || []).some((q) => q.text === text && q.ok) ? 'checked' : ''}> ${esc(text)}</label>`).join('')}</div>
+      </details>
+      <details class="grp form-grp" ${extras.length ? 'open' : ''}><summary>${icon('plus')}<span class="grow">Zusatzleistungen</span><small id="extraZahl">${extras.length ? `${extras.length} gewählt` : 'extra berechnet'}</small></summary>
+        <ul class="tasks extras" id="extras"></ul>
+      </details>`)}
+      ${abschnitt(3, 'Fotos & Notiz', `
       <p class="small" id="fotoHint"></p>
       <div id="photos"></div>
       <label>Notiz <span class="muted small">🎤 Diktieren: Mikrofon-Taste der Tastatur</span><textarea name="notiz" rows="3" placeholder="z. B. Besonderheiten, Verschmutzungen, Material verbraucht…">${esc(v.notiz)}</textarea></label>
-      ${v.rechnungId ? '<p class="muted small">Dieser Einsatz ist bereits abgerechnet.</p>' : ''}
-      <button class="btn block" type="submit" id="save">Speichern</button>
+      ${v.rechnungId ? '<p class="muted small">Dieser Einsatz ist bereits abgerechnet.</p>' : ''}`)}
+      ${speicherLeiste('einsatzInfo', '<button class="btn" type="submit" id="save">Speichern</button>')}
     </form>
   `);
 
@@ -337,6 +342,33 @@ async function visitForm(v, q) {
   const calcHours = () => { if (f.von.value && f.bis.value) f.stunden.value = hoursBetween(f.von.value, f.bis.value); };
   f.von.addEventListener('change', calcHours);
   f.bis.addEventListener('change', calcHours);
+  // Dauer per Tipp: setzt die Stunden und – wenn „Von“ da ist – auch „Bis“
+  $('#dauer').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-h]');
+    if (!b) return;
+    const h = Number(b.dataset.h);
+    f.stunden.value = h;
+    if (f.von.value) { const [hh, mm] = f.von.value.split(':').map(Number); const t = hh * 60 + mm + Math.round(h * 60); f.bis.value = `${pad(Math.floor(t / 60) % 24)}:${pad(t % 60)}`; }
+    vibrate(8);
+    info();
+  });
+  // Zusammenfassung in der Speichern-Leiste
+  const info = () => {
+    const h = num(f.stunden.value);
+    const erledigt = tasks.filter((t) => t.erledigt).length;
+    const fotos = existing.length + pending.length;
+    $('#einsatzInfo').innerHTML = `<b>${h ? `${fmtNum(h)} Std.` : 'Zeit fehlt'}</b><small>${erledigt} ${erledigt === 1 ? 'Aufgabe' : 'Aufgaben'}${fotos ? ` · ${fotos} ${fotos === 1 ? 'Foto' : 'Fotos'}` : ''}</small>`;
+    $('#dauer').querySelectorAll('[data-h]').forEach((x) => x.classList.toggle('on', Number(x.dataset.h) === h));
+    const qn = f.querySelectorAll('[data-q]:checked').length;
+    $('#qualiZahl').textContent = `${qn} von ${QUALITAET_PUNKTE.length}`;
+    const xn = extras.filter((x) => num(x.menge) > 0).length;
+    $('#extraZahl').textContent = xn ? `${xn} gewählt` : 'extra berechnet';
+  };
+  f.addEventListener('input', info);
+  f.addEventListener('change', info);
+  f.addEventListener('click', () => setTimeout(info, 0));
+  new MutationObserver(info).observe($('#photos'), { childList: true, subtree: true });
+  info();
 
   f.addEventListener('submit', async (e) => {
     e.preventDefault();

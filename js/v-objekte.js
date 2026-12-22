@@ -81,7 +81,8 @@ async function objectForm(o, q) {
   const tasks = oldTasks.map((t) => ({ ...t }));
 
   render(isNew ? 'Neues Haus' : 'Haus bearbeiten', `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Adresse & Auftraggeber', `
       ${customerSelect(customers, o.kundeId, { allowNew: true })}
       <label id="newCustomer" hidden>Name des neuen Auftraggebers<input name="neuerKunde" placeholder="z. B. Hausverwaltung Schmidt GmbH"></label>
       <label>Straße & Hausnr. *<input name="strasse" required value="${esc(o.strasse)}" placeholder="Musterstraße 5"></label>
@@ -89,7 +90,8 @@ async function objectForm(o, q) {
       <div class="grid2">
         <label>PLZ & Ort<input name="plzOrt" value="${esc(o.plzOrt)}"></label>
         <label>Kurzname (optional)<input name="name" value="${esc(o.name)}" placeholder="z. B. Haus A"></label>
-      </div>
+      </div>`)}
+      ${abschnitt(2, 'Gebäude & Zugang', `
       <div class="grid3">
         <label>Etagen<input name="etagen" type="number" min="0" inputmode="numeric" value="${esc(o.etagen)}"></label>
         <label>Eingänge<input name="eingaenge" type="number" min="1" inputmode="numeric" value="${esc(o.eingaenge)}"></label>
@@ -100,9 +102,8 @@ async function objectForm(o, q) {
       <div class="grid2">
         <label>👤 Ansprechpartner vor Ort<input name="vorOrtName" value="${esc(o.vorOrtName)}" placeholder="z. B. Hausmeister"></label>
         <label>Telefon<input name="vorOrtTelefon" type="tel" value="${esc(o.vorOrtTelefon)}"></label>
-      </div>
-
-      <h3 class="section">💶 Abrechnung</h3>
+      </div>`)}
+      ${abschnitt(3, 'Abrechnung', `
       <div class="grid2">
         <label>Abrechnung
           <select name="abrechnung">
@@ -122,9 +123,8 @@ async function objectForm(o, q) {
           </select>
         </label>
         <label id="winterPreisField" ${o.winterAbrechnung === 'einsatz' ? '' : 'hidden'}>Preis je Einsatz (€)<input name="winterPreis" type="number" step="0.01" min="0" inputmode="decimal" value="${centsInput(o.winterPreis)}"></label>
-      </div>
-
-      <h3 class="section">🗓️ Reinigungsplan</h3>
+      </div>`)}
+      ${abschnitt(4, 'Reinigungsplan', `
       <div class="grid3">
         <label>Wie oft?
           <select name="intervallTage">
@@ -143,11 +143,12 @@ async function objectForm(o, q) {
       </div>
       <div class="label">Aufgaben & wie oft</div>
       <ul class="tasks plan-tasks" id="planTasks"></ul>
-      <div class="chips" id="suggest"></div>
+      <div class="chips" id="suggest"></div>`)}
+      ${abschnitt(5, 'Notizen & Status', `
       <label>Notizen<textarea name="notizen" rows="3" placeholder="Besonderheiten, Reinigungsmittel, Wasseranschluss…">${esc(o.notizen)}</textarea></label>
       <label class="check"><input type="checkbox" name="aktiv" ${o.aktiv !== false ? 'checked' : ''}> Haus wird aktuell betreut</label>
-      <button class="btn block" type="submit">Speichern</button>
-      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Haus löschen</button>'}
+      ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Haus löschen</button>'}`)}
+      ${speicherLeiste('hausInfo', '<button class="btn" type="submit">Speichern</button>')}
     </form>
   `);
   const f = $('#f');
@@ -155,6 +156,15 @@ async function objectForm(o, q) {
   f.kundeId.addEventListener('change', () => { $('#newCustomer').hidden = f.kundeId.value !== '__neu'; });
   f.abrechnung.addEventListener('change', () => { $('#pauschaleField').hidden = f.abrechnung.value !== 'monat'; });
   f.winterAbrechnung.addEventListener('change', () => { $('#winterPreisField').hidden = f.winterAbrechnung.value !== 'einsatz'; });
+  const hausInfo = () => {
+    const monatlich = f.abrechnung.value === 'monat';
+    const preis = monatlich ? `${money(Math.round(num(f.monatspauschale.value) * 100))}/Monat` : `${money(Math.round(num(f.stundensatz.value) * 100))}/Std.`;
+    const rhythmus = f.intervallTage.selectedOptions[0]?.textContent || '';
+    $('#hausInfo').innerHTML = `<b>${esc(f.strasse.value.trim() || 'Neues Haus')}</b><small>${esc(preis)} · ${esc(rhythmus)}</small>`;
+  };
+  f.addEventListener('input', hausInfo);
+  f.addEventListener('change', hausInfo);
+  hausInfo();
 
   f.addEventListener('submit', async (e) => {
     e.preventDefault();

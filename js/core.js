@@ -586,6 +586,11 @@ function objectSelect(objects, kmap, selected, label = 'Haus') {
   </select></label>`;
 }
 
+// Abschnitt in langen Formularen: nummerierte Karte mit Überschrift
+const abschnitt = (nr, titel, inhalt, unter = '') => `<section class="form-abschnitt"><div class="abschnitt-kopf"><span class="abschnitt-nr">${nr}</span><span class="grow"><b>${titel}</b>${unter ? `<small>${unter}</small>` : ''}</span></div>${inhalt}</section>`;
+// Leiste unten mit Zusammenfassung und Speichern-Knopf (bleibt beim Scrollen sichtbar)
+const speicherLeiste = (infoId, knopf) => `<div class="speicher-leiste"><div class="speicher-info" id="${infoId}"></div>${knopf}</div>`;
+
 // Zeile in einer Menü-Karte: farbiges Symbol, Titel, Untertitel, optionaler Hinweis
 const menueZeile = (href, ic, farbe, titel, unter, hinweis = '') => `<a class="info-zeile menue-zeile" href="${href}"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${hinweis ? `<span class="badge warn">${hinweis}</span>` : ''}<span class="muted">›</span></a>`;
 const tile = (href, icon, title, sub, badge = '') => `<a class="tile" href="${href}">

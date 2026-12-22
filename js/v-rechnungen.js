@@ -228,24 +228,25 @@ route('/rechnung/neu', async (_, q) => {
   const selW = new Set();
 
   render('Rechnung erstellen', `
-    <form id="f" class="form">
+    <form id="f" class="form stufen">
+      ${abschnitt(1, 'Für wen?', `
       ${customerSelect(customers, kundeId)}
-      <div id="objBox"></div>
+      <div id="objBox"></div>`)}
+      ${abschnitt(2, 'Zeitraum & Einsätze', `
       <label>Abrechnungsmonat<input type="month" name="monat" value="${defaultMonth}"></label>
       <div class="grid2">
         <label>Rechnungsdatum<input type="date" name="datum" required value="${today()}"></label>
         <label>Zahlungsziel (Tage)<input type="number" name="zahlungsziel" min="0" value="${S.zahlungsziel}"></label>
       </div>
       ${einsatzId ? '<p class="muted small">Eigene Rechnung nur für diesen Einsatz. Er taucht danach nicht mehr in der Monatsübersicht auf.</p>' : ''}
-      <div id="visits"></div>
-      <div class="label">Positionen</div>
+      <div id="visits"></div>`)}
+      ${abschnitt(3, 'Positionen', `
       <div id="positions"></div>
       ${unitsDatalist()}
       <div class="row gap">${extraSelect()}<button type="button" class="btn ghost small" id="addPos">+ Freie Position</button></div>
-      <div class="total" id="total"></div>
       <label>Zusätzlicher Text (optional)<textarea name="notiz" rows="2" placeholder="z. B. Vielen Dank für die gute Zusammenarbeit!"></textarea></label>
-      <p class="muted small">Die Rechnungsnummer wird automatisch fortlaufend vergeben. Der Hinweis nach § 19 UStG (Kleinunternehmer) wird automatisch eingefügt.</p>
-      <button class="btn block" type="submit" id="save">Rechnung erstellen</button>
+      <p class="muted small">Die Rechnungsnummer wird automatisch fortlaufend vergeben. Der Hinweis nach § 19 UStG (Kleinunternehmer) wird automatisch eingefügt.</p>`)}
+      <div class="speicher-leiste"><div class="speicher-info" id="total"></div><button class="btn" type="submit" id="save">Erstellen</button></div>
     </form>
   `);
 
@@ -290,7 +291,10 @@ route('/rechnung/neu', async (_, q) => {
     }
     return out;
   };
-  const drawTotal = () => { $('#total').innerHTML = `Gesamt: <b>${money(positions.reduce((s, p) => s + positionTotal(p), 0))}</b>`; };
+  const drawTotal = () => {
+    const n = positions.filter((p) => p.beschreibung.trim() && num(p.menge) > 0).length;
+    $('#total').innerHTML = `<b>${money(positions.reduce((s, p) => s + positionTotal(p), 0))}</b><small>${n} ${n === 1 ? 'Position' : 'Positionen'}</small>`;
+  };
   const editor = positionsEditor($('#positions'), () => positions, drawTotal);
   const rebuild = () => { positions = [...autoPositions(), ...positions.filter((p) => !p.auto)]; editor.draw(); };
   const drawVisits = () => {

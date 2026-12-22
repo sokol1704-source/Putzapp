@@ -1857,3 +1857,36 @@ details.grp.gefahr { --c: var(--c-rot); }
 .haus-hero > span { font-size: 14px; color: rgba(255, 255, 255, .8); }
 .haus-hero-knoepfe { display: flex; gap: 10px; margin-top: 14px; }
 .haus-hero-knoepfe .btn { flex: 1; margin: 0; }
+
+/* Design 7k: Formulare in Abschnitten mit Speichern-Leiste */
+.seite-kopf + .form.stufen, .form.stufen { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+.form-abschnitt { margin-bottom: 14px; padding: 16px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-lg); border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
+.abschnitt-kopf { display: flex; align-items: center; gap: 11px; margin: -2px 0 14px; }
+.abschnitt-kopf .grow { display: flex; flex-direction: column; min-width: 0; }
+.abschnitt-kopf b { font-size: 17px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
+.abschnitt-kopf small { font-size: 12.5px; color: var(--muted); }
+.abschnitt-nr { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font-size: 14px; font-weight: 800; color: #3a2c0c; background: linear-gradient(135deg, #f4e4bd, var(--gold)); box-shadow: 0 6px 14px -8px rgba(160, 120, 40, .8); }
+.form-abschnitt > :last-child { margin-bottom: 0; }
+.form-abschnitt details.form-grp { margin: 12px 0 0; border-radius: 16px; background: color-mix(in srgb, var(--border) 28%, transparent); box-shadow: none; border: 0; }
+.form-abschnitt details.form-grp > summary { gap: 10px; padding: 13px 14px; font-size: 15px; color: var(--text); }
+.form-abschnitt details.form-grp > summary .ic { width: 19px; height: 19px; color: var(--brand); }
+.form-abschnitt details.form-grp > summary small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.form-abschnitt details.form-grp > :not(summary) { margin: 0 14px 14px; }
+.form-abschnitt details.form-grp .form { padding: 0; }
+
+.dauer-chips { display: flex; gap: 7px; margin: -2px 0 12px; overflow-x: auto; scrollbar-width: none; }
+.dauer-chips::-webkit-scrollbar { display: none; }
+.dauer-chips button { flex: none; padding: 8px 13px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.dauer-chips button.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--brand), var(--brand-deep)); }
+.dauer-chips button:active { transform: scale(.94); }
+
+.speicher-leiste { position: sticky; z-index: 20; bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; margin-top: 4px; padding: 10px 10px 10px 18px; border-radius: 22px; color: #fff;
+  background: linear-gradient(145deg, #062e2b, var(--brand-deep) 55%, var(--brand)); box-shadow: 0 18px 36px -14px rgba(5, 42, 39, .85); }
+.speicher-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.speicher-info b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.speicher-info small { font-size: 12.5px; color: rgba(255, 255, 255, .75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.speicher-leiste .btn { flex: none; margin: 0 !important; padding-left: 22px; padding-right: 22px; color: #3a2c0c !important; background: linear-gradient(135deg, #f4e4bd, var(--gold)) !important; box-shadow: none !important; }
+.dauer-chips { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }
+.dauer-chips button { padding: 9px 0; text-align: center; }
+.form-abschnitt details.form-grp > summary small { white-space: nowrap; }
+.form-abschnitt details.form-grp > summary > .ic { flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 10px; color: var(--brand) !important; background: var(--brand-soft); }
