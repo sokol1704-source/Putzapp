@@ -204,7 +204,7 @@ async function appointmentForm(a, q) {
   });
   $('#del')?.addEventListener('click', async () => {
     if (!await frage('Termin löschen?')) return;
-    await DB.del('appointments', a.id);
+    await inPapierkorb({ titel: 'Termin', unter: `${fmtDate(a.datum)}${a.objektId ? ` · ${objLabel(omap[a.objektId])}` : ''}`, eintraege: [{ store: 'appointments', item: a }] });
     go('#/termine', true);
   });
 }
@@ -494,15 +494,16 @@ route('/einsatz/:id', async ({ id }) => {
   });
   $('#del')?.addEventListener('click', async () => {
     if (!await frage('Einsatz inkl. Fotos löschen?')) return;
-    await deleteVisit(v);
+    await inPapierkorb({ titel: 'Einsatz', unter: `${fmtDate(v.datum)} · ${objLabel(o)}`, eintraege: [{ store: 'visits', item: v }], fotos: await fotoIds(v.id), wieder: await termineLoesen(v) });
     go('#/einsaetze', true);
   });
 });
 
-async function deleteVisit(v) {
-  await deletePhotos(v.id);
+// Der Termin zum gelöschten Einsatz ist wieder offen. Gibt zurück, was beim Wiederherstellen zu verknüpfen ist.
+async function termineLoesen(v) {
+  const wieder = [];
   for (const a of await DB.by('appointments', 'objektId', v.objektId)) {
-    if (a.visitId === v.id) { a.erledigt = false; delete a.visitId; await DB.put('appointments', a); }
+    if (a.visitId === v.id) { wieder.push({ store: 'appointments', id: a.id, felder: { erledigt: true, visitId: v.id } }); a.erledigt = false; delete a.visitId; await DB.put('appointments', a); }
   }
-  await DB.del('visits', v.id);
+  return wieder;
 }

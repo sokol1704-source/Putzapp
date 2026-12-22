@@ -286,5 +286,5 @@ async function materialForm(m, q = {}) {
     toast('✓ Gespeichert');
     go('#/material?tab=lager', true);
   });
-  $('#del')?.addEventListener('click', async () => { if (await frage(`„${m.name}“ löschen?`)) { await deletePhotos(m.id); await DB.del('material', m.id); go('#/material?tab=lager', true); } });
+  $('#del')?.addEventListener('click', async () => { if (await frage(`„${m.name}“ löschen?`)) { await inPapierkorb({ titel: m.name, unter: 'Material', eintraege: [{ store: 'material', item: m }], fotos: await fotoIds(m.id) }); go('#/material?tab=lager', true); } });
 }

@@ -336,6 +336,7 @@ window.addEventListener('scroll', () => document.body.classList.toggle('gescroll
   if (S.timer) zeigeTimerBenachrichtigung(S.timer.objektId);
   sperrenWennNoetig(true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sperrenWennNoetig(); });
+  papierkorbAufraeumen();
   autoBackup().then(cloudAbgleichen).then(() => cloudSicherung());
   setupNotificationActions();
   scheduleNotifications();

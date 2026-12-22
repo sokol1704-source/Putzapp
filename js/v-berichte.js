@@ -92,7 +92,7 @@ route('/objekt/:id/nachweis', async ({ id }, q) => {
     toast('✍️ Unterschrift gespeichert');
     router();
   });
-  $('#unsign')?.addEventListener('click', async () => { if (await frage('Unterschrift entfernen?')) { await DB.del('unterschriften', sigKey); router(); } });
+  $('#unsign')?.addEventListener('click', async () => { if (await frage('Unterschrift entfernen?')) { await inPapierkorb({ titel: 'Unterschrift', unter: `${objLabel(o)}, ${monthLabel(m)}`, eintraege: [{ store: 'unterschriften', item: sig }] }); router(); } });
 });
 
 /* ---------- Aushang fürs Treppenhaus ---------- */
@@ -257,8 +257,7 @@ route('/mangel/:id', async ({ id }) => {
   $('#reopen')?.addEventListener('click', async () => { m.status = 'offen'; await DB.put('maengel', m); router(); });
   $('#del').addEventListener('click', async () => {
     if (!await frage('Mangel inkl. Fotos löschen?')) return;
-    await deletePhotos(id);
-    await DB.del('maengel', id);
+    await inPapierkorb({ titel: 'Mangel', unter: `${m.text.slice(0, 60)} · ${objLabel(o)}`, eintraege: [{ store: 'maengel', item: m }], fotos: await fotoIds(id) });
     go('#/maengel', true);
   });
 });
@@ -459,8 +458,7 @@ route('/winter/:id', async ({ id }) => {
   onView('click', (e) => { const img = e.target.closest('[data-view]'); if (img) lightbox(img.src); });
   $('#del')?.addEventListener('click', async () => {
     if (!await frage('Eintrag löschen?')) return;
-    await deletePhotos(id);
-    await DB.del('winter', id);
+    await inPapierkorb({ titel: 'Winterdienst', unter: `${fmtDate(w.datum)} · ${objLabel(o)}`, eintraege: [{ store: 'winter', item: w }], fotos: await fotoIds(id) });
     go('#/winter', true);
   });
 });

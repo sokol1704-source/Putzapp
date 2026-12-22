@@ -562,8 +562,10 @@ route('/rechnung/:id', async ({ id }) => {
         <button class="btn" id="sendPdf">📤 Als PDF senden</button>
         <button class="btn ghost" id="print">🖨️ Drucken</button>
         ${inv.raten || inv.zahlungen?.length ? '' : inv.status === 'bezahlt' ? '<button class="btn ghost" id="unpaid">Wieder offen</button>' : ''}
-        ${overdue ? `<button class="btn ghost" id="remind">${inv.mahnstufe ? `📨 ${inv.mahnstufe + 1}. Mahnung` : '⏰ Erinnerung'}</button>` : ''}
+        ${overdue ? `<a class="btn ghost" href="#/rechnung/${id}/mahnung">${icon('mail')} ${mahnTitel(naechsteStufe(inv), true)}</a>` : ''}
       </div>
+      ${inv.mahnungen?.length ? `<div class="mahn-liste"><div class="grp-sub">Erinnerungen und Mahnungen</div>${inv.mahnungen.map((x, n) => `<div class="info-zeile"><span class="liste-av c-orange">${icon('mail')}</span><span class="grow"><b>${mahnTitel(x.stufe)}</b><small>vom ${fmtDate(x.datum)} · Frist bis ${fmtDate(x.frist)}</small></span>
+        <button class="icon-btn" type="button" data-mahnung-weg="${n}" aria-label="Aus der Liste entfernen">✕</button></div>`).join('')}</div>` : ''}
       <p class="muted small">„Als PDF senden“ öffnet WhatsApp, E-Mail & Co. direkt mit der fertigen PDF.</p>
     </div>
     <div class="doc-wrap">${invoiceDoc(inv)}</div>
@@ -598,32 +600,13 @@ route('/rechnung/:id', async ({ id }) => {
     await DB.put('invoices', inv);
     router();
   });
-  $('#remind')?.addEventListener('click', async () => {
-    const stufe = inv.mahnstufe || 0;
-    const frist = fmtDate(addDays(today(), 7));
-    const anrede = `Sehr geehrte Damen und Herren${inv.kunde.ansprechpartner ? `, ${inv.kunde.ansprechpartner}` : ''},`;
-    const konto = `${inv.absender.bank ? `${inv.absender.bank}, ` : ''}IBAN ${inv.absender.iban}`;
-    const teilText = restBetrag(inv) < inv.summe ? ` Davon sind noch ${money(restBetrag(inv))} offen.` : '';
-    const text = stufe === 0
-      ? [`Zahlungserinnerung – Rechnung ${inv.nummer}`, '', anrede, '',
-        `sicher ist es Ihrer Aufmerksamkeit entgangen: Die Rechnung ${inv.nummer} vom ${fmtDate(inv.datum)} über ${money(inv.summe)} war am ${fmtDate(inv.faellig)} fällig.${teilText}`,
-        `Bitte überweisen Sie ${teilText ? 'den offenen Betrag' : 'den Betrag'} innerhalb der nächsten 7 Tage auf folgendes Konto:`,
-        konto, `Verwendungszweck: ${inv.nummer}`, '',
-        'Sollte sich Ihre Zahlung mit dieser Erinnerung überschnitten haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.', '',
-        'Mit freundlichen Grüßen', inv.absender.inhaber, inv.absender.firma].join('\n')
-      : [`${stufe + 1}. Mahnung – Rechnung ${inv.nummer}`, '', anrede, '',
-        `trotz unserer bisherigen Erinnerung ist die Rechnung ${inv.nummer} vom ${fmtDate(inv.datum)} über ${money(inv.summe)} (fällig seit ${fmtDate(inv.faellig)}) noch nicht ${teilText ? 'vollständig ' : ''}bei uns eingegangen.${teilText}`,
-        `Wir bitten Sie, den Betrag bis spätestens ${frist} auf folgendes Konto zu überweisen:`,
-        konto, `Verwendungszweck: ${inv.nummer}`, '',
-        'Bei Fragen zur Rechnung melden Sie sich bitte umgehend bei mir.', '',
-        'Mit freundlichen Grüßen', inv.absender.inhaber, inv.absender.firma].join('\n');
-    shareText(text, `${stufe === 0 ? 'Zahlungserinnerung' : `${stufe + 1}. Mahnung`} ${inv.nummer}`);
-    inv.mahnstufe = stufe + 1;
-    inv.letzteMahnung = today();
+  document.querySelectorAll('[data-mahnung-weg]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!await frage('Aus der Liste entfernen?', { text: 'Nur wenn du das Schreiben doch nicht verschickt hast.', gefahr: true, ja: 'Entfernen' })) return;
+    inv.mahnungen.splice(Number(btn.dataset.mahnungWeg), 1);
+    inv.mahnstufe = inv.mahnungen.length ? Math.max(...inv.mahnungen.map((x) => x.stufe)) + 1 : 0;
     await DB.put('invoices', inv);
-    toast(`Gemerkt: ${stufe === 0 ? 'Zahlungserinnerung' : `${stufe + 1}. Mahnung`} gesendet`);
     router();
-  });
+  }));
   $('#storno')?.addEventListener('click', async () => {
     if (!await frage(`Rechnung ${inv.nummer} stornieren? Die Nummer bleibt vergeben, die Einsätze können neu abgerechnet werden.${erhalten(inv) ? ` Die erhaltenen ${money(erhalten(inv))} zählen dann nicht mehr als Einnahme. Storniere nur, wenn du das Geld zurückzahlst.` : ''}`)) return;
     inv.status = 'storniert';
@@ -635,12 +618,120 @@ route('/rechnung/:id', async ({ id }) => {
     router();
   });
   $('#loeschen')?.addEventListener('click', async () => {
-    if (!await frage(`Rechnung ${inv.nummer} endgültig löschen? Das geht nicht rückgängig. Die Einsätze werden wieder als „nicht abgerechnet“ markiert.`)) return;
-    for (const v of await DB.by('visits', 'kundeId', inv.kundeId)) if (v.rechnungId === inv.id) { v.rechnungId = null; await DB.put('visits', v); }
-    for (const w of await DB.all('winter')) if (w.rechnungId === inv.id) { w.rechnungId = null; await DB.put('winter', w); }
-    await DB.del('invoices', inv.id);
-    toast(`Rechnung ${inv.nummer} gelöscht`);
+    if (!await frage(`Rechnung ${inv.nummer} löschen?`, { text: 'Sie kommt für 30 Tage in den Papierkorb. Die Einsätze gelten wieder als „nicht abgerechnet“.', gefahr: true, ja: 'Löschen' })) return;
+    const wieder = [];
+    const merken = (store, x) => wieder.push({ store, id: x.id, felder: { rechnungId: inv.id } });
+    for (const v of await DB.by('visits', 'kundeId', inv.kundeId)) if (v.rechnungId === inv.id) { merken('visits', v); v.rechnungId = null; await DB.put('visits', v); }
+    for (const w of await DB.all('winter')) if (w.rechnungId === inv.id) { merken('winter', w); w.rechnungId = null; await DB.put('winter', w); }
+    await inPapierkorb({ titel: `Rechnung ${inv.nummer}`, unter: `${inv.kunde.name} · ${money(inv.summe)}`, eintraege: [{ store: 'invoices', item: inv }], wieder });
     go('#/rechnungen', true);
+  });
+});
+
+/* ---------- Zahlungserinnerung und Mahnung als PDF ---------- */
+// Stufe 0 = Zahlungserinnerung, danach 1. Mahnung, 2. Mahnung (die letzte vor dem Mahnbescheid)
+const MAHN_LETZTE = 2;
+const mahnTitel = (stufe, kurz = false) => (stufe === 0 ? (kurz ? 'Erinnerung' : 'Zahlungserinnerung') : `${stufe}. Mahnung`);
+const naechsteStufe = (inv) => Math.min(MAHN_LETZTE, inv.mahnstufe || 0);
+// Was wirklich fällig ist: bei Ratenzahlung nur die überfälligen Raten, nicht die ganze Rechnung
+const faelligeRaten = (inv) => (inv.raten || []).filter((r) => !r.bezahltAm && r.faellig < today());
+const mahnBetrag = (inv) => (inv.raten ? faelligeRaten(inv).reduce((s, r) => s + r.betrag, 0) : restBetrag(inv));
+
+// Der Brieftext als Absätze, für PDF und Nachricht gleich
+function mahnText(inv, stufe, frist) {
+  const vorher = (inv.mahnungen || []).filter((x) => x.stufe < stufe).map((x) => fmtDate(x.datum));
+  const teil = erhalten(inv) > 0;
+  const was = inv.raten ? `${faelligeRaten(inv).length === 1 ? 'eine Rate' : 'mehrere Raten'} der Rechnung ${inv.nummer}` : `die Rechnung ${inv.nummer}`;
+  const nicht = teil ? 'noch nicht vollständig' : 'noch nicht';
+  const mehrere = inv.raten && faelligeRaten(inv).length > 1;
+  const bitte = `Bitte überweisen Sie ${money(mahnBetrag(inv))} bis spätestens ${fmtDate(frist)} auf das unten genannte Konto.`;
+  if (stufe === 0) return [`vielleicht ist es Ihnen entgangen: ${was[0].toUpperCase()}${was.slice(1)} ${mehrere ? 'sind' : 'ist'} ${nicht} bezahlt.`, bitte, 'Haben Sie in den letzten Tagen schon überwiesen? Dann betrachten Sie dieses Schreiben bitte als erledigt.'];
+  if (stufe === 1) return [`${vorher.length ? `trotz meiner Zahlungserinnerung vom ${vorher[vorher.length - 1]}` : 'trotz Fälligkeit'} ${mehrere ? 'sind' : 'ist'} ${was} ${nicht} bezahlt.`, bitte, 'Falls es Fragen zur Rechnung gibt, melden Sie sich bitte kurz bei mir.'];
+  return [`${vorher.length ? `auf mein${vorher.length === 1 ? '' : 'e'} Schreiben vom ${vorher.join(' und ')}` : 'auf meine bisherigen Schreiben'} ist die Zahlung ${teil ? 'nicht vollständig' : 'nicht'} eingegangen. Es geht um ${was}.`, bitte, 'Dies ist meine letzte Mahnung. Geht das Geld bis dahin nicht ein, behalte ich mir vor, einen gerichtlichen Mahnbescheid zu beantragen. Dadurch können Ihnen weitere Kosten entstehen.'];
+}
+
+function mahnDoc(inv, stufe, frist) {
+  const a = inv.absender;
+  const raten = faelligeRaten(inv);
+  const [eins, zwei, drei] = mahnText(inv, stufe, frist);
+  const betrag = mahnBetrag(inv);
+  const bild = S.giroCode === false ? '' : giroBild(giroDaten(a, betrag, `Rechnung ${inv.nummer}`));
+  const zeilen = inv.raten
+    ? raten.map((r) => [`Rechnung ${inv.nummer}, Rate ${r.nr}`, r.faellig, r.betrag])
+    : [[`Rechnung ${inv.nummer} vom ${fmtDate(inv.datum)}`, inv.faellig, inv.summe], ...(inv.zahlungen || []).map((z) => [`Zahlung vom ${fmtDate(z.datum)}`, '', -z.betrag])];
+  return `<article class="invoice-doc mahn-doc">
+    ${docHeader(a)}
+    <div class="inv-row">
+      ${recipientBlock(inv.kunde, a)}
+      <table class="inv-meta">
+        <tr><td>Datum</td><td>${fmtDate(today())}</td></tr>
+        <tr><td>Rechnungsnr.</td><td><b>${esc(inv.nummer)}</b></td></tr>
+        <tr><td>Fällig seit</td><td>${fmtDate(inv.raten ? raten[0].faellig : inv.faellig)}</td></tr>
+        <tr><td>Zahlbar bis</td><td><b>${fmtDate(frist)}</b></td></tr>
+      </table>
+    </div>
+    <h2 class="inv-title">${mahnTitel(stufe)} <span>Rechnung ${esc(inv.nummer)}</span></h2>
+    <p>Sehr geehrte Damen und Herren,</p>
+    <p>${esc(eins)}</p>
+    <table class="inv-items"><thead><tr><th>Beschreibung</th><th>Fällig am</th><th class="r">Betrag</th></tr></thead>
+      <tbody>${zeilen.map(([t, f, b]) => `<tr><td>${esc(t)}</td><td>${f ? fmtDate(f) : ''}</td><td class="r">${b < 0 ? `− ${money(-b)}` : money(b)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td class="r inv-total-label">Offener Betrag</td><td class="r inv-total">${money(betrag)}</td></tr></tfoot></table>
+    <p><b>${esc(zwei)}</b></p>
+    <p>Verwendungszweck: ${esc(inv.nummer)}</p>
+    ${bild ? `<div class="giro"><img src="${bild}" alt="QR-Code zum Überweisen"><div><b>Einfach per Banking-App bezahlen</b><br>Code scannen, Betrag und Verwendungszweck sind schon ausgefüllt.<br>Betrag: <b>${money(betrag)}</b></div></div>` : ''}
+    <p>${esc(drei)}</p>
+    <p>Mit freundlichen Grüßen<br>${esc(a.inhaber)}</p>
+    ${docFooter(a)}
+  </article>`;
+}
+
+route('/rechnung/:id/mahnung', async ({ id }) => {
+  const inv = await DB.get('invoices', id);
+  if (!inv || inv.status !== 'offen' || inv.faellig >= today() || !mahnBetrag(inv)) return go(inv ? `#/rechnung/${id}` : '#/rechnungen', true);
+  await loadScript('js/vendor/qrcode.js').catch(() => {});
+  let stufe = naechsteStufe(inv);
+  let frist = addDays(today(), 7);
+  render('Mahnung', `
+    <div class="seg no-print" role="group" aria-label="Art des Schreibens">${[0, 1, 2].map((n) => `<button type="button" data-stufe="${n}">${mahnTitel(n, true)}</button>`).join('')}</div>
+    <div class="card no-print form">
+      <label>Neue Frist<input type="date" id="frist" value="${frist}" min="${addDays(today(), 1)}"></label>
+      ${docActionButtons(`<button class="btn ghost" type="button" id="nachricht">${icon('message')} Nur Text</button>`)}
+      <p class="muted small" id="mahnHinweis"></p>
+    </div>
+    <div class="doc-wrap" id="docWrap"></div>
+  `);
+  const zeichnen = () => {
+    document.querySelectorAll('[data-stufe]').forEach((b) => b.classList.toggle('active', Number(b.dataset.stufe) === stufe));
+    $('#mahnHinweis').textContent = stufe === 0 ? 'Freundliche Erinnerung, der übliche erste Schritt.' : stufe === 1 ? 'Deutlicher, aber noch höflich.' : 'Letzte Mahnung. Sie kündigt den gerichtlichen Mahnbescheid an.';
+    $('#docWrap').innerHTML = mahnDoc(inv, stufe, frist);
+  };
+  zeichnen();
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.addEventListener('click', () => { stufe = Number(b.dataset.stufe); haptik('auswahl'); zeichnen(); }));
+  $('#frist').addEventListener('change', (e) => {
+    if (e.target.value > today()) frist = e.target.value;
+    else { e.target.value = frist; toast('Die Frist muss in der Zukunft liegen'); }
+    zeichnen();
+  });
+  // Merken, was wann verschickt wurde. Dasselbe Schreiben am selben Tag zählt nur einmal.
+  const merken = async () => {
+    const liste = (inv.mahnungen || []).filter((x) => !(x.stufe === stufe && x.datum === today()));
+    inv.mahnungen = [...liste, { stufe, datum: today(), frist }];
+    inv.mahnstufe = Math.max(inv.mahnstufe || 0, stufe + 1);
+    inv.letzteMahnung = today();
+    await DB.put('invoices', inv);
+  };
+  const titel = () => `${mahnTitel(stufe)} ${inv.nummer}`;
+  const gruss = `Mit freundlichen Grüßen\n${inv.absender.inhaber}\n${inv.absender.firma}`;
+  $('#sendPdf').addEventListener('click', async () => {
+    await sharePdf($('.invoice-doc'), titel(), `Sehr geehrte Damen und Herren,\n\nim Anhang finden Sie ein Schreiben zur Rechnung ${inv.nummer}. Bitte überweisen Sie ${money(mahnBetrag(inv))} bis zum ${fmtDate(frist)}.\n\n${gruss}`);
+    await merken();
+  });
+  $('#print').addEventListener('click', async () => { printPage(titel()); await merken(); });
+  $('#nachricht').addEventListener('click', async () => {
+    const [eins, zwei, drei] = mahnText(inv, stufe, frist);
+    const a = inv.absender;
+    shareText([mahnTitel(stufe), '', 'Sehr geehrte Damen und Herren,', '', eins, zwei.replace('das unten genannte', 'folgendes'), '', `${a.kontoinhaber || a.inhaber}`, `IBAN ${a.iban}`, `Verwendungszweck: ${inv.nummer}`, '', drei, '', gruss].join('\n'), titel());
+    await merken();
   });
 });
 
@@ -1068,7 +1159,7 @@ route('/angebot/:id', async ({ id }) => {
   }));
   $('#del').addEventListener('click', async () => {
     if (!await frage('Angebot löschen?')) return;
-    await DB.del('angebote', a.id);
+    await inPapierkorb({ titel: `Angebot ${a.nummer}`, unter: a.empfaenger.name, eintraege: [{ store: 'angebote', item: a }] });
     go('#/angebote', true);
   });
 });

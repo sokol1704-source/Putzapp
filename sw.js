@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei Änderungen an den Dateien die Versionsnummer erhöhen.
-const CACHE = 'toths-v88';
+const CACHE = 'toths-v89';
 const FILES = [
   './',
   'index.html',
@@ -11,6 +11,8 @@ const FILES = [
   'js/core.js',
   'js/icons.js',
   'js/service.js',
+  'js/papierkorb.js',
+  'js/v-schluessel.js',
   'js/v-finanzen.js',
   'js/v-extras.js',
   'js/v-material.js',

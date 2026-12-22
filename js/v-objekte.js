@@ -208,14 +208,13 @@ async function objectForm(o, q) {
   $('#del')?.addEventListener('click', async () => {
     const visits = await DB.by('visits', 'objektId', o.id);
     if (visits.some((v) => v.rechnungId)) return hinweis('Für dieses Haus gibt es abgerechnete Einsätze. Es kann nicht gelöscht werden – setze es stattdessen auf „nicht betreut“.');
-    if (!await frage(`„${objLabel(o)}“ mit ${visits.length} Einsätzen, Mängeln, Winterdienst und allen Fotos wirklich löschen?`)) return;
-    for (const v of visits) await deleteVisit(v);
-    for (const a of await DB.by('appointments', 'objektId', o.id)) await DB.del('appointments', a.id);
-    for (const store of ['maengel', 'winter']) {
-      for (const x of await DB.by(store, 'objektId', o.id)) { await deletePhotos(x.id); await DB.del(store, x.id); }
+    const nochDa = schluesselZahl((await DB.by('schluessel', 'objektId', o.id)).filter(beiDir));
+    if (!await frage(`„${objLabel(o)}“ löschen?`, { text: `${nochDa ? `Du hast noch ${schluesselText(nochDa)} für dieses Haus.\n` : ''}${visits.length} Einsätze, Mängel, Winterdienst, Schlüssel und alle Fotos kommen mit in den Papierkorb.`, gefahr: true, ja: 'Löschen' })) return;
+    const eintraege = [{ store: 'objects', item: await DB.get('objects', o.id) }];
+    for (const store of ['visits', 'appointments', 'maengel', 'winter', 'schluessel']) {
+      for (const item of await DB.by(store, 'objektId', o.id)) eintraege.push({ store, item });
     }
-    await DB.del('objects', o.id);
-    toast('Haus gelöscht');
+    await inPapierkorb({ titel: objLabel(o), unter: `Haus mit ${visits.length} Einsätzen`, eintraege, fotos: await fotoIds(...eintraege.map((e) => e.item.id)) });
     go('#/objekte', true);
   });
 }
@@ -239,6 +238,8 @@ route('/objekt/:id', async ({ id }) => {
 
   const naechste = plan[0];
   const letzte = visits[0];
+  const schluesselAlle = await DB.by('schluessel', 'objektId', id);
+  const schluesselDa = schluesselZahl(schluesselAlle.filter(beiDir));
   const seit = letzte ? daysBetween(letzte.datum, today()) : null;
   const zeile = (ic, farbe, titel, unter, href = '', extern = false) => `<${href ? `a href="${href}"${extern ? ' target="_blank" rel="noopener"' : ''}` : 'div'} class="info-zeile"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${href ? '<span class="muted">›</span>' : ''}</${href ? 'a' : 'div'}>`;
   const laeuft = S.timer?.objektId === id;
@@ -269,6 +270,7 @@ route('/objekt/:id', async ({ id }) => {
       ${addr ? zeile('navigation', 'c-blau', esc(addr), 'Navigation starten', mapsUrl(addr), true) : ''}
       ${zeile('users', 'c-lila', esc(k?.name || 'Auftraggeber fehlt'), k?.ansprechpartner ? esc(k.ansprechpartner) : 'Auftraggeber', `#/kunde/${o.kundeId}`)}
       ${o.zugang ? zeile('key', 'c-gold', esc(o.zugang), 'Zugang') : ''}
+      ${zeile('key', 'c-orange', schluesselDa ? `${schluesselText(schluesselDa)} bei dir` : 'Schlüssel eintragen', schluesselDa ? 'Schlüssel und Protokoll' : 'Anzahl, Nummer und Ablageort', schluesselAlle.length ? `#/schluessel?objekt=${id}` : `#/schluessel/neu?objekt=${id}`)}
       ${o.vorOrtName || o.vorOrtTelefon ? zeile('phone', 'c-gruen', esc(o.vorOrtName || 'Ansprechpartner'), o.vorOrtTelefon ? esc(o.vorOrtTelefon) : 'vor Ort', o.vorOrtTelefon ? `tel:${esc(o.vorOrtTelefon.replace(/\s/g, ''))}` : '') : ''}
       <div class="row gap small mt">
         ${facts.map((x) => `<span class="badge soft">${x}</span>`).join('')}
@@ -493,7 +495,7 @@ function customerForm(c) {
     if (invoices.length) return hinweis('Dieser Auftraggeber hat Rechnungen und kann nicht gelöscht werden (Aufbewahrungspflicht).');
     if (objs.length) return hinweis('Bitte zuerst die Häuser dieses Auftraggebers löschen oder einem anderen Auftraggeber zuordnen.');
     if (!await frage(`„${c.name}“ wirklich löschen?`)) return;
-    await DB.del('customers', c.id);
+    await inPapierkorb({ titel: c.name, unter: 'Auftraggeber', eintraege: [{ store: 'customers', item: c }] });
     go('#/kunden', true);
   });
 }
@@ -622,7 +624,7 @@ async function akquiseForm(a) {
   });
   $('#del')?.addEventListener('click', async () => {
     if (!await frage(`„${a.name}“ löschen?`)) return;
-    await DB.del('akquise', a.id);
+    await inPapierkorb({ titel: a.name, unter: 'Akquise', eintraege: [{ store: 'akquise', item: a }] });
     go('#/akquise', true);
   });
 }

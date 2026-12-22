@@ -36,12 +36,21 @@ const hoursBetween = (von, bis) => {
 const seasonOf = (datum) => { const [y, m] = datum.split('-').map(Number); const start = m >= 7 ? y : y - 1; return `${start}/${String(start + 1).slice(2)}`; };
 const isWinter = () => { const m = new Date().getMonth() + 1; return m >= 11 || m <= 3; };
 
-function toast(msg) {
+// Kurzer Hinweis unten. Mit { knopf, fn } kommt ein Knopf dazu, z. B. „Rückgängig“.
+function toast(msg, { knopf, fn } = {}) {
   const t = $('#toast');
   t.textContent = msg;
+  t.classList.toggle('mit-knopf', !!knopf);
+  if (knopf) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = knopf;
+    b.addEventListener('click', () => { t.classList.remove('show'); fn(); }, { once: true });
+    t.append(b);
+  }
   t.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+  toast.timer = setTimeout(() => t.classList.remove('show'), knopf ? 7000 : 2600);
 }
 
 function go(hash, replace = false) {
@@ -240,10 +249,6 @@ async function savePhotos(ownerId, pending) {
   for (const p of pending) {
     await DB.put('photos', { id: p.id, visitId: ownerId, typ: p.typ, blob: p.blob, erstellt: new Date().toISOString() });
   }
-}
-
-async function deletePhotos(ownerId) {
-  for (const p of await DB.by('photos', 'visitId', ownerId)) await DB.del('photos', p.id);
 }
 
 const photoFiles = (photos, prefix) => photos.map((p, i) => ({ blob: p.blob, name: `${prefix}_${p.typ}_${i + 1}.jpg` }));
@@ -917,8 +922,8 @@ function photoEditor(el, existing, pending, groups = [['vorher', 'Vorher'], ['na
     const img = e.target.closest('[data-view]');
     if (img) return lightbox(img.src);
     const ex = e.target.closest('[data-ex]');
-    if (ex && await frage('Foto endgültig löschen?')) {
-      await DB.del('photos', ex.dataset.ex);
+    if (ex && await frage('Foto löschen?')) {
+      await fotoLoeschen(await DB.get('photos', ex.dataset.ex));
       existing.splice(existing.findIndex((p) => p.id === ex.dataset.ex), 1);
       draw();
     }

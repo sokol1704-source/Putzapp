@@ -321,3 +321,14 @@ section.jetzt.ueber .jetzt-oben { color: #ffd5db; }
 .zahlung-sheet input { width: 100%; margin-top: 6px; }
 .zahlung-sheet input[name=betrag] { min-height: 72px !important; font-size: 30px !important; font-weight: 800 !important; letter-spacing: -.03em; }
 .zahlung-rest { min-height: 1.5em; margin: 12px 2px 4px; }
+
+/* ---------- Papierkorb, Schlüssel, Mahnung ---------- */
+.toast.mit-knopf { display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 20px; pointer-events: none; }
+.toast.mit-knopf.show { pointer-events: auto; }
+.toast { width: max-content; max-width: calc(100vw - 32px); }
+.toast button { flex: none; min-height: 48px; padding: 0 16px; border: 0; border-radius: 15px; font: inherit; font-weight: 800; color: var(--auf-sonne); background: var(--sonne); }
+.schluessel-haus .info-zeile.erledigt { opacity: .7; }
+.schluessel-anzahl { min-width: 44px; text-align: center; font-size: 22px !important; }
+.mahn-liste { margin-top: 14px; }
+.seg button { flex: 1; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.seg + .card { margin-top: 12px; }

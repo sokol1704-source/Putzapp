@@ -195,6 +195,7 @@ route('/mehr', async () => {
   const angeboteOffen = data.angebote.filter((a) => a.status === 'offen').length;
   const unbilled = data.visits.filter((v) => !v.rechnungId).length;
   const material = await DB.all('material');
+  const papierkorb = (await DB.all('papierkorb')).length;
   const overdue = data.invoices.filter((i) => i.status === 'offen' && i.faellig < t).length;
   const monat = t.slice(0, 7);
   const einnahmen = summeIn(zufluesse(data.invoices), monat);
@@ -228,6 +229,8 @@ route('/mehr', async () => {
       ${menueZeile('#/fotos', 'camera', 'c-lila', 'Fotos', 'Alle Fotos nach Haus und Monat')}
       ${menueZeile('#/nachweise', 'clipboard', 'c-gold', 'Nachweise', 'Leistungsnachweise für Auftraggeber')}
       ${menueZeile('#/preise', 'trendUp', 'c-orange', 'Preisanpassung', 'Preise erhöhen und Briefe schreiben')}
+      ${menueZeile('#/schluessel', 'key', 'c-gold', 'Schlüsselliste', 'Welche Schlüssel du hast und wo sie liegen')}
+      ${menueZeile('#/papierkorb', 'trash', 'c-rot', 'Papierkorb', papierkorb ? `${papierkorb} ${papierkorb === 1 ? 'Eintrag' : 'Einträge'} zum Zurückholen` : 'Gelöschtes zurückholen')}
       ${menueZeile('#/einstellungen', 'settings', 'c-indigo', 'Einstellungen', 'Firmendaten, Sicherung, Version')}
     </div>
   `, { tab: 'mehr', back: false });

@@ -1,7 +1,7 @@
 // Kleiner Wrapper um IndexedDB. Alle Daten bleiben lokal auf dem Gerät.
 const DB = (() => {
   const NAME = 'toths-reinigung';
-  const VERSION = 5;
+  const VERSION = 6;
   // Tabelle → Indizes. Fotos gehören über "visitId" zu einem Einsatz, Mangel oder Winterdienst-Eintrag.
   const STORES = {
     customers: [],
@@ -19,6 +19,8 @@ const DB = (() => {
     unterschriften: [],
     material: [],
     akquise: [],
+    papierkorb: [],
+    schluessel: ['objektId'],
   };
   let dbPromise;
 

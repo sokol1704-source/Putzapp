@@ -148,8 +148,7 @@ async function ausgabeForm(a) {
   });
   $('#del')?.addEventListener('click', async () => {
     if (!await frage('Ausgabe inkl. Beleg löschen?')) return;
-    await deletePhotos(a.id);
-    await DB.del('ausgaben', a.id);
+    await inPapierkorb({ titel: 'Ausgabe', unter: `${a.beschreibung || a.kategorie} · ${money(a.betrag)}`, eintraege: [{ store: 'ausgaben', item: a }], fotos: await fotoIds(a.id) });
     go('#/ausgaben', true);
   });
 }
@@ -244,7 +243,7 @@ async function fahrtForm(f, q) {
     toast(`🚗 ${fmtNum(f.km)} km eingetragen`);
     go('#/fahrten', true);
   });
-  $('#del')?.addEventListener('click', async () => { if (await frage('Fahrt löschen?')) { await DB.del('fahrten', f.id); go('#/fahrten', true); } });
+  $('#del')?.addEventListener('click', async () => { if (await frage('Fahrt löschen?')) { await inPapierkorb({ titel: 'Fahrt', unter: `${fmtDate(f.datum)} · ${fmtNum(f.km)} km`, eintraege: [{ store: 'fahrten', item: f }] }); go('#/fahrten', true); } });
 }
 
 /* ---------- Finanzen / EÜR ---------- */
