@@ -115,6 +115,28 @@ const BASE = process.env.APP_URL || 'http://localhost:8765/';
     pruefe('Offener Betrag = Summe der unbezahlten Raten', restBetrag({ raten: ratenPlan(1200, 12, '2030-02-01').map((r, i) => ({ ...r, bezahltAm: i < 3 ? 'x' : null })) }), 900);
     for (const s of DB.stores) await DB.clear(s);
 
+    /* Teilzahlungen */
+    const tz = { nummer: 'RE-2030-020', status: 'offen', datum: '2030-11-01', faellig: '2030-11-15', summe: 25000, kunde: { name: 'T' }, zahlungen: [{ datum: '2031-01-04', betrag: 5000 }, { datum: '2030-12-01', betrag: 10000 }] };
+    Object.assign(tz, zahlungsStand(tz));
+    pruefe('Teilzahlungen: Rest bleibt offen', [tz.status, restBetrag(tz)], ['offen', 10000]);
+    pruefe('Teilzahlungen: zählen im Jahr ihres Eingangs', [summeIn(zufluesse([tz]), '2030'), summeIn(zufluesse([tz]), '2031')], [10000, 5000]);
+    tz.zahlungen.push({ datum: '2031-02-01', betrag: 10000 });
+    Object.assign(tz, zahlungsStand(tz));
+    pruefe('Teilzahlungen: letzte Zahlung macht die Rechnung bezahlt', [tz.status, tz.bezahltAm, restBetrag(tz)], ['bezahlt', '2031-02-01', 0]);
+    pruefe('Teilzahlungen: Summe der Einnahmen = Rechnungsbetrag', zufluesse([tz]).reduce((s, z) => s + z.betrag, 0), 25000);
+    pruefe('Rechnung ohne Teilzahlung zählt wie bisher', zufluesse([{ nummer: 'X', status: 'bezahlt', bezahltAm: '2030-05-01', datum: '2030-04-01', summe: 700 }]).map((z) => [z.datum, z.betrag, z.nummer]), [['2030-05-01', 700, 'X']]);
+
+    /* QR-Code zum Überweisen */
+    pruefe('IBAN-Prüfziffer', [ibanOk('DE02 1203 0000 0000 2020 51'), ibanOk('DE03120300000000202051'), ibanOk('')], [true, false, false]);
+    const konto = { inhaber: 'Jörg Müller', iban: 'DE02 1203 0000 0000 2020 51', bic: 'BYLADEM1001' };
+    pruefe('GiroCode-Inhalt', giroDaten(konto, 25050, 'Rechnung RE-2030-020'), 'BCD\n002\n1\nSCT\nBYLADEM1001\nJörg Müller\nDE02120300000000202051\nEUR250.50\n\n\nRechnung RE-2030-020');
+    pruefe('GiroCode: eigener Kontoinhaber geht vor', giroDaten({ ...konto, kontoinhaber: 'Pure Toth' }, 100, 'x').split('\n')[5], 'Pure Toth');
+    pruefe('GiroCode: kein Code bei falscher IBAN oder 0 €', [giroDaten({ ...konto, iban: 'DE03120300000000202051' }, 100, 'x'), giroDaten(konto, 0, 'x')], [null, null]);
+
+    /* Sicherung in Stücken */
+    const lang = 'ab😀c😀😀d';
+    pruefe('Sicherung: Stücke zerschneiden keine Emojis', [[...stuecke(lang, 3)].join(''), [...stuecke(lang, 3)].every((x) => x.isWellFormed())], [lang, true]);
+
     /* Gewinn pro Haus: Fahrtkosten aus dem Fahrtenbuch, Material nach Stunden */
     for (const s of DB.stores) await DB.clear(s);
     const j = String(new Date().getFullYear());

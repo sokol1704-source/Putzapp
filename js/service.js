@@ -42,6 +42,58 @@ async function autoBackup(force = false) {
   }
 }
 
+// Sicherung außerhalb vom Handy (z. B. Google Drive): Den Speicherort wählt man einmal im Android-Dateidialog,
+// danach wird dieselbe Datei täglich beim Öffnen der App (oder wöchentlich) überschrieben.
+const CLOUD_DATEI = 'PureToth-Sicherung.json';
+const cloudFaellig = () => S.cloud && (S.cloud.fehler || !S.cloud.letzte || daysBetween(S.cloud.letzte, today()) >= (S.cloud.woechentlich ? 7 : 1));
+// In Stücken schreiben, damit auch viele Fotos durchpassen. Emojis (zwei Zeichen) nicht zerschneiden.
+function* stuecke(text, laenge = 2000000) {
+  for (let i = 0; i < text.length;) {
+    let ende = Math.min(i + laenge, text.length);
+    const c = text.charCodeAt(ende - 1);
+    if (ende < text.length && c >= 0xd800 && c <= 0xdbff) ende--;
+    yield text.slice(i, ende);
+    i = ende;
+  }
+}
+let cloudLaeuft = null;
+function cloudSicherung(force = false) {
+  if (!NATIVE || !S.cloud) return Promise.resolve(false);
+  if (cloudLaeuft) return cloudLaeuft;
+  if (!force && !cloudFaellig()) return Promise.resolve(false);
+  cloudLaeuft = (async () => {
+    const tmp = { path: 'sicherung-cloud.json', directory: 'CACHE' };
+    try {
+      // Eine leere App darf die gute Sicherung niemals überschreiben
+      if (!(await DB.all('objects')).length) return false;
+      let erstes = true;
+      for (const data of stuecke(await buildBackupJson())) {
+        await native('Filesystem', erstes ? 'writeFile' : 'appendFile', { ...tmp, data, encoding: 'utf8' });
+        erstes = false;
+      }
+      const r = await native('Backup', 'write', { file: tmp.path });
+      S.cloud = { ...S.cloud, ort: r.place, lokal: r.local, letzte: today(), bytes: r.bytes, fehler: '' };
+      return true;
+    } catch (e) {
+      if (S.cloud) S.cloud = { ...S.cloud, fehler: e.message || 'Unbekannter Fehler' };
+      return false;
+    } finally {
+      native('Filesystem', 'deleteFile', tmp).catch(() => {});
+      await saveSettings();
+      cloudLaeuft = null;
+    }
+  })();
+  return cloudLaeuft;
+}
+// Nach dem Wiederherstellen auf einem neuen Handy gilt der alte Speicherort nicht mehr
+async function cloudAbgleichen() {
+  if (!NATIVE) return;
+  const r = await native('Backup', 'status', {}).catch(() => null);
+  if (!r) return;
+  if (!r.active && S.cloud) { S.cloud = null; await saveSettings(); }
+  if (r.active && !S.cloud) { S.cloud = { ort: r.place, lokal: r.local }; await saveSettings(); }
+}
+
 /* ---------- Wetter & Glätte (Open-Meteo, kostenlos, ohne Konto) ---------- */
 let weatherCache = null;
 

@@ -27,7 +27,8 @@ route('/', async () => {
     || data.winter.some((w) => data.omap[w.objektId]?.kundeId === c.id && !w.rechnungId && w.datum.startsWith(pm) && data.omap[w.objektId]?.winterAbrechnung === 'einsatz'));
 
   // Mit automatischer Sicherung (Android-App) reicht es, ab und zu eine Kopie in die Cloud zu legen
-  const backupDue = data.visits.length > 0 && (!S.letzteSicherung || daysBetween(S.letzteSicherung, t) > (S.letzteAutoSicherung ? 30 : 7));
+  const cloudOk = S.cloud && !S.cloud.fehler && !S.cloud.lokal;
+  const backupDue = data.visits.length > 0 && !cloudOk && !S.cloud?.fehler && (!S.letzteSicherung || daysBetween(S.letzteSicherung, t) > (S.letzteAutoSicherung ? 30 : 7));
   const ueberfaellig = data.invoices.filter((i) => i.status === 'offen' && i.faellig < t);
   const akquiseDue = (await DB.all('akquise')).filter(akquiseFaellig).length;
   const morgenPlan = plan.filter((p) => p.datum === addDays(t, 1) && p.objektId);
@@ -120,6 +121,7 @@ route('/', async () => {
     akquiseDue && ['🎯', `${akquiseDue} ${akquiseDue === 1 ? 'Interessent wartet' : 'Interessenten warten'} auf Nachfassen`, '#/akquise'],
     maengelAlt && ['⏰', `${maengelAlt} ${maengelAlt === 1 ? 'Mangel' : 'Mängel'} seit über ${NACHFASS_TAGE} Tagen offen`, '#/maengel'],
     angeboteAlt && ['✉️', `${angeboteAlt} ${angeboteAlt === 1 ? 'Angebot wartet' : 'Angebote warten'} auf Antwort`, '#/angebote'],
+    S.cloud?.fehler && ['💾', 'Sicherung hat nicht geklappt – bitte prüfen', '#/einstellungen'],
     backupDue && ['💾', 'Zeit für eine Datensicherung', '#/einstellungen'],
     !settingsComplete() && ['⚠️', 'Firmendaten fehlen für korrekte Rechnungen', '#/einstellungen'],
   ].filter(Boolean);

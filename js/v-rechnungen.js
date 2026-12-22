@@ -12,6 +12,7 @@ function invoiceCard(i, aktion = false) {
     <div class="grow">
     <div class="row between"><b>${esc(i.nummer)}</b><span class="badge ${overdue ? 'bad' : cls}">${overdue ? 'überfällig' : label}</span></div>
     <div class="row between small"><span class="muted">${esc(i.kunde.name)} · ${fmtDate(i.datum)}</span><b>${money(i.summe)}</b></div>
+    ${i.status === 'offen' && i.zahlungen?.length ? `<div class="small"><b>${money(erhalten(i))} erhalten</b> · noch ${money(restBetrag(i))} offen</div>` : ''}
     ${i.objekte?.length ? `<div class="muted small">🏢 ${esc(i.objekte.map((o) => o.name).join(', '))}</div>` : ''}
     ${aktion === true && i.status === 'offen' && !i.raten ? `<span class="mini-bezahlt" role="button" tabindex="0" data-bezahlt="${i.id}">✓ Als bezahlt markieren</span>` : ''}
     </div>
@@ -42,8 +43,68 @@ function ratenPlan(summe, n, ersteRate) {
     };
   });
 }
+// Teilzahlungen: inv.zahlungen = [{ datum, betrag }]. Ist alles da, gilt die Rechnung als bezahlt.
+const erhalten = (i) => (i.zahlungen || []).reduce((s, z) => s + z.betrag, 0);
+function zahlungsStand(inv) {
+  inv.zahlungen.sort((a, b) => a.datum.localeCompare(b.datum));
+  return restBetrag(inv) <= 0 ? { status: 'bezahlt', bezahltAm: inv.zahlungen[inv.zahlungen.length - 1].datum } : { status: 'offen', bezahltAm: null };
+}
+// Ganze Rechnung (oder den Rest nach Teilzahlungen) heute als bezahlt eintragen
+async function alsBezahlt(inv) {
+  if (inv.zahlungen?.length) {
+    inv.zahlungen.push({ datum: today(), betrag: restBetrag(inv) });
+    Object.assign(inv, zahlungsStand(inv), { status: 'bezahlt' });
+  } else Object.assign(inv, { status: 'bezahlt', bezahltAm: today() });
+  await DB.put('invoices', inv);
+  confetti();
+  vibrate([15, 60, 15]);
+  toast('🎉 Bezahlt – sehr gut!');
+}
+// Fenster „Zahlung eintragen“: Betrag und Tag des Geldeingangs
+function zahlungEintragen(inv) {
+  const rest = restBetrag(inv);
+  const huelle = document.createElement('div');
+  huelle.className = 'sheet-backdrop';
+  huelle.innerHTML = `<form class="sheet form zahlung-sheet" novalidate>
+    <div class="sheet-griff"></div>
+    <h3>Zahlung eintragen</h3>
+    <p class="muted">${esc(inv.nummer)} · noch offen <b>${money(rest)}</b></p>
+    <label>Erhaltener Betrag (€)<input name="betrag" inputmode="decimal" autocomplete="off" placeholder="${centsInput(rest).replace('.', ',')}"></label>
+    <label>Eingegangen am<input type="date" name="datum" value="${today()}" max="${today()}"></label>
+    <p class="small zahlung-rest" role="status"></p>
+    <div class="frage-knoepfe"><button class="btn ghost" type="button" data-zu>Abbrechen</button><button class="btn" type="submit">Eintragen</button></div>
+  </form>`;
+  const form = $('form', huelle);
+  const zu = () => { huelle.classList.add('closing'); setTimeout(() => huelle.remove(), 200); };
+  const betrag = () => { const t = form.betrag.value.trim(); return /^\d+([.,]\d{1,2})?$/.test(t) ? Math.round(parseFloat(t.replace(',', '.')) * 100) : 0; };
+  form.betrag.addEventListener('input', () => {
+    const b = betrag();
+    const el = $('.zahlung-rest', form);
+    el.classList.toggle('danger-text', b > rest);
+    el.textContent = !b ? '' : b > rest ? `Das sind ${money(b - rest)} mehr als offen.` : b === rest ? 'Damit ist die Rechnung ganz bezahlt.' : `Danach sind noch ${money(rest - b)} offen.`;
+  });
+  huelle.addEventListener('click', (e) => { if (e.target === huelle || e.target.closest('[data-zu]')) zu(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = betrag();
+    const datum = form.datum.value;
+    if (!b) return toast('Bitte einen Betrag eingeben, z. B. 100 oder 99,50');
+    if (b > rest) return toast(`Offen sind nur ${money(rest)}`);
+    if (!datum || datum > today()) return toast('Bitte den Tag des Geldeingangs wählen');
+    $('[type=submit]', form).disabled = true;
+    (inv.zahlungen ||= []).push({ datum, betrag: b });
+    Object.assign(inv, zahlungsStand(inv));
+    await DB.put('invoices', inv);
+    zu();
+    haptik('erfolg');
+    if (inv.status === 'bezahlt') { confetti(); toast('🎉 Rechnung ganz bezahlt'); } else toast(`✓ ${money(b)} eingetragen, noch ${money(restBetrag(inv))} offen`);
+    router();
+  });
+  document.body.appendChild(huelle);
+  setTimeout(() => form.betrag.focus({ preventScroll: true }), 350);
+}
 // Offener Betrag, und ob die Rechnung nach dem Zahlungsstand als bezahlt gilt
-const restBetrag = (i) => (i.raten ? i.raten.filter((r) => !r.bezahltAm).reduce((s, r) => s + r.betrag, 0) : i.summe);
+const restBetrag = (i) => (i.raten ? i.raten.filter((r) => !r.bezahltAm).reduce((s, r) => s + r.betrag, 0) : i.summe - erhalten(i));
 function ratenStand(inv) {
   const offen = inv.raten.filter((r) => !r.bezahltAm);
   if (!offen.length) return { status: 'bezahlt', bezahltAm: inv.raten.map((r) => r.bezahltAm).sort().pop(), faellig: inv.raten[inv.raten.length - 1].faellig };
@@ -115,12 +176,8 @@ route('/rechnungen', async (_, q) => {
     e.preventDefault();
     e.stopPropagation();
     const inv = await DB.get('invoices', knopf.dataset.bezahlt);
-    if (!inv || !await frage(`${inv.nummer} über ${money(inv.summe)} als bezahlt markieren?`)) return;
-    Object.assign(inv, { status: 'bezahlt', bezahltAm: today() });
-    await DB.put('invoices', inv);
-    confetti();
-    vibrate([15, 60, 15]);
-    toast('🎉 Bezahlt – sehr gut!');
+    if (!inv || !await frage(`${inv.nummer} über ${money(restBetrag(inv))} als bezahlt markieren?`)) return;
+    await alsBezahlt(inv);
     router();
   });
 });
@@ -423,6 +480,18 @@ function itemsTable(positionen, summe) {
     </table>`;
 }
 
+// Unter der Zahlungsbitte: bei Teilzahlungen der Stand, dazu der QR-Code über den offenen Betrag
+function zahlungsBlock(inv) {
+  if (inv.status !== 'offen') return '';
+  const rate = inv.raten?.find((r) => !r.bezahltAm);
+  const betrag = rate ? rate.betrag : restBetrag(inv);
+  const stand = inv.zahlungen?.length
+    ? `<p>Bereits erhalten: ${inv.zahlungen.map((z) => `${money(z.betrag)} am ${fmtDate(z.datum)}`).join(', ')}. <b>Noch offen: ${money(betrag)}</b></p>` : '';
+  const bild = S.giroCode === false ? '' : giroBild(giroDaten(inv.absender, betrag, `Rechnung ${inv.nummer}${rate ? ` Rate ${rate.nr}` : ''}`));
+  return `${stand}${bild ? `<div class="giro"><img src="${bild}" alt="QR-Code zum Überweisen">
+      <div><b>Einfach per Banking-App bezahlen</b><br>Code scannen, Betrag und Verwendungszweck sind schon ausgefüllt.<br>${rate ? `Rate ${rate.nr}, fällig am ${fmtDate(rate.faellig)}: ` : 'Betrag: '}<b>${money(betrag)}</b></div></div>` : ''}`;
+}
+
 function invoiceDoc(inv) {
   const a = inv.absender;
   const k = inv.kunde;
@@ -453,6 +522,7 @@ function invoiceDoc(inv) {
       ? `<p>Der Gesamtbetrag ist in ${inv.raten.length} Monatsraten zahlbar. Bitte überweisen Sie jede Rate zum genannten Termin unter Angabe der Rechnungsnummer auf das unten genannte Konto.</p>
         <table class="inv-items small-table"><thead><tr><th>Rate</th><th>Fällig am</th><th class="r">Betrag</th></tr></thead><tbody>${inv.raten.map((r) => `<tr><td>${r.nr}</td><td>${fmtDate(r.faellig)}</td><td class="r">${money(r.betrag)}</td></tr>`).join('')}</tbody></table>`
       : `<p>Bitte überweisen Sie den Gesamtbetrag ${inv.faellig > inv.datum ? `bis zum <b>${fmtDate(inv.faellig)}</b>` : '<b>sofort ohne Abzug</b>'} unter Angabe der Rechnungsnummer auf das unten genannte Konto.</p>`}
+    ${zahlungsBlock(inv)}
     ${inv.notiz ? `<p>${nl2br(inv.notiz)}</p>` : ''}
     <p>Mit freundlichen Grüßen<br>${esc(a.inhaber)}</p>
     ${docFooter(a)}
@@ -462,6 +532,7 @@ function invoiceDoc(inv) {
 route('/rechnung/:id', async ({ id }) => {
   const inv = await DB.get('invoices', id);
   if (!inv) return go('#/rechnungen', true);
+  await loadScript('js/vendor/qrcode.js').catch(() => {});
   const [label, cls] = STATUS[inv.status];
   const overdue = inv.status === 'offen' && inv.faellig < today();
   const bezahlteRaten = inv.raten ? inv.raten.filter((r) => r.bezahltAm).length : 0;
@@ -477,17 +548,20 @@ route('/rechnung/:id', async ({ id }) => {
         <b>${money(inv.summe)}</b>
         <span class="inv-frist">${frist}</span>
         ${inv.raten ? `<div class="bar mt"><div style="width:${(bezahlteRaten / inv.raten.length) * 100}%"></div></div><small>${bezahlteRaten} von ${inv.raten.length} Raten bezahlt · offen ${money(restBetrag(inv))}</small>` : ''}
+        ${inv.zahlungen?.length && st !== 'bezahlt' ? `<div class="bar mt"><div style="width:${(erhalten(inv) / inv.summe) * 100}%"></div></div><small>${money(erhalten(inv))} erhalten · offen ${money(restBetrag(inv))}</small>` : ''}
       </div>
     </div>
     <div class="card no-print">
       <div class="row between"><span>Status</span><span class="badge ${overdue ? 'bad' : cls}">${overdue ? `überfällig seit ${fmtDate(inv.faellig)}` : label}${inv.raten ? ` · ${bezahlteRaten} von ${inv.raten.length} Raten` : ''}${inv.bezahltAm && !inv.raten ? ` am ${fmtDate(inv.bezahltAm)}` : ''}</span></div>
       ${inv.raten ? `<div class="mt">${inv.raten.map((r) => `<div class="row between small mt"><span>Rate ${r.nr} · fällig ${fmtDate(r.faellig)} · <b>${money(r.betrag)}</b></span>
         <button class="btn small ${r.bezahltAm ? 'ghost' : ''}" data-rate="${r.nr}">${r.bezahltAm ? `✓ ${fmtDate(r.bezahltAm)} · rückgängig` : '✓ bezahlt'}</button></div>`).join('')}</div>` : ''}
+      ${inv.zahlungen?.length ? `<div class="zahlungen">${inv.zahlungen.map((z, n) => `<div class="info-zeile"><span class="liste-av c-gruen">${icon('euro')}</span><span class="grow"><b>${money(z.betrag)}</b><small>eingegangen am ${fmtDate(z.datum)}</small></span>
+        ${inv.status === 'storniert' ? '' : `<button class="icon-btn" type="button" data-zahlung-weg="${n}" aria-label="Zahlung entfernen">✕</button>`}</div>`).join('')}</div>` : ''}
       <div class="quick">
-        ${inv.raten ? '' : inv.status === 'offen' ? '<button class="btn gruen" id="paid">✓ Bezahlt</button>' : ''}
+        ${inv.raten ? '' : inv.status === 'offen' ? `<button class="btn gruen" id="paid">✓ ${inv.zahlungen?.length ? 'Rest bezahlt' : 'Bezahlt'}</button><button class="btn ghost" id="teil">${icon('euro')} Teilzahlung</button>` : ''}
         <button class="btn" id="sendPdf">📤 Als PDF senden</button>
         <button class="btn ghost" id="print">🖨️ Drucken</button>
-        ${inv.raten ? '' : inv.status === 'bezahlt' ? '<button class="btn ghost" id="unpaid">Wieder offen</button>' : ''}
+        ${inv.raten || inv.zahlungen?.length ? '' : inv.status === 'bezahlt' ? '<button class="btn ghost" id="unpaid">Wieder offen</button>' : ''}
         ${overdue ? `<button class="btn ghost" id="remind">${inv.mahnstufe ? `📨 ${inv.mahnstufe + 1}. Mahnung` : '⏰ Erinnerung'}</button>` : ''}
       </div>
       <p class="muted small">„Als PDF senden“ öffnet WhatsApp, E-Mail & Co. direkt mit der fertigen PDF.</p>
@@ -507,13 +581,18 @@ route('/rechnung/:id', async ({ id }) => {
     router();
   }));
   $('#paid')?.addEventListener('click', async () => {
-    Object.assign(inv, { status: 'bezahlt', bezahltAm: today() });
-    await DB.put('invoices', inv);
-    confetti();
-    vibrate([15, 60, 15]);
-    toast('🎉 Bezahlt – sehr gut!');
+    await alsBezahlt(inv);
     router();
   });
+  $('#teil')?.addEventListener('click', () => zahlungEintragen(inv));
+  document.querySelectorAll('[data-zahlung-weg]').forEach((btn) => btn.addEventListener('click', async () => {
+    const z = inv.zahlungen[Number(btn.dataset.zahlungWeg)];
+    if (!await frage(`Zahlung über ${money(z.betrag)} vom ${fmtDate(z.datum)} entfernen?`, { ja: 'Entfernen', gefahr: true })) return;
+    inv.zahlungen.splice(Number(btn.dataset.zahlungWeg), 1);
+    Object.assign(inv, inv.zahlungen.length ? zahlungsStand(inv) : { status: 'offen', bezahltAm: null });
+    await DB.put('invoices', inv);
+    router();
+  }));
   $('#unpaid')?.addEventListener('click', async () => {
     Object.assign(inv, { status: 'offen', bezahltAm: null });
     await DB.put('invoices', inv);
@@ -524,15 +603,16 @@ route('/rechnung/:id', async ({ id }) => {
     const frist = fmtDate(addDays(today(), 7));
     const anrede = `Sehr geehrte Damen und Herren${inv.kunde.ansprechpartner ? `, ${inv.kunde.ansprechpartner}` : ''},`;
     const konto = `${inv.absender.bank ? `${inv.absender.bank}, ` : ''}IBAN ${inv.absender.iban}`;
+    const teilText = restBetrag(inv) < inv.summe ? ` Davon sind noch ${money(restBetrag(inv))} offen.` : '';
     const text = stufe === 0
       ? [`Zahlungserinnerung – Rechnung ${inv.nummer}`, '', anrede, '',
-        `sicher ist es Ihrer Aufmerksamkeit entgangen: Die Rechnung ${inv.nummer} vom ${fmtDate(inv.datum)} über ${money(restBetrag(inv))} war am ${fmtDate(inv.faellig)} fällig.`,
-        'Bitte überweisen Sie den Betrag innerhalb der nächsten 7 Tage auf folgendes Konto:',
+        `sicher ist es Ihrer Aufmerksamkeit entgangen: Die Rechnung ${inv.nummer} vom ${fmtDate(inv.datum)} über ${money(inv.summe)} war am ${fmtDate(inv.faellig)} fällig.${teilText}`,
+        `Bitte überweisen Sie ${teilText ? 'den offenen Betrag' : 'den Betrag'} innerhalb der nächsten 7 Tage auf folgendes Konto:`,
         konto, `Verwendungszweck: ${inv.nummer}`, '',
         'Sollte sich Ihre Zahlung mit dieser Erinnerung überschnitten haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.', '',
         'Mit freundlichen Grüßen', inv.absender.inhaber, inv.absender.firma].join('\n')
       : [`${stufe + 1}. Mahnung – Rechnung ${inv.nummer}`, '', anrede, '',
-        `trotz unserer bisherigen Erinnerung ist die Rechnung ${inv.nummer} vom ${fmtDate(inv.datum)} über ${money(restBetrag(inv))} (fällig seit ${fmtDate(inv.faellig)}) noch nicht bei uns eingegangen.`,
+        `trotz unserer bisherigen Erinnerung ist die Rechnung ${inv.nummer} vom ${fmtDate(inv.datum)} über ${money(inv.summe)} (fällig seit ${fmtDate(inv.faellig)}) noch nicht ${teilText ? 'vollständig ' : ''}bei uns eingegangen.${teilText}`,
         `Wir bitten Sie, den Betrag bis spätestens ${frist} auf folgendes Konto zu überweisen:`,
         konto, `Verwendungszweck: ${inv.nummer}`, '',
         'Bei Fragen zur Rechnung melden Sie sich bitte umgehend bei mir.', '',
@@ -545,7 +625,7 @@ route('/rechnung/:id', async ({ id }) => {
     router();
   });
   $('#storno')?.addEventListener('click', async () => {
-    if (!await frage(`Rechnung ${inv.nummer} stornieren? Die Nummer bleibt vergeben, die Einsätze können neu abgerechnet werden.`)) return;
+    if (!await frage(`Rechnung ${inv.nummer} stornieren? Die Nummer bleibt vergeben, die Einsätze können neu abgerechnet werden.${erhalten(inv) ? ` Die erhaltenen ${money(erhalten(inv))} zählen dann nicht mehr als Einnahme. Storniere nur, wenn du das Geld zurückzahlst.` : ''}`)) return;
     inv.status = 'storniert';
     inv.storniertAm = today();
     await DB.put('invoices', inv);

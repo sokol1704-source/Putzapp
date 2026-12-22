@@ -110,7 +110,7 @@ function insights(a) {
     out.push(['⚖️', `${Math.round((shares[0] / a.umsatz) * 100)} % deiner Einnahmen kommen von <b>${esc(kundeName(a.data.kmap, kid))}</b>. Ein, zwei weitere Auftraggeber machen dich unabhängiger.`]);
   }
   const overdue = a.data.invoices.filter((i) => i.status === 'offen' && i.faellig < today());
-  if (overdue.length) out.push(['⏰', `${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} über ${money(overdue.reduce((s, i) => s + i.summe, 0))} sind überfällig – <a href="#/rechnungen?filter=offen">jetzt erinnern</a>.`]);
+  if (overdue.length) out.push(['⏰', `${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} über ${money(overdue.reduce((s, i) => s + restBetrag(i), 0))} sind überfällig – <a href="#/rechnungen?filter=offen">jetzt erinnern</a>.`]);
   const winterUmsatz = a.data.invoices.filter((i) => i.status !== 'storniert' && yearOf(i.datum) === a.jahr)
     .flatMap((i) => i.positionen).filter((p) => p.winterIds?.length).reduce((s, p) => s + (p.betrag || 0), 0);
   if (winterUmsatz) out.push(['❄️', `Der Winterdienst hat ${money(winterUmsatz)} eingebracht.`]);

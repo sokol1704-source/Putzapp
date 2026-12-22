@@ -336,10 +336,10 @@ window.addEventListener('scroll', () => document.body.classList.toggle('gescroll
   if (S.timer) zeigeTimerBenachrichtigung(S.timer.objektId);
   sperrenWennNoetig(true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sperrenWennNoetig(); });
-  autoBackup();
+  autoBackup().then(cloudAbgleichen).then(() => cloudSicherung());
   setupNotificationActions();
   scheduleNotifications();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleNotifications(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { scheduleNotifications(); cloudSicherung(); } });
   navigator.storage?.persist?.();
   if (!NATIVE && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

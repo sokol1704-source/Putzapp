@@ -36,6 +36,8 @@ route('/einstellungen', async () => {
         ${unter('Bankverbindung')}
         ${field('bank', 'Bank')}
         <div class="grid2">${field('iban', 'IBAN')}${field('bic', 'BIC')}</div>
+        <label>Kontoinhaber, genau wie bei der Bank<input name="kontoinhaber" value="${esc(S.kontoinhaber || '')}" placeholder="${esc(S.inhaber || '')}"></label>
+        <label class="check"><input type="checkbox" name="giroCode" ${S.giroCode !== false ? 'checked' : ''}> QR-Code zum Überweisen auf Rechnungen</label>
         ${unter('Rechnungen & neue Häuser')}
         <div class="grid2">
           <label>Standard-Abrechnung
@@ -71,10 +73,21 @@ route('/einstellungen', async () => {
     `)}
 
     ${gruppe('💾 Datensicherung', `
-      <p class="small">Alle Daten und Fotos liegen <b>nur auf diesem Handy</b>. Erstelle regelmäßig eine Sicherung und speichere sie z. B. in Google Drive – Rechnungen musst du 10 Jahre aufbewahren.</p>
-      ${NATIVE ? `<label class="check"><input type="checkbox" id="autoBk" ${S.autoSicherung !== false ? 'checked' : ''}> Jede Woche automatisch sichern</label>
+      ${NATIVE ? (S.cloud ? `<div class="info-zeile"><span class="liste-av c-${S.cloud.fehler || S.cloud.lokal ? 'rot' : 'gruen'}">${icon(S.cloud.fehler || S.cloud.lokal ? 'alertCircle' : 'cloud')}</span>
+          <span class="grow"><b>${esc(S.cloud.ort || 'Speicherort gewählt')}</b><small>${S.cloud.letzte ? `Zuletzt ${esc(whenLabel(S.cloud.letzte))}${S.cloud.bytes ? ` · ${fmtNum(Math.max(0.1, Math.round(S.cloud.bytes / 104857.6) / 10))} MB` : ''}` : 'Noch nicht gesichert'}</small></span></div>
+        ${S.cloud.fehler ? `<p class="small danger-text">${esc(S.cloud.fehler)}</p>` : ''}
+        ${S.cloud.lokal ? '<p class="small danger-text">Dieser Ort liegt auf dem Handy. Geht das Handy verloren, ist auch die Sicherung weg. Wähle besser Google Drive.</p>' : ''}
+        <label>Automatisch sichern<select id="cloudTakt"><option value="">jeden Tag beim Öffnen der App</option><option value="1" ${S.cloud.woechentlich ? 'selected' : ''}>jede Woche</option></select></label>
+        <div class="quick"><button class="btn" type="button" id="cloudJetzt">${icon('cloud')} Jetzt sichern</button><button class="btn ghost" type="button" id="cloudWahl">Ort ändern</button></div>
+        <button class="btn ghost small mt" type="button" id="cloudAus">Ausschalten</button>`
+      : `<p class="small">Alle Daten und Fotos liegen <b>nur auf diesem Handy</b>. Wähle einmal einen Ort in Google Drive, danach sichert die App dort jeden Tag von selbst.</p>
+        <button class="btn block" type="button" id="cloudWahl">${icon('cloud')} In Google Drive sichern</button>
+        <p class="muted small">Im nächsten Fenster links oben auf das Menü ☰ tippen, „Drive“ wählen und dann „Speichern“.</p>`)
+      : '<p class="small">Alle Daten und Fotos liegen <b>nur auf diesem Gerät</b>. Erstelle regelmäßig eine Sicherung und speichere sie z. B. in Google Drive. Rechnungen musst du aufbewahren.</p>'}
+      ${unter('Zusätzlich')}
+      ${NATIVE ? `<label class="check"><input type="checkbox" id="autoBk" ${S.autoSicherung !== false ? 'checked' : ''}> Jede Woche auch auf dem Handy sichern</label>
       <p class="muted small">${S.letzteAutoSicherung ? `Letzte automatische Sicherung: ${fmtDateLong(S.letzteAutoSicherung)} · ${esc(S.autoSicherungOrt || '')}` : 'Noch keine automatische Sicherung.'}${S.autoSicherungFehler ? ` <span class="danger-text">Fehler: ${esc(S.autoSicherungFehler)}</span>` : ''}</p>
-      <button class="btn ghost small" type="button" id="autoNow">Jetzt automatisch sichern</button>` : ''}
+      <button class="btn ghost small" type="button" id="autoNow">Jetzt auf dem Handy sichern</button>` : ''}
       <p class="muted small">Letzte Sicherung zum Teilen: ${S.letzteSicherung ? fmtDateLong(S.letzteSicherung) : 'noch nie'}${est ? ` · Speicher: ${(est.usage / 1048576).toFixed(1)} MB` : ''}${persisted ? ' · dauerhaft gespeichert ✓' : ''}</p>
       <div class="quick">
         <button class="btn" id="export">⬇️ Sicherung erstellen</button>
@@ -99,14 +112,15 @@ route('/einstellungen', async () => {
       <button class="btn danger block" type="button" id="factoryReset">Alles löschen und neu beginnen</button>
     `, { klasse: 'gefahr' })}
 
-    <p class="muted small center">PURE TOTH · Version 3.0</p>
+    <p class="muted small center">PURE TOTH · Version 3.1</p>
   `);
 
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    for (const key of ['firma', 'slogan', 'inhaber', 'strasse', 'plzOrt', 'telefon', 'email', 'steuernummer', 'bank', 'iban', 'bic', 'nrPrefix']) S[key] = fd.get(key).trim();
+    for (const key of ['firma', 'slogan', 'inhaber', 'strasse', 'plzOrt', 'telefon', 'email', 'steuernummer', 'bank', 'iban', 'bic', 'kontoinhaber', 'nrPrefix']) S[key] = fd.get(key).trim();
     S.iban = S.iban.toUpperCase();
+    S.giroCode = !!fd.get('giroCode');
     S.stundensatz = toCents(fd.get('stundensatz'));
     S.abrechnung = fd.get('abrechnung');
     S.monatspauschale = toCents(fd.get('monatspauschale'));
@@ -115,8 +129,33 @@ route('/einstellungen', async () => {
     S.steuerRuecklage = Math.min(100, Math.max(0, Number(fd.get('steuerRuecklage')) || 0));
     await saveSettings();
     toast('✓ Einstellungen gespeichert');
+    if (S.iban && !ibanOk(S.iban)) hinweis('Bitte die IBAN prüfen. Die Prüfziffer passt nicht, wahrscheinlich ist ein Zeichen falsch. Bis dahin erscheint kein QR-Code auf den Rechnungen.');
   });
   $('#export').addEventListener('click', exportBackup);
+  const cloudStart = async () => {
+    toast('Sicherung läuft…');
+    const ok = await cloudSicherung(true);
+    toast(ok ? `✓ Gesichert: ${S.cloud.ort}` : S.cloud?.fehler ? 'Sicherung fehlgeschlagen' : 'Noch keine Häuser angelegt, es gibt nichts zu sichern');
+    if (location.hash.startsWith('#/einstellungen')) router();
+  };
+  $('#cloudWahl')?.addEventListener('click', async () => {
+    try {
+      const r = await native('Backup', 'choose', { name: CLOUD_DATEI });
+      await cloudLaeuft; // läuft noch eine Sicherung an den alten Ort, erst abwarten
+      S.cloud = { ort: r.place, lokal: r.local, woechentlich: S.cloud?.woechentlich || false };
+      await saveSettings();
+      await cloudStart();
+    } catch (e) { if (!isCancel(e)) hinweis(e.message); }
+  });
+  $('#cloudJetzt')?.addEventListener('click', cloudStart);
+  $('#cloudTakt')?.addEventListener('change', async (e) => { S.cloud.woechentlich = !!e.target.value; await saveSettings(); toast('✓ Gespeichert'); });
+  $('#cloudAus')?.addEventListener('click', async () => {
+    if (!await frage('Automatische Sicherung ausschalten? Die vorhandene Datei bleibt erhalten.', { ja: 'Ausschalten' })) return;
+    await native('Backup', 'forget', {}).catch(() => {});
+    S.cloud = null;
+    await saveSettings();
+    router();
+  });
   $('#notif')?.addEventListener('change', async (e) => { S.benachrichtigungen = e.target.checked; await saveSettings(); scheduleNotifications(true); });
   $('#notifTime')?.addEventListener('change', async (e) => { S.erinnerungUhrzeit = e.target.value || '19:00'; await saveSettings(); scheduleNotifications(true); toast('✓ Gespeichert'); });
   $('#testNotif')?.addEventListener('click', testNotification);
@@ -146,6 +185,7 @@ route('/einstellungen', async () => {
 async function factoryReset() {
   if (!await frage('Alle Daten auf diesem Gerät löschen und die App auf Werkseinstellungen zurücksetzen?')) return;
   if ((await frage('Zur Bestätigung bitte LÖSCHEN eingeben', { eingabe: 'LÖSCHEN', ja: 'Endgültig löschen', gefahr: true })) !== 'LÖSCHEN') return toast('Nichts gelöscht');
+  if (NATIVE) await native('Backup', 'forget', {}).catch(() => {});
   for (const s of DB.stores) await DB.clear(s);
   toast('✓ Alles gelöscht – die App startet neu');
   location.hash = '#/';
@@ -225,14 +265,16 @@ async function importBackup(file) {
   try { data = JSON.parse(await file.text()); } catch { return hinweis('Die Datei ist keine gültige Sicherung.'); }
   if (data.app !== 'toths-reinigung') return hinweis('Die Datei ist keine Sicherung dieser App.');
   if (!await frage(`Sicherung vom ${new Date(data.exportiert).toLocaleString('de-DE')} wiederherstellen?\nAlle aktuellen Daten auf diesem Gerät werden ersetzt!`, { ja: 'Wiederherstellen', gefahr: true })) return;
+  // Erst alle Fotos umwandeln, dann löschen: Ist die Datei beschädigt, bleiben die jetzigen Daten erhalten
+  try {
+    for (const item of data.photos || []) item.blob = await (await fetch(item.blob)).blob();
+  } catch { return hinweis('Die Sicherung ist beschädigt. Deine jetzigen Daten sind unverändert.'); }
   for (const s of DB.stores) {
     await DB.clear(s);
-    for (const item of data[s] || []) {
-      if (s === 'photos') item.blob = await (await fetch(item.blob)).blob();
-      await DB.put(s, item);
-    }
+    for (const item of data[s] || []) await DB.put(s, item);
   }
   await loadSettings();
+  await cloudAbgleichen();
   await migrate();
   toast('Sicherung wiederhergestellt');
   go('#/', true);

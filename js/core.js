@@ -303,7 +303,7 @@ const NACHFASS_TAGE = 14;
 // Qualitätscheck am Einsatz: was nach der Reinigung geprüft werden kann
 const QUALITAET_PUNKTE = ['Treppenhaus gewischt', 'Geländer & Handläufe', 'Briefkästen', 'Hauseingang & Glastür', 'Fenster & Fensterbänke', 'Mülltonnenplatz sauber', 'Keller / Aufzug geprüft'];
 const settingsComplete = () => S.firma && S.inhaber && S.strasse && S.plzOrt && S.steuernummer;
-const absender = () => Object.fromEntries(['firma', 'slogan', 'inhaber', 'strasse', 'plzOrt', 'telefon', 'email', 'steuernummer', 'bank', 'iban', 'bic'].map((k) => [k, S[k]]));
+const absender = () => Object.fromEntries(['firma', 'slogan', 'inhaber', 'strasse', 'plzOrt', 'telefon', 'email', 'steuernummer', 'bank', 'iban', 'bic', 'kontoinhaber'].map((k) => [k, S[k]]));
 const UNITS = ['Monat', 'Std.', 'pauschal', 'Mal', 'Etage', 'Tonne', 'Einsatz', 'Stk.', 'Sack', 'km'];
 const unitPrice = (l) => `${money(l.preis)}${l.einheit === 'pauschal' ? ' pauschal' : `/${l.einheit}`}`;
 
@@ -334,6 +334,7 @@ const zyklusOf = (o) => o?.vertrag?.zyklus || 'monat';
 const monatlichAbgerechnet = (o) => zyklusOf(o) === 'monat';
 
 // Zahlungseingänge (Zufluss): bezahlte Rechnungen, bei Ratenzahlung jede bezahlte Rate einzeln.
+// Teilzahlungen zählen an dem Tag, an dem sie eingegangen sind.
 // Grundlage für EÜR und Kleinunternehmergrenze (§ 19 UStG rechnet nach vereinnahmten Entgelten).
 function zufluesse(invoices) {
   const out = [];
@@ -341,6 +342,9 @@ function zufluesse(invoices) {
     if (i.status === 'storniert') continue;
     if (i.raten) {
       for (const r of i.raten) if (r.bezahltAm) out.push({ datum: r.bezahltAm, betrag: r.betrag, nummer: `${i.nummer} Rate ${r.nr}`, kunde: i.kunde, inv: i });
+    } else if (i.zahlungen?.length) {
+      const n = i.zahlungen.length;
+      i.zahlungen.forEach((z, x) => out.push({ datum: z.datum, betrag: z.betrag, nummer: n === 1 && z.betrag === i.summe ? i.nummer : `${i.nummer} Teilzahlung ${x + 1}`, kunde: i.kunde, inv: i }));
     } else if (i.status === 'bezahlt') {
       out.push({ datum: i.bezahltAm || i.datum, betrag: i.summe, nummer: i.nummer, kunde: i.kunde, inv: i });
     }
@@ -947,6 +951,33 @@ function docHeader(a = absender()) {
     <div class="inv-accent"></div>`;
 }
 
+/* ---------- QR-Code zum Überweisen (GiroCode, Norm EPC069-12) ---------- */
+function ibanOk(iban) {
+  const s = String(iban || '').replace(/\s/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s) || (s.startsWith('DE') && s.length !== 22)) return false;
+  let rest = 0;
+  for (const c of s.slice(4) + s.slice(0, 4)) for (const d of String(parseInt(c, 36))) rest = (rest * 10 + Number(d)) % 97;
+  return rest === 1;
+}
+// Inhalt des Codes, oder null wenn Angaben fehlen. betrag in Cent.
+function giroDaten(a, betrag, zweck) {
+  const eine = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const name = eine(a.kontoinhaber || a.inhaber || a.firma, 70);
+  if (!name || !ibanOk(a.iban) || !(betrag >= 1 && betrag <= 99999999999)) return null;
+  const bic = String(a.bic || '').replace(/\s/g, '').toUpperCase();
+  return ['BCD', '002', '1', 'SCT', /^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(bic) ? bic : '', name,
+    a.iban.replace(/\s/g, '').toUpperCase(), `EUR${(betrag / 100).toFixed(2)}`, '', '', eine(zweck, 140)].join('\n');
+}
+// Fertiges Bild als Data-URL. Vorher muss js/vendor/qrcode.js geladen sein.
+function giroBild(daten) {
+  if (!daten || !window.qrcode) return '';
+  const qr = window.qrcode(0, 'M');
+  // Umlaute als UTF-8-Bytes übergeben
+  qr.addData(String.fromCharCode(...new TextEncoder().encode(daten)), 'Byte');
+  qr.make();
+  return qr.createDataURL(6, 0);
+}
+
 function docFooter(a = absender()) {
   return `<footer class="inv-foot">
       <div>${esc(a.firma)}<br>Inh. ${esc(a.inhaber)}<br>${esc(a.strasse)}, ${esc(a.plzOrt)}</div>
@@ -998,7 +1029,7 @@ async function docToPdf(docEl) {
   try {
     await Promise.all([...clone.querySelectorAll('img')].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
     const top = clone.getBoundingClientRect().top;
-    const blockRects = [...clone.querySelectorAll('p, li, h2, h3, tr, figure, .sign-row, .parties, .inv-row, .inv-head, .inv-foot, .aushang-dates, .aushang-contact')]
+    const blockRects = [...clone.querySelectorAll('p, li, h2, h3, tr, figure, .giro, .sign-row, .parties, .inv-row, .inv-head, .inv-foot, .aushang-dates, .aushang-contact')]
       .map((el) => { const r = el.getBoundingClientRect(); return [r.top - top, r.bottom - top]; });
     const headRects = [...clone.querySelectorAll('h2, h3')].map((el) => { const r = el.getBoundingClientRect(); return [r.top - top, r.bottom - top]; });
     const canvas = await window.html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', logging: false });
