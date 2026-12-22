@@ -4,7 +4,7 @@
   "webDir": "www",
   "android": {
     "allowMixedContent": false,
-    "zoomEnabled": true
+    "zoomEnabled": false
   },
   "plugins": {
     "LocalNotifications": {

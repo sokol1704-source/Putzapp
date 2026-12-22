@@ -172,7 +172,7 @@ async function objectForm(o, q) {
     let kundeId = fd.get('kundeId');
     if (kundeId === '__neu') {
       const name = fd.get('neuerKunde').trim();
-      if (!name) return alert('Bitte den Namen des neuen Auftraggebers eintragen.');
+      if (!name) return hinweis('Bitte den Namen des neuen Auftraggebers eintragen.');
       kundeId = (await DB.put('customers', { name, ansprechpartner: '', strasse: '', plzOrt: '', telefon: '', email: '', privat: false, notizen: '' })).id;
     }
     Object.assign(o, {
@@ -207,8 +207,8 @@ async function objectForm(o, q) {
 
   $('#del')?.addEventListener('click', async () => {
     const visits = await DB.by('visits', 'objektId', o.id);
-    if (visits.some((v) => v.rechnungId)) return alert('Für dieses Haus gibt es abgerechnete Einsätze. Es kann nicht gelöscht werden – setze es stattdessen auf „nicht betreut“.');
-    if (!confirm(`„${objLabel(o)}“ mit ${visits.length} Einsätzen, Mängeln, Winterdienst und allen Fotos wirklich löschen?`)) return;
+    if (visits.some((v) => v.rechnungId)) return hinweis('Für dieses Haus gibt es abgerechnete Einsätze. Es kann nicht gelöscht werden – setze es stattdessen auf „nicht betreut“.');
+    if (!await frage(`„${objLabel(o)}“ mit ${visits.length} Einsätzen, Mängeln, Winterdienst und allen Fotos wirklich löschen?`)) return;
     for (const v of visits) await deleteVisit(v);
     for (const a of await DB.by('appointments', 'objektId', o.id)) await DB.del('appointments', a.id);
     for (const store of ['maengel', 'winter']) {
@@ -363,7 +363,7 @@ route('/objekt/:id/plan', async ({ id }, q) => {
   `);
 
   $('#create').addEventListener('click', async () => {
-    if (!confirm(`${entries.length} Termine bis ${fmtDate(end)} für ${objLabel(o)} eintragen?`)) return;
+    if (!await frage(`${entries.length} Termine bis ${fmtDate(end)} für ${objLabel(o)} eintragen?`)) return;
     for (const a of appts) if (a.ausPlan && !a.erledigt) await DB.del('appointments', a.id);
     let n = 0;
     for (const e of entries) {
@@ -473,9 +473,9 @@ function customerForm(c) {
   });
   $('#del')?.addEventListener('click', async () => {
     const [objs, invoices] = await Promise.all([DB.by('objects', 'kundeId', c.id), DB.by('invoices', 'kundeId', c.id)]);
-    if (invoices.length) return alert('Dieser Auftraggeber hat Rechnungen und kann nicht gelöscht werden (Aufbewahrungspflicht).');
-    if (objs.length) return alert('Bitte zuerst die Häuser dieses Auftraggebers löschen oder einem anderen Auftraggeber zuordnen.');
-    if (!confirm(`„${c.name}“ wirklich löschen?`)) return;
+    if (invoices.length) return hinweis('Dieser Auftraggeber hat Rechnungen und kann nicht gelöscht werden (Aufbewahrungspflicht).');
+    if (objs.length) return hinweis('Bitte zuerst die Häuser dieses Auftraggebers löschen oder einem anderen Auftraggeber zuordnen.');
+    if (!await frage(`„${c.name}“ wirklich löschen?`)) return;
     await DB.del('customers', c.id);
     go('#/kunden', true);
   });
@@ -596,7 +596,7 @@ async function akquiseForm(a) {
     go('#/akquise', true);
   });
   $('#gewonnen')?.addEventListener('click', async () => {
-    if (!confirm(`${a.name} als Auftraggeber übernehmen? Der Eintrag wird in die Auftraggeber verschoben.`)) return;
+    if (!await frage(`${a.name} als Auftraggeber übernehmen? Der Eintrag wird in die Auftraggeber verschoben.`)) return;
     const k = await DB.put('customers', { name: a.name, ansprechpartner: a.ansprechpartner || '', strasse: '', plzOrt: a.ort || '', telefon: a.telefon || '', email: a.email || '', privat: false, notizen: a.notiz || '' });
     Object.assign(a, { status: 'gewonnen', kundeId: k.id, letzterKontakt: today() });
     await DB.put('akquise', a);
@@ -604,7 +604,7 @@ async function akquiseForm(a) {
     go(`#/kunde/${k.id}`, true);
   });
   $('#del')?.addEventListener('click', async () => {
-    if (!confirm(`„${a.name}“ löschen?`)) return;
+    if (!await frage(`„${a.name}“ löschen?`)) return;
     await DB.del('akquise', a.id);
     go('#/akquise', true);
   });

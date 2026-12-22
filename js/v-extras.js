@@ -227,7 +227,7 @@ route('/preise', async () => {
     e.preventDefault();
     const ids = new FormData(f).getAll('obj');
     if (!ids.length) return;
-    if (!confirm(`Neue Preise für ${ids.length} ${ids.length === 1 ? 'Haus' : 'Häuser'} ab ${fmtDate(f.ab.value)} ankündigen?`)) return;
+    if (!await frage(`Neue Preise für ${ids.length} ${ids.length === 1 ? 'Haus' : 'Häuser'} ab ${fmtDate(f.ab.value)} ankündigen?`)) return;
     for (const id of ids) {
       const o = data.omap[id];
       o.neuerPreis = { ab: f.ab.value, betrag: toCents($(`.neu[data-o="${id}"]`).value), alt: o.monatspauschale };

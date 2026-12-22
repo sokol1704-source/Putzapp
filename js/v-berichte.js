@@ -92,7 +92,7 @@ route('/objekt/:id/nachweis', async ({ id }, q) => {
     toast('✍️ Unterschrift gespeichert');
     router();
   });
-  $('#unsign')?.addEventListener('click', async () => { if (confirm('Unterschrift entfernen?')) { await DB.del('unterschriften', sigKey); router(); } });
+  $('#unsign')?.addEventListener('click', async () => { if (await frage('Unterschrift entfernen?')) { await DB.del('unterschriften', sigKey); router(); } });
 });
 
 /* ---------- Aushang fürs Treppenhaus ---------- */
@@ -256,7 +256,7 @@ route('/mangel/:id', async ({ id }) => {
   $('#done')?.addEventListener('click', async () => { m.status = 'erledigt'; m.erledigtAm = today(); await DB.put('maengel', m); vibrate(15); toast('✓ Als behoben markiert'); router(); });
   $('#reopen')?.addEventListener('click', async () => { m.status = 'offen'; await DB.put('maengel', m); router(); });
   $('#del').addEventListener('click', async () => {
-    if (!confirm('Mangel inkl. Fotos löschen?')) return;
+    if (!await frage('Mangel inkl. Fotos löschen?')) return;
     await deletePhotos(id);
     await DB.del('maengel', id);
     go('#/maengel', true);
@@ -458,7 +458,7 @@ route('/winter/:id', async ({ id }) => {
   `);
   onView('click', (e) => { const img = e.target.closest('[data-view]'); if (img) lightbox(img.src); });
   $('#del')?.addEventListener('click', async () => {
-    if (!confirm('Eintrag löschen?')) return;
+    if (!await frage('Eintrag löschen?')) return;
     await deletePhotos(id);
     await DB.del('winter', id);
     go('#/winter', true);

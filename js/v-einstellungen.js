@@ -84,6 +84,7 @@ route('/einstellungen', async () => {
 
     ${gruppe('📷 Fotos', `
       <label class="check"><input type="checkbox" id="fotoStempel" ${S.fotoStempel !== false ? 'checked' : ''}> Datum, Uhrzeit und Haus ins Foto schreiben</label>
+      <label class="check"><input type="checkbox" id="vibration" ${S.vibration !== false ? 'checked' : ''}> Beim Tippen leicht vibrieren</label>
       <p class="muted small">Gilt für Fotos bei Einsätzen, Mängeln und Winterdienst. Gut als Nachweis gegenüber Hausverwaltungen.</p>
     `)}
 
@@ -98,7 +99,7 @@ route('/einstellungen', async () => {
       <button class="btn danger block" type="button" id="factoryReset">Alles löschen und neu beginnen</button>
     `, { klasse: 'gefahr' })}
 
-    <p class="muted small center">PURE TOTH · Version 2.78</p>
+    <p class="muted small center">PURE TOTH · Version 2.79</p>
   `);
 
   $('#f').addEventListener('submit', async (e) => {
@@ -138,12 +139,13 @@ route('/einstellungen', async () => {
   $('#import').addEventListener('change', (e) => e.target.files[0] && importBackup(e.target.files[0]));
   $('#factoryReset').addEventListener('click', factoryReset);
   $('#fotoStempel')?.addEventListener('change', async (e) => { S.fotoStempel = e.target.checked; await saveSettings(); });
+  $('#vibration')?.addEventListener('change', async (e) => { S.vibration = e.target.checked; await saveSettings(); haptik('mittel'); });
   $('#appSperre')?.addEventListener('change', async (e) => { S.appSperre = e.target.checked; await saveSettings(); toast(S.appSperre ? '🔒 Sperre aktiv' : 'Sperre aus'); });
 });
 
 async function factoryReset() {
-  if (!confirm('Alle Daten auf diesem Gerät löschen und die App auf Werkseinstellungen zurücksetzen?')) return;
-  if (prompt('Zur Bestätigung bitte LÖSCHEN eingeben:') !== 'LÖSCHEN') return toast('Nichts gelöscht');
+  if (!await frage('Alle Daten auf diesem Gerät löschen und die App auf Werkseinstellungen zurücksetzen?')) return;
+  if ((await frage('Zur Bestätigung bitte LÖSCHEN eingeben', { eingabe: 'LÖSCHEN', ja: 'Endgültig löschen', gefahr: true })) !== 'LÖSCHEN') return toast('Nichts gelöscht');
   for (const s of DB.stores) await DB.clear(s);
   toast('✓ Alles gelöscht – die App startet neu');
   location.hash = '#/';
@@ -196,8 +198,8 @@ route('/leistungen', () => {
     draw();
     $('#items .pos:last-child input').focus();
   });
-  $('#reset').addEventListener('click', () => {
-    if (!confirm('Liste durch die Vorlagen für Mehrfamilienhäuser ersetzen?')) return;
+  $('#reset').addEventListener('click', async () => {
+    if (!await frage('Liste durch die Vorlagen für Mehrfamilienhäuser ersetzen?')) return;
     list.splice(0, list.length, ...DEFAULT_LEISTUNGEN.map((l) => ({ ...l })));
     draw();
   });
@@ -220,9 +222,9 @@ async function exportBackup() {
 
 async function importBackup(file) {
   let data;
-  try { data = JSON.parse(await file.text()); } catch { return alert('Die Datei ist keine gültige Sicherung.'); }
-  if (data.app !== 'toths-reinigung') return alert('Die Datei ist keine Sicherung dieser App.');
-  if (!confirm(`Sicherung vom ${new Date(data.exportiert).toLocaleString('de-DE')} wiederherstellen?\nAlle aktuellen Daten auf diesem Gerät werden ersetzt!`)) return;
+  try { data = JSON.parse(await file.text()); } catch { return hinweis('Die Datei ist keine gültige Sicherung.'); }
+  if (data.app !== 'toths-reinigung') return hinweis('Die Datei ist keine Sicherung dieser App.');
+  if (!await frage(`Sicherung vom ${new Date(data.exportiert).toLocaleString('de-DE')} wiederherstellen?\nAlle aktuellen Daten auf diesem Gerät werden ersetzt!`)) return;
   for (const s of DB.stores) {
     await DB.clear(s);
     for (const item of data[s] || []) {

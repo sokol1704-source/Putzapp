@@ -58,11 +58,69 @@ function download(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-const vibrate = (ms = 10) => navigator.vibrate?.(ms);
 
 /* ---------- Teilen, Drucken (Android-App über native Plugins) ---------- */
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 const native = (plugin, method, options) => window.Capacitor.nativePromise(plugin, method, options);
+
+/* ---------- Wie eine echte App: Vibration, eigene Dialoge ---------- */
+// Fühlbares Feedback über den Android-Vibrationsmotor (kurzes „Klicken“ statt Brummen)
+function haptik(art = 'leicht') {
+  if (S?.vibration === false) return;
+  if (NATIVE && window.Capacitor?.Plugins?.Haptics) {
+    const H = 'Haptics';
+    const stil = { leicht: 'LIGHT', mittel: 'MEDIUM', stark: 'HEAVY' }[art];
+    if (stil) return native(H, 'impact', { style: stil }).catch(() => {});
+    if (art === 'auswahl') return native(H, 'selectionStart').then(() => native(H, 'selectionChanged')).then(() => native(H, 'selectionEnd')).catch(() => {});
+    const typ = { erfolg: 'SUCCESS', warnung: 'WARNING', fehler: 'ERROR' }[art];
+    if (typ) return native(H, 'notification', { type: typ }).catch(() => {});
+  }
+  navigator.vibrate?.({ leicht: 8, auswahl: 5, mittel: 14, stark: 24, erfolg: [12, 60, 18], warnung: [20, 50, 20], fehler: [30, 40, 30, 40, 30] }[art] || 8);
+}
+// Ältere Aufrufe mit Millisekunden weiter unterstützen
+const vibrate = (ms = 10) => haptik(Array.isArray(ms) || ms === 15 ? 'erfolg' : ms >= 20 ? 'mittel' : 'leicht');
+
+// App-Dialog von unten statt Browser-Fenster („localhost sagt …“). Gibt true/false zurück,
+// mit { eingabe } den eingegebenen Text (oder null bei Abbrechen).
+function frage(text, { ja = 'OK', nein = 'Abbrechen', gefahr, titel, eingabe, nurOk } = {}) {
+  gefahr ??= /lösch|entfern|storn|zurücksetzen|überschreib/i.test(text);
+  if (!titel) {
+    // Erster Satz wird zur Überschrift, der Rest zur Erklärung darunter
+    const m = String(text).match(/^(.+?[?.!])(?:\s+|$)([\s\S]*)$/) || [null, String(text), ''];
+    if (m[1].length <= 90) { titel = m[1].replace(/\.$/, ''); text = m[2].trim(); }
+  }
+  if (ja === 'OK' && !nurOk) ja = gefahr ? (/storn/i.test(titel + text) ? 'Stornieren' : /zurücksetzen/i.test(titel + text) ? 'Zurücksetzen' : 'Löschen') : 'Ja';
+  haptik(gefahr ? 'warnung' : 'leicht');
+  return new Promise((resolve) => {
+    const huelle = document.createElement('div');
+    huelle.className = 'sheet-backdrop frage-huelle';
+    huelle.innerHTML = `<div class="sheet frage${gefahr ? ' gefahr' : ''}" role="alertdialog" aria-modal="true">
+      <div class="sheet-griff"></div>
+      <div class="frage-ic">${icon(gefahr ? 'trash' : nurOk ? 'info' : 'help')}</div>
+      ${titel ? `<h3>${esc(titel)}</h3>` : ''}
+      ${text ? `<p>${esc(text).replace(/\n/g, '<br>')}</p>` : ''}
+      ${eingabe ? `<input class="frage-eingabe" placeholder="${esc(eingabe)}" autocomplete="off" autocapitalize="characters">` : ''}
+      <div class="frage-knoepfe">
+        ${nurOk ? '' : `<button class="btn ghost" data-act="cancel">${esc(nein)}</button>`}
+        <button class="btn${gefahr ? ' gefahr' : ''}" data-act="ok">${esc(nurOk ? ja : ja)}</button>
+      </div>
+    </div>`;
+    const zu = (wert) => {
+      huelle.classList.add('closing');
+      setTimeout(() => huelle.remove(), 200);
+      resolve(wert);
+    };
+    huelle.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'ok') { haptik(gefahr ? 'mittel' : 'leicht'); zu(eingabe ? $('.frage-eingabe', huelle).value.trim() : true); }
+      else if (act === 'cancel' || e.target === huelle) zu(eingabe ? null : nurOk ? true : false);
+    });
+    huelle.addEventListener('keydown', (e) => { if (e.key === 'Enter' && eingabe) $('[data-act=ok]', huelle).click(); });
+    document.body.appendChild(huelle);
+    if (eingabe) setTimeout(() => $('.frage-eingabe', huelle)?.focus({ preventScroll: true }), 350);
+  });
+}
+const hinweis = (text) => frage(text, { nurOk: true, ja: 'Verstanden', gefahr: false });
 
 const blobToDataUrl = (blob) => new Promise((res, rej) => {
   const r = new FileReader();
@@ -437,7 +495,7 @@ function whenLabel(datum) {
 
 /* ---------- Stoppuhr ---------- */
 async function startTimer(objektId, terminId = '', extra = {}) {
-  if (S.timer && !confirm('Es läuft schon eine Zeitmessung. Neu starten?')) return;
+  if (S.timer && !await frage('Es läuft schon eine Zeitmessung. Neu starten?')) return;
   S.timer = { objektId, terminId, start: new Date().toISOString(), ...extra };
   await saveSettings();
   zeigeTimerBenachrichtigung(objektId);
@@ -854,7 +912,7 @@ function photoEditor(el, existing, pending, groups = [['vorher', 'Vorher'], ['na
     const img = e.target.closest('[data-view]');
     if (img) return lightbox(img.src);
     const ex = e.target.closest('[data-ex]');
-    if (ex && confirm('Foto endgültig löschen?')) {
+    if (ex && await frage('Foto endgültig löschen?')) {
       await DB.del('photos', ex.dataset.ex);
       existing.splice(existing.findIndex((p) => p.id === ex.dataset.ex), 1);
       draw();

@@ -2014,3 +2014,30 @@ details[open] > :not(summary) { animation: feder .4s cubic-bezier(.2, .8, .2, 1)
 }
 /* Beim Hinscrollen nicht hinter Speichern-Leiste und Tab-Leiste verschwinden */
 .form.stufen :is(input, select, textarea, button, a, label) { scroll-margin-bottom: calc(var(--tabbar-h) + 110px); }
+
+/* Design 9: fühlt sich wie eine echte App an */
+/* Kein Text-Markieren, kein Link-Menü bei langem Drücken, kein blauer Tipp-Rahmen */
+html { -webkit-tap-highlight-color: transparent; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior-y: none; }
+input, textarea, select, [contenteditable], .invoice-doc, .doc-wrap, .waehlbar { -webkit-user-select: text; user-select: text; }
+img, svg { -webkit-user-drag: none; }
+button, a, summary, label { touch-action: manipulation; }
+
+/* App-Dialog von unten */
+.frage { text-align: center; padding-top: 10px; }
+.frage .frage-ic { width: 60px; height: 60px; margin: 4px auto 12px; border-radius: 20px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); animation: symbol-pop .45s cubic-bezier(.2, .8, .2, 1.2) .05s both; }
+.frage .frage-ic svg { width: 28px; height: 28px; }
+.frage.gefahr .frage-ic { background: #fdecee; color: #c0263d; }
+.frage h3 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0 8px 6px; line-height: 1.25; }
+.frage p { margin: 0 8px 4px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.frage .frage-eingabe { margin: 14px 0 0; text-align: center; font-weight: 700; letter-spacing: .08em; }
+.frage-knoepfe { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 20px; }
+.frage-knoepfe .btn { min-height: 52px; font-size: 16px; border-radius: 16px; }
+.btn.gefahr, .btn.gefahr:active { background: linear-gradient(135deg, #e0475b, #b8233a) !important; color: #fff; box-shadow: 0 10px 22px -12px rgba(184, 35, 58, .8) !important; }
+.frage-huelle { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.frage-huelle .sheet { animation: hoch .38s cubic-bezier(.2, 1.15, .4, 1); }
+
+/* Tastatur offen: Tab-Leiste und Plus-Knopf weg, Speichern-Leiste rutscht nach unten */
+body.tastatur .tabbar, body.tastatur .fab { transform: translateY(140%); opacity: 0; pointer-events: none; }
+.tabbar, .fab { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+body.tastatur .speicher-leiste { bottom: 8px !important; }

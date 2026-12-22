@@ -61,6 +61,17 @@ const anzahl = (p, store) => p.evaluate((s) => DB.all(s).then((r) => r.length), 
   let seite = '';
   p.on('pageerror', (e) => fehler.push(`${seite}: ${e.message}`));
   p.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'LÖSCHEN' : undefined));
+  // App-Dialoge (frage/hinweis) im Test automatisch bestätigen, wie früher die Browser-Dialoge
+  await p.addInitScript(() => {
+    new MutationObserver(() => {
+      const h = document.querySelector('.frage-huelle:not(.beantwortet)');
+      if (!h) return;
+      h.classList.add('beantwortet');
+      const ein = h.querySelector('.frage-eingabe');
+      if (ein) ein.value = 'LÖSCHEN';
+      setTimeout(() => h.querySelector('[data-act=ok]').click(), 0);
+    }).observe(document, { childList: true, subtree: true });
+  });
   const report = [];
   const ok = [];
   const geh = async (hash) => { seite = hash; await p.goto(BASE + '#' + hash); await p.waitForTimeout(400); };

@@ -175,8 +175,8 @@ async function appointmentForm(a, q) {
     const fd = new FormData(f);
     const typ = fd.get('typ');
     const objektId = fd.get('objektId');
-    if (typ === 'reinigung' && !objektId) return alert('Für eine Reinigung bitte ein Haus wählen.');
-    if (!objektId && !fd.get('ort').trim()) return alert('Bitte einen Ort eintragen, z. B. das Kundenbüro.');
+    if (typ === 'reinigung' && !objektId) return hinweis('Für eine Reinigung bitte ein Haus wählen.');
+    if (!objektId && !fd.get('ort').trim()) return hinweis('Bitte einen Ort eintragen, z. B. das Kundenbüro.');
     Object.assign(a, {
       typ,
       objektId,
@@ -203,7 +203,7 @@ async function appointmentForm(a, q) {
     shareText(text, 'Terminabsage');
   });
   $('#del')?.addEventListener('click', async () => {
-    if (!confirm('Termin löschen?')) return;
+    if (!await frage('Termin löschen?')) return;
     await DB.del('appointments', a.id);
     go('#/termine', true);
   });
@@ -402,7 +402,7 @@ async function visitForm(v, q) {
     const o = omap[fd.get('objektId')];
     if (o?.fotoPflicht && nachherCount() < o.fotoPflicht) {
       $('#save').disabled = false;
-      return alert(`Für ${objLabel(o)} sind ${o.fotoPflicht} Nachher-Fotos Pflicht – du hast ${nachherCount()}. Bitte ergänzen.`);
+      return hinweis(`Für ${objLabel(o)} sind ${o.fotoPflicht} Nachher-Fotos Pflicht – du hast ${nachherCount()}. Bitte ergänzen.`);
     }
     Object.assign(v, {
       objektId: o.id,
@@ -427,7 +427,7 @@ async function visitForm(v, q) {
     if (isNew && o.intervallTage > 0) {
       const openAppts = (await DB.by('appointments', 'objektId', o.id)).filter((a) => !a.erledigt);
       const nextDate = snapWeekday(addDays(v.datum, o.intervallTage), o.wochentag);
-      if (!openAppts.length && confirm(`Nächste Reinigung in ${objLabel(o)} am ${fmtDateLong(nextDate)} als Termin eintragen?`)) {
+      if (!openAppts.length && await frage(`Nächste Reinigung in ${objLabel(o)} am ${fmtDateLong(nextDate)} als Termin eintragen?`)) {
         await DB.put('appointments', { kundeId: o.kundeId, objektId: o.id, datum: nextDate, uhrzeit: o.uhrzeit || v.von || '', aufgaben: dueTasks(o, await DB.all('visits'), nextDate), notiz: '', erledigt: false });
       }
     }
@@ -493,7 +493,7 @@ route('/einsatz/:id', async ({ id }) => {
     if (!(await shareFiles(photoFiles(photos, v.datum), `Reinigung ${objLabel(o)} ${fmtDate(v.datum)}`))) toast('Teilen wird auf diesem Gerät nicht unterstützt');
   });
   $('#del')?.addEventListener('click', async () => {
-    if (!confirm('Einsatz inkl. Fotos löschen?')) return;
+    if (!await frage('Einsatz inkl. Fotos löschen?')) return;
     await deleteVisit(v);
     go('#/einsaetze', true);
   });

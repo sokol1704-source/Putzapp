@@ -136,7 +136,7 @@ route('/material', async (_, q) => {
     for (const { m, qty } of bought) { m.bestand = num(m.bestand) + qty; await DB.put('material', m); }
     vibrate(15);
     const sum = bought.reduce((s, { m, qty }) => s + (m.preis || 0) * qty, 0);
-    if (confirm(`Bestand aufgefüllt ✓\n\nEinkauf${sum ? ` (ca. ${money(sum)})` : ''} gleich als Ausgabe erfassen? Danach kannst du den Kassenbon fotografieren.`)) {
+    if (await frage(`Bestand aufgefüllt ✓\n\nEinkauf${sum ? ` (ca. ${money(sum)})` : ''} gleich als Ausgabe erfassen? Danach kannst du den Kassenbon fotografieren.`)) {
       const kat = bought.some(({ m }) => m.kategorie === 'Streumittel') && bought.every(({ m }) => m.kategorie === 'Streumittel') ? 'Streumittel'
         : bought.every(({ m }) => m.kategorie === 'Reinigungsmittel') ? 'Reinigungsmittel' : 'Arbeitsmaterial & Geräte';
       const a = await DB.put('ausgaben', { datum: today(), betrag: sum, kategorie: kat, beschreibung: `Einkauf: ${bought.map(({ m, qty }) => `${qty}× ${m.name}`).join(', ')}`, zahlung: 'Karte' });
@@ -286,5 +286,5 @@ async function materialForm(m, q = {}) {
     toast('✓ Gespeichert');
     go('#/material?tab=lager', true);
   });
-  $('#del')?.addEventListener('click', async () => { if (confirm(`„${m.name}“ löschen?`)) { await deletePhotos(m.id); await DB.del('material', m.id); go('#/material?tab=lager', true); } });
+  $('#del')?.addEventListener('click', async () => { if (await frage(`„${m.name}“ löschen?`)) { await deletePhotos(m.id); await DB.del('material', m.id); go('#/material?tab=lager', true); } });
 }

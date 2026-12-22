@@ -58,6 +58,17 @@ async function seed(p) {
   const b = await chromium.launch();
   const p = await (await b.newContext({ ...devices['Pixel 7'], locale: 'de-DE' })).newPage();
   p.on('dialog', (d) => d.accept());
+  // App-Dialoge (frage/hinweis) im Test automatisch bestätigen, wie früher die Browser-Dialoge
+  await p.addInitScript(() => {
+    new MutationObserver(() => {
+      const h = document.querySelector('.frage-huelle:not(.beantwortet)');
+      if (!h) return;
+      h.classList.add('beantwortet');
+      const ein = h.querySelector('.frage-eingabe');
+      if (ein) ein.value = 'LÖSCHEN';
+      setTimeout(() => h.querySelector('[data-act=ok]').click(), 0);
+    }).observe(document, { childList: true, subtree: true });
+  });
   await p.goto(BASE + '#/');
   await p.waitForTimeout(300);
   const ids = await seed(p);

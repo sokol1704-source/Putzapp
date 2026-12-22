@@ -119,6 +119,35 @@ const swipeHints = ['left', 'right'].map((side) => {
   view.addEventListener('touchcancel', end);
 })();
 
+/* ---------- Wie eine echte App ---------- */
+// Leichtes Klicken im Finger bei Knöpfen, Tabs, Chips und Schaltern
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button, .btn, .tabbar a, .tile, .qa > *, .chip, .seg a, .typ-knopf, .tag-chip, .fab, summary, input[type=checkbox], input[type=radio], .knopf-ic, .rund');
+  if (!el || el.closest('.frage')) return;
+  haptik(el.matches('input, .chip, .seg a, .typ-knopf, .tag-chip, summary') ? 'auswahl' : 'leicht');
+}, true);
+// Langes Drücken öffnet kein Browser-Menü (außer in Eingabefeldern)
+document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea, [contenteditable], .waehlbar')) e.preventDefault(); });
+// Tastatur offen? Dann Tab-Leiste ausblenden, damit mehr Platz zum Tippen bleibt
+(() => {
+  let hoehe = innerHeight;
+  const tippt = () => { const a = document.activeElement; return a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), textarea, [contenteditable]'); };
+  const pruefe = () => {
+    const vh = window.visualViewport?.height || innerHeight;
+    if (!tippt()) hoehe = Math.max(hoehe, vh);
+    document.body.classList.toggle('tastatur', tippt() && vh < hoehe - 120);
+  };
+  (window.visualViewport || window).addEventListener('resize', pruefe);
+  document.addEventListener('focusout', () => setTimeout(pruefe, 60));
+  document.addEventListener('focusin', () => setTimeout(pruefe, 350));
+})();
+// Android-Statusleiste in der dunklen App-Farbe, helle Symbole
+function setupStatusBar() {
+  if (!NATIVE || !window.Capacitor?.Plugins?.StatusBar) return;
+  native('StatusBar', 'setStyle', { style: 'DARK' }).catch(() => {});
+  native('StatusBar', 'setBackgroundColor', { color: '#062e2b' }).catch(() => {});
+}
+
 /* ---------- Wellen-Effekt beim Tippen ---------- */
 document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.btn, .stat, .card.link, .tabbar a, .tile, .qa > *');
@@ -135,6 +164,7 @@ document.addEventListener('pointerdown', (e) => {
 /* ---------- Konfetti, wenn eine Rechnung bezahlt ist ---------- */
 // Erfolg dezent bestätigen (früher Konfetti): kurzer Haken in der Bildschirmmitte
 function confetti() {
+  haptik('erfolg');
   const el = document.createElement('div');
   el.className = 'erfolg';
   el.innerHTML = icon('check');
@@ -160,8 +190,8 @@ document.addEventListener('click', async (e) => {
     router();
   }
 });
-$('#timerPill').addEventListener('click', () => {
-  if (confirm('Zeitmessung beenden und Einsatz erfassen?')) stopTimer();
+$('#timerPill').addEventListener('click', async () => {
+  if (await frage('Zeitmessung beenden und Einsatz erfassen?')) stopTimer();
 });
 
 /* ---------- Übernahme der Daten aus Version 1.x ---------- */
@@ -204,7 +234,7 @@ function setupBackButton() {
   if (!NATIVE || !App) return;
   App.addListener('backButton', () => {
     const sheet = $('.sheet-backdrop');
-    if (sheet) { sheet.querySelector('[data-act=cancel]')?.click(); return; }
+    if (sheet) { const ab = sheet.querySelector('[data-act=cancel]'); if (ab) ab.click(); else sheet.click(); return; }
     if ($('.lightbox')) { $('.lightbox').remove(); return; }
     const path = location.hash.slice(1) || '/';
     if (path !== '/') {
@@ -298,6 +328,7 @@ window.addEventListener('scroll', () => document.body.classList.toggle('gescroll
   router();
   updateTimerPill();
   setupBackButton();
+  setupStatusBar();
   if (S.timer) zeigeTimerBenachrichtigung(S.timer.objektId);
   sperrenWennNoetig(true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sperrenWennNoetig(); });

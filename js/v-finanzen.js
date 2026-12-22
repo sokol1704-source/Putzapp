@@ -138,7 +138,7 @@ async function ausgabeForm(a) {
     e.preventDefault();
     const fd = new FormData(e.target);
     Object.assign(a, { betrag: toCents(fd.get('betrag')), datum: fd.get('datum'), kategorie: fd.get('kategorie'), beschreibung: fd.get('beschreibung').trim(), zahlung: fd.get('zahlung'), privat: Number(fd.get('privat')) || 0, objektId: fd.get('objektId') || '' });
-    if (!a.betrag) return alert('Bitte einen Betrag eintragen.');
+    if (!a.betrag) return hinweis('Bitte einen Betrag eintragen.');
     $('#save').disabled = true;
     await savePhotos(a.id, pending);
     a.fotoAnzahl = existing.length + pending.length;
@@ -147,7 +147,7 @@ async function ausgabeForm(a) {
     go('#/ausgaben', true);
   });
   $('#del')?.addEventListener('click', async () => {
-    if (!confirm('Ausgabe inkl. Beleg löschen?')) return;
+    if (!await frage('Ausgabe inkl. Beleg löschen?')) return;
     await deletePhotos(a.id);
     await DB.del('ausgaben', a.id);
     go('#/ausgaben', true);
@@ -244,7 +244,7 @@ async function fahrtForm(f, q) {
     toast(`🚗 ${fmtNum(f.km)} km eingetragen`);
     go('#/fahrten', true);
   });
-  $('#del')?.addEventListener('click', async () => { if (confirm('Fahrt löschen?')) { await DB.del('fahrten', f.id); go('#/fahrten', true); } });
+  $('#del')?.addEventListener('click', async () => { if (await frage('Fahrt löschen?')) { await DB.del('fahrten', f.id); go('#/fahrten', true); } });
 }
 
 /* ---------- Finanzen / EÜR ---------- */

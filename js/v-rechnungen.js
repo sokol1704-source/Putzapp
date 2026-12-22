@@ -115,7 +115,7 @@ route('/rechnungen', async (_, q) => {
     e.preventDefault();
     e.stopPropagation();
     const inv = await DB.get('invoices', knopf.dataset.bezahlt);
-    if (!inv || !confirm(`${inv.nummer} über ${money(inv.summe)} als bezahlt markieren?`)) return;
+    if (!inv || !await frage(`${inv.nummer} über ${money(inv.summe)} als bezahlt markieren?`)) return;
     Object.assign(inv, { status: 'bezahlt', bezahltAm: today() });
     await DB.put('invoices', inv);
     confetti();
@@ -366,14 +366,14 @@ route('/rechnung/neu', async (_, q) => {
     const fd = new FormData(f);
     const k = data.kmap[fd.get('kundeId')];
     const items = positions.filter((p) => p.beschreibung.trim() && num(p.menge) > 0);
-    if (!items.length) return alert('Bitte mindestens eine Position mit Leistungsbeschreibung und Menge angeben.');
-    if (items.some((p) => !p.datum)) return alert('Bitte bei jeder Position das Leistungsdatum angeben (Pflichtangabe).');
-    if ((!k.strasse || !k.plzOrt) && !confirm('Beim Auftraggeber fehlt die Rechnungsadresse. Rechnungen über 250 € benötigen die vollständige Anschrift. Trotzdem erstellen?')) return;
+    if (!items.length) return hinweis('Bitte mindestens eine Position mit Leistungsbeschreibung und Menge angeben.');
+    if (items.some((p) => !p.datum)) return hinweis('Bitte bei jeder Position das Leistungsdatum angeben (Pflichtangabe).');
+    if ((!k.strasse || !k.plzOrt) && !await frage('Beim Auftraggeber fehlt die Rechnungsadresse. Rechnungen über 250 € benötigen die vollständige Anschrift. Trotzdem erstellen?')) return;
     const monat = items.some((p) => p.pauschale) ? fd.get('monat') : null;
     if (monat && data.invoices.some((i) => i.kundeId === k.id && i.monat === monat && i.status !== 'storniert' && i.objekte?.some((x) => objSel.has(x.id)))
-      && !confirm(`Für ${monthLabel(monat)} gibt es schon eine Rechnung für dieses Haus. Trotzdem noch eine erstellen?`)) return;
+      && !await frage(`Für ${monthLabel(monat)} gibt es schon eine Rechnung für dieses Haus. Trotzdem noch eine erstellen?`)) return;
     const jaehrlich = [...objSel].map((id) => data.omap[id]).filter((o) => o && !monatlichAbgerechnet(o));
-    if (jaehrlich.length && !einsatzId && !confirm(`${jaehrlich.map((o) => objLabel(o)).join(', ')} wird jährlich abgerechnet. Trotzdem monatlich abrechnen? Sonst wird doppelt berechnet.`)) return;
+    if (jaehrlich.length && !einsatzId && !await frage(`${jaehrlich.map((o) => objLabel(o)).join(', ')} wird jährlich abgerechnet. Trotzdem monatlich abrechnen? Sonst wird doppelt berechnet.`)) return;
     $('#save').disabled = true;
     const datum = fd.get('datum');
     const positionen = items.map(({ auto, ...p }) => ({ ...p, beschreibung: p.beschreibung.trim(), menge: num(p.menge), betrag: positionTotal(p) }));
@@ -503,7 +503,7 @@ route('/rechnung/:id', async ({ id }) => {
     r.bezahltAm = r.bezahltAm ? null : today();
     Object.assign(inv, ratenStand(inv));
     await DB.put('invoices', inv);
-    if (inv.status === 'bezahlt') { confetti(); vibrate([15, 60, 15]); toast('🎉 Alle Raten bezahlt'); }
+    if (inv.status === 'bezahlt') { confetti(); toast('🎉 Alle Raten bezahlt'); }
     router();
   }));
   $('#paid')?.addEventListener('click', async () => {
@@ -545,7 +545,7 @@ route('/rechnung/:id', async ({ id }) => {
     router();
   });
   $('#storno')?.addEventListener('click', async () => {
-    if (!confirm(`Rechnung ${inv.nummer} stornieren? Die Nummer bleibt vergeben, die Einsätze können neu abgerechnet werden.`)) return;
+    if (!await frage(`Rechnung ${inv.nummer} stornieren? Die Nummer bleibt vergeben, die Einsätze können neu abgerechnet werden.`)) return;
     inv.status = 'storniert';
     inv.storniertAm = today();
     await DB.put('invoices', inv);
@@ -555,7 +555,7 @@ route('/rechnung/:id', async ({ id }) => {
     router();
   });
   $('#loeschen')?.addEventListener('click', async () => {
-    if (!confirm(`Rechnung ${inv.nummer} endgültig löschen? Das geht nicht rückgängig. Die Einsätze werden wieder als „nicht abgerechnet“ markiert.`)) return;
+    if (!await frage(`Rechnung ${inv.nummer} endgültig löschen? Das geht nicht rückgängig. Die Einsätze werden wieder als „nicht abgerechnet“ markiert.`)) return;
     for (const v of await DB.by('visits', 'kundeId', inv.kundeId)) if (v.rechnungId === inv.id) { v.rechnungId = null; await DB.put('visits', v); }
     for (const w of await DB.all('winter')) if (w.rechnungId === inv.id) { w.rechnungId = null; await DB.put('winter', w); }
     await DB.del('invoices', inv.id);
@@ -799,7 +799,7 @@ async function angebotForm(a, q = {}) {
     let empfaenger;
     let kundeId = fd.get('kundeId');
     if (kundeId === '__neu') {
-      if (!fd.get('eName').trim()) return alert('Bitte den Namen des Empfängers eintragen.');
+      if (!fd.get('eName').trim()) return hinweis('Bitte den Namen des Empfängers eintragen.');
       empfaenger = { name: fd.get('eName').trim(), ansprechpartner: fd.get('eAnsprech').trim(), strasse: fd.get('eStrasse').trim(), plzOrt: fd.get('ePlzOrt').trim() };
       kundeId = null;
     } else {
@@ -807,7 +807,7 @@ async function angebotForm(a, q = {}) {
       empfaenger = { name: c.name, ansprechpartner: c.ansprechpartner || '', strasse: c.strasse, plzOrt: c.plzOrt };
     }
     const leistungen = fd.get('leistungen').split('\n').map((s) => s.trim()).filter(Boolean);
-    if (!leistungen.length) return alert('Bitte mindestens einen Punkt im Leistungsumfang angeben.');
+    if (!leistungen.length) return hinweis('Bitte mindestens einen Punkt im Leistungsumfang angeben.');
     if (fd.has('merken')) {
       S.kalk.proEtage = toCents(fd.get('k_proEtage'));
       for (const [key] of OPTIONS) S.kalk[key] = toCents(fd.get(`k_${key}`));
@@ -958,7 +958,7 @@ route('/angebot/:id', async ({ id }) => {
     const variante = btn.dataset.annehmen;
     const iv = variante === 'B' ? a.varianteB.intervallTage : a.intervallTage;
     const preis = variante === 'B' ? a.varianteB.monatspreis : a.monatspreis;
-    if (!confirm(`Angebot angenommen${a.varianteB ? ` (Variante ${variante}: ${RHYTHMEN[iv]}, ${money(preis)}/Monat)` : ''}? Ich lege dann Auftraggeber und Haus mit Plan und Monatspreis an.`)) return;
+    if (!await frage(`Angebot angenommen${a.varianteB ? ` (Variante ${variante}: ${RHYTHMEN[iv]}, ${money(preis)}/Monat)` : ''}? Ich lege dann Auftraggeber und Haus mit Plan und Monatspreis an.`)) return;
     let kundeId = a.kundeId;
     if (!kundeId) kundeId = (await DB.put('customers', { ...a.empfaenger, telefon: '', email: '', privat: false, notizen: '' })).id;
     const tasks = a.leistungen.map((text) => ({ text, alleTage: TASK_SUGGESTIONS.find(([t]) => t === text)?.[1] ?? OPTIONS.find(([, , t]) => t === text)?.[3] ?? 0 }));
@@ -980,7 +980,7 @@ route('/angebot/:id', async ({ id }) => {
     go(`#/objekt/${o.id}/bearbeiten`);
   }));
   $('#del').addEventListener('click', async () => {
-    if (!confirm('Angebot löschen?')) return;
+    if (!await frage('Angebot löschen?')) return;
     await DB.del('angebote', a.id);
     go('#/angebote', true);
   });
@@ -1063,7 +1063,7 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
 
   $('#jf').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (vorhanden && !confirm(`Für ${jahr} gibt es schon Rechnung ${vorhanden.nummer}. Trotzdem noch eine erstellen?`)) return;
+    if (vorhanden && !await frage(`Für ${jahr} gibt es schon Rechnung ${vorhanden.nummer}. Trotzdem noch eine erstellen?`)) return;
     $('#jsave').disabled = true;
     const fd = new FormData(e.target);
     const datum = fd.get('datum');
