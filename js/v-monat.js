@@ -83,8 +83,9 @@ route('/monatsabschluss', async (_, q) => {
         ${r.status === 'ready' ? `<a class="btn small" href="#/rechnung/neu?kunde=${r.c.id}&monat=${m}">🧾 ${r.rechnung ? 'Rest abrechnen' : 'Rechnung vorbereiten'}</a>` : ''}
         ${r.rechnung ? `<a class="btn small ghost" href="#/rechnung/${r.rechnung.id}">Rechnung ansehen</a>` : ''}
         <a class="btn small ghost" href="#/kunde/${r.c.id}/monatsbericht?monat=${m}">📋 Bericht</a>
-        ${r.objs.map((o) => `<a class="btn small ghost" href="#/objekt/${o.id}/nachweis?monat=${m}">📄 Nachweis</a>`).join('')}
+        ${r.objs.length === 1 ? `<a class="btn small ghost" href="#/objekt/${r.objs[0].id}/nachweis?monat=${m}">📄 Nachweis</a>` : ''}
       </div>
+      ${r.objs.length > 1 ? `<div class="grp-sub mt">Leistungsnachweis für</div><div class="row gap">${r.objs.map((o) => `<a class="btn small ghost" href="#/objekt/${o.id}/nachweis?monat=${m}">${esc(objLabel(o))}</a>`).join('')}</div>` : ''}
     </div>`).join('') || '<div class="empty">Noch keine Auftraggeber mit Häusern.</div>'}
     <p class="muted small">Der Assistent erstellt nichts automatisch. Du prüfst jede Rechnung vor dem Versand.</p>
   `, { tab: '', back: true });

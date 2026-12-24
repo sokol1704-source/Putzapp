@@ -84,7 +84,7 @@ const EMOJI_ICON = {
   '⚠️': 'alert', '🚨': 'alertCircle', '❓': 'info', 'ℹ️': 'info',
   '📝': 'fileEdit', '✏️': 'edit', '✍️': 'edit',
   '📄': 'file', '📜': 'file', '📒': 'book', '📖': 'book', '🧮': 'file',
-  '🎉': 'checkCircle', '✅': 'checkCircle', '👍': 'check', '✔️': 'check',
+  '🎉': 'checkCircle', '✅': 'checkCircle', '👍': 'check', '✓': 'check', '✔️': 'check',
   '⏰': 'clock', '⏱️': 'clock',
   '📷': 'camera', '🖼️': 'image',
   '👥': 'users', '🤝': 'users', '👤': 'user', '🗣️': 'user',
@@ -108,7 +108,9 @@ const EMOJI_ICON = {
   '📸': 'camera', '🚪': 'home', '🏚️': 'archive', '🛗': 'elevator', '🧹': 'spark',
 };
 
-const EMOJI_RE = /\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}️?)*️?/gu;
+const EMOJI_RE = /✓|\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}️?)*️?/gu;
+// „✓“ zählt für Browser nicht als Emoji, soll in der App aber derselbe Haken sein wie überall
+const HAKEN = '✓';
 const KEIN_EMOJI = new Set(['☐', '☑', '☒', '©', '®', '™']);
 const iconCache = {};
 
@@ -140,7 +142,7 @@ function ersetzeEmojis(text) {
   const teile = [];
   let pos = 0;
   for (const m of s.matchAll(EMOJI_RE)) {
-    if (KEIN_EMOJI.has(m[0])) continue;
+    if (KEIN_EMOJI.has(m[0]) || (m[0] === HAKEN && nurEntfernen)) continue;
     teile.push(s.slice(pos, m.index));
     const name = EMOJI_ICON[normEmoji(m[0])];
     teile.push(nurEntfernen ? null : name || null);

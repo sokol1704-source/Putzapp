@@ -414,7 +414,7 @@ route('/buchhaltung', async () => {
       </div>
       ${d.ruecklage ? `<div class="ph-ruecklage">${icon('bank')}<span class="grow">Für die Steuer zurücklegen (${S.steuerRuecklage ?? 25} %)</span><b>${money(d.ruecklage)}</b></div>` : ''}
     </div>
-    ${overdue.length ? `<a class="card hint" href="#/rechnungen?filter=offen">⏰ <b>${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} überfällig</b> – jetzt Zahlungserinnerung schicken.</a>` : ''}
+    ${overdue.length ? `<a class="card hint rot" href="#/rechnungen?filter=offen">⏰ <b>${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} überfällig</b> – jetzt Zahlungserinnerung schicken.</a>` : ''}
     ${belegeFehlen ? `<a class="card hint" href="#/ausgaben">🧾 Bei <b>${belegeFehlen} Ausgabe${belegeFehlen === 1 ? '' : 'n'}</b> fehlt noch das Belegfoto.</a>` : ''}
     <div class="qa">
       <a href="#/ausgabe/neu"><span>${icon('camera')}</span>Beleg</a>

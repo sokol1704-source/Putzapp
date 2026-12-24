@@ -556,7 +556,13 @@ route('/rechnung/:id', async ({ id }) => {
   const tageBis = daysBetween(today(), inv.faellig);
   const st = inv.status === 'storniert' ? 'storniert' : inv.status === 'bezahlt' ? 'bezahlt' : overdue ? 'ueber' : 'offen';
   const frist = st === 'bezahlt' ? `Bezahlt${inv.bezahltAm ? ` am ${fmtDate(inv.bezahltAm)}` : ''}` : st === 'storniert' ? 'Storniert'
-    : overdue ? `Seit ${-tageBis} Tag${tageBis === -1 ? '' : 'en'} überfällig` : tageBis === 0 ? 'Heute fällig' : `Fällig in ${tageBis} Tag${tageBis === 1 ? '' : 'en'} · ${fmtDate(inv.faellig)}`;
+    : overdue ? `Seit ${-tageBis} Tag${tageBis === -1 ? '' : 'en'} überfällig · ${fmtDate(inv.faellig)}` : tageBis === 0 ? 'Heute fällig' : `Fällig in ${tageBis} Tag${tageBis === 1 ? '' : 'en'} · ${fmtDate(inv.faellig)}`;
+  // Nur der nächste sinnvolle Schritt sticht heraus: frisch erstellt → senden, überfällig → erinnern, sonst → bezahlt
+  const fristLaeuft = inv.mahnungen?.some((x) => x.frist >= today());
+  const naechster = inv.status !== 'offen' || inv.datum === today() ? 'pdf' : overdue && !fristLaeuft ? 'mahnen' : inv.raten ? 'rate' : 'bezahlt';
+  const art = (x) => (x === naechster ? 'haupt' : 'ghost');
+  const ersteOffeneRate = inv.raten?.find((r) => !r.bezahltAm)?.nr;
+  const pdfKnopf = `<button class="btn ${art('pdf')}" id="sendPdf">📤 Als PDF senden</button>`;
   render(inv.nummer, `
     <div class="card inv-hero st-${st} no-print">
       <span class="inv-hero-ic">${icon(st === 'bezahlt' ? 'checkCircle' : st === 'ueber' ? 'alertCircle' : 'receipt')}</span>
@@ -569,17 +575,16 @@ route('/rechnung/:id', async ({ id }) => {
       </div>
     </div>
     <div class="card no-print">
-      <div class="row between"><span>Status</span><span class="badge ${overdue ? 'bad' : cls}">${overdue ? `überfällig seit ${fmtDate(inv.faellig)}` : label}${inv.raten ? ` · ${bezahlteRaten} von ${inv.raten.length} Raten` : ''}${inv.bezahltAm && !inv.raten ? ` am ${fmtDate(inv.bezahltAm)}` : ''}</span></div>
       ${inv.raten ? `<div class="mt">${inv.raten.map((r) => `<div class="row between small mt"><span>Rate ${r.nr} · fällig ${fmtDate(r.faellig)} · <b>${money(r.betrag)}</b></span>
-        <button class="btn small ${r.bezahltAm ? 'ghost' : ''}" data-rate="${r.nr}">${r.bezahltAm ? `✓ ${fmtDate(r.bezahltAm)} · rückgängig` : '✓ bezahlt'}</button></div>`).join('')}</div>` : ''}
+        <button class="btn small ${naechster === 'rate' && r.nr === ersteOffeneRate ? '' : 'ghost'}" data-rate="${r.nr}">${r.bezahltAm ? `✓ ${fmtDate(r.bezahltAm)} · rückgängig` : '✓ bezahlt'}</button></div>`).join('')}</div>` : ''}
       ${inv.zahlungen?.length ? `<div class="zahlungen">${inv.zahlungen.map((z, n) => `<div class="info-zeile"><span class="liste-av c-gruen">${icon('euro')}</span><span class="grow"><b>${money(z.betrag)}</b><small>eingegangen am ${fmtDate(z.datum)}</small></span>
         ${inv.status === 'storniert' ? '' : `<button class="icon-btn" type="button" data-zahlung-weg="${n}" aria-label="Zahlung entfernen">✕</button>`}</div>`).join('')}</div>` : ''}
       <div class="quick">
-        ${inv.raten ? '' : inv.status === 'offen' ? `<button class="btn gruen" id="paid">✓ ${inv.zahlungen?.length ? 'Rest bezahlt' : 'Bezahlt'}</button><button class="btn ghost" id="teil">${icon('euro')} Teilzahlung</button>` : ''}
-        <button class="btn" id="sendPdf">📤 Als PDF senden</button>
+        ${inv.raten ? '' : inv.status === 'offen' ? `<button class="btn ${art('bezahlt')}" id="paid">✓ ${inv.zahlungen?.length ? 'Rest bezahlt' : 'Bezahlt'}</button><button class="btn ghost" id="teil">${icon('euro')} Teilzahlung</button>` : ''}
+        ${pdfKnopf}
         <button class="btn ghost" id="print">🖨️ Drucken</button>
         ${inv.raten || inv.zahlungen?.length ? '' : inv.status === 'bezahlt' ? '<button class="btn ghost" id="unpaid">Wieder offen</button>' : ''}
-        ${overdue ? `<a class="btn ghost" href="#/rechnung/${id}/mahnung">${icon('mail')} ${mahnTitel(naechsteStufe(inv), true)}</a>` : ''}
+        ${overdue ? `<a class="btn ${art('mahnen')}" href="#/rechnung/${id}/mahnung">${icon('mail')} ${mahnTitel(naechsteStufe(inv), true)}</a>` : ''}
         ${inv.monat && inv.status !== 'storniert' ? `<a class="btn ghost" href="#/kunde/${inv.kundeId}/monatsbericht?monat=${inv.monat}">${icon('clipboard')} Mit Bericht</a>` : ''}
       </div>
       ${inv.mahnungen?.length ? `<div class="mahn-liste"><div class="grp-sub">Erinnerungen und Mahnungen</div>${inv.mahnungen.map((x, n) => `<div class="info-zeile"><span class="liste-av c-orange">${icon('mail')}</span><span class="grow"><b>${mahnTitel(x.stufe)}</b><small>vom ${fmtDate(x.datum)} · Frist bis ${fmtDate(x.frist)}</small></span>
@@ -1111,7 +1116,7 @@ route('/angebot/:id', async ({ id }) => {
     <div class="card no-print">
       <div class="row between"><span>Status</span><span class="badge ${cls}">${esc(statusText)}</span></div>
       <div class="quick">
-        <button class="btn" id="sendPdf">📤 Als PDF senden</button>
+        <button class="btn ${a.status === 'angenommen' || angebotNachfassen(a) ? 'ghost' : ''}" id="sendPdf">📤 Als PDF senden</button>
         <button class="btn ghost" id="print">🖨️ Drucken</button>
         ${a.status === 'offen' ? `<a class="btn ghost" href="#/angebot/${a.id}/bearbeiten">✏️ Bearbeiten</a>` : ''}
         ${a.status === 'offen' ? (a.varianteB

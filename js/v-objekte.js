@@ -221,6 +221,8 @@ async function objectForm(o, q) {
   });
 }
 
+// „Alle Angaben“ bleibt so auf- oder zugeklappt, wie es zuletzt war (z. B. nach „Zurück“)
+let hausDetailsOffen = false;
 route('/objekt/:id', async ({ id }) => {
   const data = await loadAll();
   const o = data.omap[id];
@@ -245,11 +247,12 @@ route('/objekt/:id', async ({ id }) => {
   const schluesselDa = schluesselZahl(schluesselAlle.filter(beiDir));
   const seit = letzte ? daysBetween(letzte.datum, today()) : null;
   const zeile = (ic, farbe, titel, unter, href = '', extern = false) => `<${href ? `a href="${href}"${extern ? ' target="_blank" rel="noopener"' : ''}` : 'div'} class="info-zeile"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${href ? '<span class="muted">›</span>' : ''}</${href ? 'a' : 'div'}>`;
+  const vertragZeile = zeile('clipboard', vertrag.warnung ? 'c-rot' : 'c-blau', vertrag.titel, vertrag.unter, `#/objekt/${id}/fristen`);
   const laeuft = S.timer?.objektId === id;
   const termId = naechste?.type === 'termin' ? naechste.id : '';
   const heroWann = naechste ? (() => {
     const d = daysBetween(today(), naechste.datum);
-    const tag = parseISO(naechste.datum).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    const tag = parseISO(naechste.datum).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' });
     return d === 0 ? 'Heute' : d === 1 ? 'Morgen' : d < 0 ? `Überfällig seit ${-d} ${d === -1 ? 'Tag' : 'Tagen'}` : tag;
   })() : '';
   render(objLabel(o), `
@@ -269,25 +272,6 @@ route('/objekt/:id', async ({ id }) => {
       <div><small>${w && isMonthly(o) ? 'Pro Stunde' : 'Preis'}</small><b>${w && isMonthly(o) ? `≈ ${money(w.wage).replace(',00', '')}` : priceLabel(o)}</b></div>
       <div class="${maengel.length ? 'rot' : ''}"><small>Mängel</small><b>${maengel.length}</b></div>
     </div>
-    <div class="card obj-head">
-      ${addr ? zeile('navigation', 'c-blau', esc(addr), 'Navigation starten', mapsUrl(addr), true) : ''}
-      ${zeile('users', 'c-lila', esc(k?.name || 'Auftraggeber fehlt'), k?.ansprechpartner ? esc(k.ansprechpartner) : 'Auftraggeber', `#/kunde/${o.kundeId}`)}
-      ${o.zugang ? zeile('key', 'c-gold', esc(o.zugang), 'Zugang') : ''}
-      ${zeile('key', 'c-orange', schluesselDa ? `${schluesselText(schluesselDa)} bei dir` : 'Schlüssel eintragen', schluesselDa ? 'Schlüssel und Protokoll' : 'Anzahl, Nummer und Ablageort', schluesselAlle.length ? `#/schluessel?objekt=${id}` : `#/schluessel/neu?objekt=${id}`)}
-      ${zeile('clipboard', vertrag.warnung ? 'c-rot' : 'c-blau', vertrag.titel, vertrag.unter, `#/objekt/${id}/fristen`)}
-      ${o.vorOrtName || o.vorOrtTelefon ? zeile('phone', 'c-gruen', esc(o.vorOrtName || 'Ansprechpartner'), o.vorOrtTelefon ? esc(o.vorOrtTelefon) : 'vor Ort', o.vorOrtTelefon ? `tel:${esc(o.vorOrtTelefon.replace(/\s/g, ''))}` : '') : ''}
-      <div class="row gap small mt">
-        ${facts.map((x) => `<span class="badge soft">${x}</span>`).join('')}
-        <span class="badge soft">${esc(rhythmLabel(o))}</span>
-        <span class="badge">${priceLabel(o)}</span>
-        ${o.winterAbrechnung && o.winterAbrechnung !== 'keiner' ? '<span class="badge soft">❄️ Winterdienst</span>' : ''}
-      </div>
-      ${w && isMonthly(o) ? `<div class="wage ${wageClass(w.wage)} mt"><b>≈ ${money(w.wage)} pro Stunde</b><span>bei ${fmtNum(Math.round(w.hoursPerMonth * 10) / 10)} Std. Arbeit im Monat (letzte 90 Tage)</span></div>` : ''}
-      ${regular.length ? `<div class="small mt"><b>Jedes Mal:</b> ${esc(regular.join(' · '))}</div>` : ''}
-      ${periodic.length ? `<div class="small mt">${periodic.map((t) => `<span class="chip static">✨ ${esc(t.text)} <span>${freqLabel(t.alleTage)}</span></span>`).join('')}</div>` : ''}
-      ${o.notizen ? `<div class="small mt">📝 ${nl2br(o.notizen)}</div>` : ''}
-      <a class="btn small ghost mt" href="#/objekt/${id}/bearbeiten">Bearbeiten</a>
-    </div>
     <div class="qa qa-3">
       <a href="#/termin/neu?objekt=${id}"><span>${icon('calendar')}</span>Termin</a>
       <a href="#/einsatz/neu?objekt=${id}"><span>🧽</span>Einsatz</a>
@@ -304,6 +288,29 @@ route('/objekt/:id', async ({ id }) => {
       <a href="#/objekt/${id}/aushang"><span>📌</span>Aushang</a>
       <a href="#/objekt/${id}/qr"><span>${icon('qr')}</span>QR</a>
     </div>
+    ${addr || o.zugang || o.vorOrtName || o.vorOrtTelefon || o.notizen || vertrag.warnung ? `<div class="card obj-head">
+      ${addr ? zeile('navigation', 'c-blau', esc(addr), 'Navigation starten', mapsUrl(addr), true) : ''}
+      ${o.zugang ? zeile('key', 'c-gold', esc(o.zugang), 'Zugang') : ''}
+      ${o.vorOrtName || o.vorOrtTelefon ? zeile('phone', 'c-gruen', esc(o.vorOrtName || 'Ansprechpartner'), o.vorOrtTelefon ? esc(o.vorOrtTelefon) : 'vor Ort', o.vorOrtTelefon ? `tel:${esc(o.vorOrtTelefon.replace(/\s/g, ''))}` : '') : ''}
+      ${vertrag.warnung ? vertragZeile : ''}
+      ${o.notizen ? zeile('fileEdit', 'c-lila', 'Notiz', nl2br(o.notizen)) : ''}
+    </div>` : ''}
+    <details class="card grp haus-details" id="hausDetails" ${hausDetailsOffen ? 'open' : ''}>
+      <summary>${icon('clipboard')}<span class="grow"><b>Alle Angaben</b><small>Auftraggeber, Vertrag, Schlüssel, Aufgaben</small></span></summary>
+      <div class="grp-body">
+        ${zeile('users', 'c-lila', esc(k?.name || 'Auftraggeber fehlt'), k?.ansprechpartner ? esc(k.ansprechpartner) : 'Auftraggeber', `#/kunde/${o.kundeId}`)}
+        ${zeile('key', 'c-orange', schluesselDa ? `${schluesselText(schluesselDa)} bei dir` : 'Schlüssel eintragen', schluesselDa ? 'Schlüssel und Protokoll' : 'Anzahl, Nummer und Ablageort', schluesselAlle.length ? `#/schluessel?objekt=${id}` : `#/schluessel/neu?objekt=${id}`)}
+        ${vertrag.warnung ? '' : vertragZeile}
+        <dl class="fakten">
+          ${[['Rhythmus', esc(rhythmLabel(o))], ['Preis', priceLabel(o)],
+            ['Arbeitszeit', w && isMonthly(o) ? `${fmtNum(Math.round(w.hoursPerMonth * 10) / 10)} Std. im Monat (letzte 90 Tage)` : ''],
+            ['Gebäude', facts.join(' · ')], ['Winterdienst', o.winterAbrechnung && o.winterAbrechnung !== 'keiner' ? 'Ja' : ''],
+            ['Jedes Mal', esc(regular.join(' · '))], ['Extras', periodic.map((t) => `${esc(t.text)} (${freqLabel(t.alleTage)})`).join('<br>')],
+          ].filter(([, x]) => x).map(([name, x]) => `<div><dt>${name}</dt><dd>${x}</dd></div>`).join('')}
+        </dl>
+        <a class="btn ghost block" href="#/objekt/${id}/bearbeiten">✏️ Haus bearbeiten</a>
+      </div>
+    </details>
     ${o.aktiv === false ? `<button class="btn ghost block" id="danke">💌 Dankeschön an ${esc(k?.ansprechpartner || k?.name || 'den Auftraggeber')}</button>` : ''}
     ${plan.length > 1 ? `<h3 class="section">Danach</h3>
     ${plan.slice(1, 4).map((p) => planCard(p, data)).join('')}
@@ -314,6 +321,7 @@ route('/objekt/:id', async ({ id }) => {
     <h3 class="section">Einsätze (${visits.length})</h3>
     ${visits.slice(0, 15).map((v) => visitCard(v, data, false)).join('') || '<div class="empty small">Noch keine Einsätze.</div>'}
   `);
+  $('#hausDetails').addEventListener('toggle', (e) => { hausDetailsOffen = e.target.open; });
   $('#qaMehr')?.addEventListener('click', () => {
     const w = $('#qaWeitere');
     w.hidden = !w.hidden;

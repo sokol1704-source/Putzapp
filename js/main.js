@@ -122,7 +122,7 @@ const swipeHints = ['left', 'right'].map((side) => {
 /* ---------- Wie eine echte App ---------- */
 // Leichtes Klicken im Finger bei Knöpfen, Tabs, Chips und Schaltern
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('button, .btn, .tabbar a, .tile, .qa > *, .chip, .seg a, .typ-knopf, .tag-chip, .fab, summary, input[type=checkbox], input[type=radio], .knopf-ic, .rund');
+  const el = e.target.closest('button, .btn, .tabbar a, .tile, .qa > *, .chip, .seg a, .typ-knopf, .tag-chip, summary, input[type=checkbox], input[type=radio], .knopf-ic, .rund');
   if (!el || el.closest('.frage')) return;
   haptik(el.matches('input, .chip, .seg a, .typ-knopf, .tag-chip, summary') ? 'auswahl' : 'leicht');
 }, true);
@@ -275,6 +275,31 @@ function schnellMenue() {
   vibrate(10);
 }
 $('#fab')?.addEventListener('click', schnellMenue);
+
+/* ---------- Dokumente (Rechnung, Vertrag …): passen auf den Bildschirm, Antippen macht sie groß ---------- */
+const DOK_BREITE = 560; // Mindestbreite von .invoice-doc
+const DOK_GROSS = 1.25;
+function dokZoom() {
+  const z = Math.min(1, (document.documentElement.clientWidth - 32) / DOK_BREITE);
+  document.documentElement.style.setProperty('--dok-zoom', z.toFixed(4));
+  document.body.classList.toggle('dok-klein', z < 1);
+}
+dokZoom();
+window.addEventListener('resize', dokZoom);
+document.addEventListener('click', (e) => {
+  const huelle = e.target.closest('.dok-klein .doc-wrap');
+  if (!huelle || e.target.closest('a, button, input, [data-view]') || !e.target.closest('.invoice-doc')) return;
+  if (String(getSelection())) return; // Text markieren soll nicht vergrößern
+  const doc = huelle.querySelector('.invoice-doc');
+  const r = doc.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  const y = (e.clientY - r.top) / r.height;
+  const gross = huelle.classList.toggle('gross');
+  // Die angetippte Stelle bleibt unter dem Finger
+  const n = doc.getBoundingClientRect();
+  if (gross) huelle.scrollLeft = x * n.width - huelle.clientWidth / 2;
+  window.scrollBy({ top: n.top + y * n.height - e.clientY, behavior: 'instant' });
+});
 
 /* ---------- App-Sperre mit Fingerabdruck (nur Android) ---------- */
 const SPERRE_NACH_MS = 30000; // nach 30 Sekunden im Hintergrund wieder sperren

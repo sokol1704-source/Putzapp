@@ -121,7 +121,7 @@ async function jahr({ p, warte, pruefe, enthaelt, geh, text, uhr, db, setze, sen
     enthaelt('Vertragsliste: unbefristet, 3 Monate', await text('/vertraege'), 'endet er am 30.06.2026');
     pruefe('Unterschriebener Vertrag: Frist gesperrt', await db(async (id) => { location.hash = `#/objekt/${id}/fristen`; await new Promise((r) => setTimeout(r, 300)); return document.querySelector('[name=frist]').disabled; }, A), true);
     await geh(`/schluessel/neu?objekt=${A}`); await setze({ nummer: '12', ort: 'Haken 3' }); await senden();
-    enthaelt('Haus zeigt den Schlüssel', await text(`/objekt/${A}`), '1 Schlüssel bei dir');
+    enthaelt('Haus zeigt den Schlüssel', (await geh(`/objekt/${A}`), await klick('#hausDetails summary'), await p.innerText('main')), '1 Schlüssel bei dir');
   });
 
   await schritt('4 Weitere Auftraggeber', async () => {

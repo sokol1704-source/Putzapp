@@ -1516,12 +1516,7 @@ body.gescrollt .topbar h1 { visibility: visible; }
 .rund .ic { width: 20px; height: 20px; color: currentColor; }
 
 /* Plus-Knopf */
-.fab { position: fixed; z-index: 25; right: 18px; bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border: 0; border-radius: 20px; cursor: pointer; display: grid; place-items: center; color: #2e2309;
   background: linear-gradient(135deg, #f4e4bd, var(--gold-hell) 35%, var(--gold)); box-shadow: 0 16px 30px -12px rgba(160, 120, 40, .85), inset 0 1px 0 rgba(255, 255, 255, .6); transition: transform .2s var(--ease); animation: rise .4s var(--ease) both; }
-.fab:active { transform: scale(.92) rotate(90deg); }
-.fab .ic { width: 28px; height: 28px; stroke-width: 2.4; color: currentColor; }
-body[data-seite="unter"] .fab, .timer-pill:not([hidden]) ~ .fab, body.gesperrt .fab { display: none; }
-@media print { .fab { display: none !important; } }
 .view { padding-bottom: 90px; }
 
 /* Schnell-Auswahl */
@@ -1965,7 +1960,6 @@ button.knopf-zeile { width: 100%; border: 0; background: none; font: inherit; te
 .anteil div, .tour-head .bar div { transform-origin: left; animation: grow 1s cubic-bezier(.2, .8, .2, 1) .35s both; }
 
 /* Plus-Knopf atmet, Tabs federn */
-.fab { animation: atmen 3.2s ease-in-out 1.5s infinite; }
 .tabbar a:active .ico { transform: scale(.82); transition: transform .12s ease; }
 .tabbar a .ico { transition: transform .35s cubic-bezier(.2, 1.6, .4, 1); }
 
@@ -2003,8 +1997,8 @@ button, a, summary, label { touch-action: manipulation; }
 .frage-huelle .sheet { animation: hoch .38s cubic-bezier(.2, 1.15, .4, 1); }
 
 /* Tastatur offen: Tab-Leiste und Plus-Knopf weg, Speichern-Leiste rutscht nach unten */
-body.tastatur .tabbar, body.tastatur .fab { transform: translateY(140%); opacity: 0; pointer-events: none; }
-.tabbar, .fab { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+body.tastatur .tabbar { transform: translateY(140%); opacity: 0; pointer-events: none; }
+.tabbar { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
 body.tastatur .speicher-leiste { bottom: 8px !important; }
 
 /* Design 10: Angebot und Reinigungsplan */

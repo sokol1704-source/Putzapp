@@ -754,7 +754,7 @@ const abschnitt = (nr, titel, inhalt, unter = '') => `<section class="form-absch
 const speicherLeiste = (infoId, knopf) => `<div class="speicher-leiste"><div class="speicher-info" id="${infoId}"></div>${knopf}</div>`;
 
 // Zeile in einer Menü-Karte: farbiges Symbol, Titel, Untertitel, optionaler Hinweis
-const menueZeile = (href, ic, farbe, titel, unter, hinweis = '') => `<a class="info-zeile menue-zeile" href="${href}"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${hinweis ? `<span class="badge warn">${hinweis}</span>` : ''}<span class="muted">›</span></a>`;
+const menueZeile = (href, ic, farbe, titel, unter, hinweis = '') => `<a class="info-zeile menue-zeile" href="${href}"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><b>${titel}</b><small>${unter}</small></span>${hinweis ? `<span class="badge ${/überfällig/.test(hinweis) ? 'bad' : 'warn'}">${hinweis}</span>` : ''}<span class="muted">›</span></a>`;
 const tile = (href, icon, title, sub, badge = '') => `<a class="tile" href="${href}">
     <span class="tile-icon">${icon}</span><b>${title}</b><span class="muted small">${sub}</span>${badge ? `<span class="tile-badge">${badge}</span>` : ''}</a>`;
 
@@ -805,7 +805,7 @@ function planCard(it, data) {
     ${tasks}
     ${it.notiz ? `<div class="small">📝 ${esc(it.notiz)}</div>` : ''}
     <div class="row gap mt plan-knoepfe">
-      <button class="btn small" data-start="${o.id}" data-termin="${it.type === 'termin' ? it.id : ''}">▶️ Start</button>
+      <button class="btn small ${it.datum > today() ? 'ghost' : ''}" data-start="${o.id}" data-termin="${it.type === 'termin' ? it.id : ''}">▶️ Start</button>
       <a class="btn small ghost" href="#/einsatz/neu?objekt=${o.id}${it.type === 'termin' ? `&termin=${it.id}` : ''}">✓ Erledigt</a>
       ${second}
     </div>
