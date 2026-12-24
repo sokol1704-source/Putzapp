@@ -395,3 +395,27 @@ section.jetzt.ueber .jetzt-oben { color: #ffd5db; }
   .jetzt-knoepfe:has(.hin) .btn:not(.hin) .ic { width: 20px; height: 20px; margin: 0; }
   .monat-stats small { font-size: 12.5px !important; }
 }
+
+/* ---------- Lesbarkeit (3.6) ---------- */
+/* Tabelle auf einer App-Seite statt im Dokument: Farben der App, sonst im dunklen Modus unlesbar */
+form .inv-items tbody td { border-color: var(--border); }
+form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
+.view > .doc-h3 { color: var(--text); }
+.datum-kachel:not(.heute) { color: color-mix(in srgb, var(--c) 72%, var(--text)); }
+.datum-kachel small { opacity: 1; }
+.btn.danger.ghost, .haus-chips .bad, .neg, .gefahr > summary { color: color-mix(in srgb, var(--c-rot) 78%, var(--text)) !important; }
+.liste-av.initialen { background: color-mix(in srgb, var(--c, var(--brand)) 78%, #000); }
+.hinweise .badge.warn { color: var(--auf-sonne); background: var(--sonne); }
+.typ-knoepfe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.typ-knopf { min-width: 0; overflow-wrap: anywhere; }
+.speicher-info b, .speicher-info small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.2; }
+.plan-knoepfe .btn { padding-left: 6px; padding-right: 6px; }
+@media (max-width: 380px) {
+  .form .typ-knopf { padding: 10px; gap: 7px; font-size: 14.5px; hyphens: auto; }
+  .typ-knopf span .ic { width: 20px; height: 20px; }
+  .speicher-info b { font-size: 17.5px; } .speicher-info small { font-size: 13px; }
+  .speicher-leiste { padding-left: 16px; }
+}
+@media (prefers-color-scheme: dark) { .mehr-hinweise summary { color: #5fd6c3; } }
+.card.hint .muted { color: inherit; }
+@media (prefers-color-scheme: dark) { .liste-av.initialen { background: color-mix(in srgb, var(--c, var(--brand)) 60%, #000); } }
