@@ -105,7 +105,7 @@ async function jahr({ p, warte, pruefe, enthaelt, geh, text, uhr, db, setze, sen
     pruefe('Preis aus dem Angebot am Haus', o.monatspauschale, a.monatspreis);
     pruefe('Rhythmus aus dem Angebot am Haus', o.intervallTage, 7);
     enthaelt('Auftraggeber angelegt', await text('/kunden'), 'Hausverwaltung Rhein');
-    enthaelt('Startseite: Vertrag wartet auf Unterschrift', await text('/'), 'Unterschrift des Auftraggebers');
+    enthaelt('Startseite mahnt keine Unterschrift an (Verträge gehen auf Papier raus)', await text('/'), 'Unterschrift des Auftraggebers', false);
     enthaelt('Vertrag ohne Beginn gilt nicht als laufend', await text(`/objekt/${A}/fristen`, '.frist-stand'), 'Läuft unbefristet', false);
   });
 
@@ -117,7 +117,6 @@ async function jahr({ p, warte, pruefe, enthaelt, geh, text, uhr, db, setze, sen
     await geh(`/objekt/${A}/vertrag`);
     await setze({ beginn: '2026-03-01', frist: '3' });
     await warte(); await unterschreiben('#signAG'); await unterschreiben('#signAN');
-    enthaelt('Startseite: Vertragshinweis ist weg', await text('/'), 'Unterschrift des Auftraggebers', false);
     enthaelt('Vertragsliste: unbefristet, 3 Monate', await text('/vertraege'), 'endet er am 30.06.2026');
     pruefe('Unterschriebener Vertrag: Frist gesperrt', await db(async (id) => { location.hash = `#/objekt/${id}/fristen`; await new Promise((r) => setTimeout(r, 300)); return document.querySelector('[name=frist]').disabled; }, A), true);
     await geh(`/schluessel/neu?objekt=${A}`); await setze({ nummer: '12', ort: 'Haken 3' }); await senden();

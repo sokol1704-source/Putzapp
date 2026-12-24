@@ -146,8 +146,7 @@ route('/objekt/:id/fristen', async ({ id }) => {
         ${sig ? `<p class="muted small">Dieser Vertrag ist in der App unterschrieben. Laufzeit und Frist kannst du nur <a href="#/objekt/${id}/vertrag">im Vertrag</a> ändern, danach muss er neu unterschrieben werden.</p>` : ''}
         <label>Beginn<input type="date" name="beginn" value="${esc(v.beginn)}" ${sig ? 'disabled' : ''}></label>
         <label>Kündigungsfrist<select name="frist" ${sig ? 'disabled' : ''}>${[1, 2, 3, 6].map((m) => `<option value="${m}" ${Number(v.frist) === m ? 'selected' : ''}>${m} Monat${m === 1 ? '' : 'e'}</option>`).join('')}</select></label>
-        ${laufzeitFelder(v, !!sig)}
-        ${sig ? '' : `<label class="check"><input type="checkbox" name="extern" ${v.extern ? 'checked' : ''}> Vertrag ist schon unterschrieben (Papier oder PDF)</label>`}`)}
+        ${laufzeitFelder(v, !!sig)}`)}
       ${abschnitt(2, 'Preis', `
         <label>Aktueller Preis gilt seit<input type="date" name="preisSeit" max="${today()}" value="${esc(seit)}"></label>
         <p class="muted small">Nach einem Jahr erinnert dich die App, den Preis zu prüfen.</p>`)}
@@ -167,7 +166,7 @@ route('/objekt/:id/fristen', async ({ id }) => {
   const lesen = () => {
     const neu = structuredClone(o);
     if (!sig && (o.vertrag || form.beginn.value || form.laufzeit.value)) {
-      neu.vertrag = { ...v, beginn: form.beginn.value, frist: Number(form.frist.value), laufzeit: form.laufzeit.value, ende: form.laufzeit.value ? form.ende.value : '', extern: form.extern.checked };
+      neu.vertrag = { ...v, beginn: form.beginn.value, frist: Number(form.frist.value), laufzeit: form.laufzeit.value, ende: form.laufzeit.value ? form.ende.value : '', extern: v.extern };
     }
     if (form.preisSeit.value && form.preisSeit.value !== seit) neu.preisSeit = form.preisSeit.value;
     if (form.gekuendigt.checked) neu.kuendigung = { von: form.von.value, am: form.am.value, zum: form.zum.value };

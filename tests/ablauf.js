@@ -256,11 +256,11 @@ const anzahl = (p, store) => p.evaluate((s) => DB.all(s).then((r) => r.length), 
   else if (!(pixel.unten < 120 && pixel.oben > 230)) report.push(`Fotostempel fehlt (unten ${pixel.unten}, oben ${pixel.oben})`);
   else ok.push('Fotostempel: Datum/Uhrzeit/Haus unten links im Foto');
 
-  // 4f) Startseite: Vertrag ohne Unterschrift des Auftraggebers wird angezeigt
+  // 4f) Startseite: kein Hinweis auf fehlende Unterschrift (Verträge werden ausgedruckt)
   await geh('/');
   const startTxt = await p.evaluate(() => document.body.innerText);
-  if (!/Vertr(ag|äge) wart/.test(startTxt)) report.push('Startseite: Hinweis auf fehlende Vertragsunterschrift fehlt');
-  else ok.push('Startseite: Hinweis auf fehlende Vertragsunterschrift');
+  if (!startTxt.trim() || /Vertr(ag|äge) wart/.test(startTxt)) report.push('Startseite: leer oder Hinweis auf Vertragsunterschrift noch da');
+  else ok.push('Startseite: kein Hinweis auf Vertragsunterschrift');
 
   // 4g) Angebot bearbeiten: Leistungsumfang ändern, zweite Variante, dann mit Grund ablehnen
   const angId = await p.evaluate(async () => (await DB.all('angebote'))[0]?.id);

@@ -1168,7 +1168,7 @@ route('/angebot/:id', async ({ id }) => {
       zugang: '', vorOrtName: '', vorOrtTelefon: '', intervallTage: iv, wochentag: '', uhrzeit: '',
       abrechnung: 'monat', monatspauschale: preis, stundensatz: S.stundensatz,
       winterAbrechnung: a.winterArt === 'pauschal' ? 'pauschal' : a.winterPreis ? 'einsatz' : 'keiner', winterPreis: a.winterPreis || 0, notizen: `Aus Angebot ${a.nummer}`, aktiv: true, aufgaben: tasks,
-      // Vertrag gleich vormerken: erscheint auf der Startseite, bis der Auftraggeber unterschrieben hat
+      // Vertrag gleich vormerken
       vertrag: { zyklus: 'monat' },
     };
     assignStarts(o, [], []);

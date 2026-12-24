@@ -44,9 +44,6 @@ route('/', async () => {
     if (!job || data.invoices.some((i) => i.zeitraum === job.jahr && i.status !== 'storniert' && i.objekte?.some((x) => x.id === o.id))) return null;
     return { o, ...job };
   }).filter(Boolean);
-  // Verträge, die vorbereitet, aber noch nicht vom Auftraggeber unterschrieben sind
-  const unterschrieben = new Set((await DB.all('unterschriften')).map((u) => u.id));
-  const vertragOffen = data.objects.filter((o) => o.aktiv !== false && o.vertrag && !o.vertrag.extern && !unterschrieben.has(`vertrag_${o.id}_ag`));
   // Heute fällige Häuser (inkl. überfällige) zum direkten Starten
   const erledigtHeute = new Set(data.visits.filter((v) => v.datum === t).map((v) => v.objektId));
   const heuteHaeuser = [...overdue, ...heute].filter((p) => p.objektId && data.omap[p.objektId] && !erledigtHeute.has(p.objektId))
@@ -114,7 +111,6 @@ route('/', async () => {
     ...jahresrechnungen.map((j) => ['📅', `Jahresrechnung ${j.jahr} für ${esc(objLabel(j.o))} ${j.modus === 'nach' ? `stellen – Frist Mitte Juni ${jahrJetzt}` : 'im Voraus stellen'}`, `#/objekt/${j.o.id}/jahresrechnung?jahr=${j.jahr}&modus=${j.modus}`]),
     monatJetzt <= 7 && data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1)) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
     ...fristPunkte(data.objects),
-    vertragOffen.length && ['✍️', `${vertragOffen.length} ${vertragOffen.length === 1 ? 'Vertrag wartet' : 'Verträge warten'} auf die Unterschrift des Auftraggebers`, `#/objekt/${vertragOffen[0].id}/vertrag`],
     preisAlt.length && ['📈', `${preisAlt.length} ${preisAlt.length === 1 ? 'Haus ohne' : 'Häuser ohne'} Preisanpassung seit über einem Jahr`, '#/preise'],
     akquiseDue && ['🎯', `${akquiseDue} ${akquiseDue === 1 ? 'Interessent wartet' : 'Interessenten warten'} auf Nachfassen`, '#/akquise'],
     maengelAlt && ['⏰', `${maengelAlt} ${maengelAlt === 1 ? 'Mangel' : 'Mängel'} seit über ${NACHFASS_TAGE} Tagen offen`, '#/maengel'],
