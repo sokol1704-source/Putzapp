@@ -267,11 +267,13 @@ function schnellMenue() {
   huelle.innerHTML = `<div class="sheet schnell">
     <div class="sheet-griff"></div>
     <h3>Schnell erfassen</h3>
-    <div class="schnell-grid">${SCHNELL.map(([ic, text, href, farbe]) => `<a href="${href}" class="${farbe}"><span>${icon(ic)}</span>${text}</a>`).join('')}</div>
+    <div class="schnell-grid">${SCHNELL.map(([ic, text, href, farbe]) => `<a href="${href}" class="${farbe}"><span>${icon(ic)}</span>${text}</a>`).join('')}
+      <button type="button" class="c-blau" id="qrCheckin"><span>${icon('qr')}</span>QR-Check-in am Haus</button></div>
   </div>`;
   const zu = () => { huelle.classList.add('closing'); setTimeout(() => huelle.remove(), 200); };
-  huelle.addEventListener('click', (e) => { if (e.target === huelle || e.target.closest('a')) zu(); });
+  huelle.addEventListener('click', (e) => { if (e.target === huelle || e.target.closest('a, button')) zu(); });
   document.body.appendChild(huelle);
+  $('#qrCheckin', huelle).addEventListener('click', qrCheckin);
   vibrate(10);
 }
 $('#fab')?.addEventListener('click', schnellMenue);

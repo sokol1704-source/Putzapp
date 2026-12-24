@@ -77,7 +77,7 @@ route('/', async () => {
         ${lauf ? `<button class="btn light breit" type="button" id="jetztFertig" style="min-height:70px">${icon('stop')} Fertig</button>`
       : `<button class="btn light" type="button" data-start="${o.id}" data-termin="${termin}">${icon('play')} Start</button>
         <a class="btn glass" href="#/einsatz/neu?objekt=${o.id}${termin ? `&termin=${termin}` : ''}">${icon('check')} Erledigt</a>
-        <a class="btn glass breit" href="${mapsUrl(adresse || objLabel(o))}" target="_blank" rel="noopener">${icon('navigation')} Hinfahren</a>`}
+        <a class="btn glass hin" href="${mapsUrl(adresse || objLabel(o))}" target="_blank" rel="noopener" aria-label="Hinfahren">${icon('navigation')}</a>`}
       </div>
     </section>`;
   })();
@@ -109,6 +109,7 @@ route('/', async () => {
   // Alle offenen Punkte in einer Karte zusammenfassen
   const punkte = [
     ueberfaellig.length && ['💶', `${ueberfaellig.length} ${ueberfaellig.length === 1 ? 'Rechnung ist' : 'Rechnungen sind'} überfällig`, '#/rechnungen'],
+    dueCustomers.length && ['🧾', `Rechnungen für ${esc(monthLabel(pm))} erstellen (${dueCustomers.length})`, `#/monatsabschluss?monat=${pm}`],
     morgenPlan.length && ['📨', `Morgen ${morgenPlan.length} ${morgenPlan.length === 1 ? 'Termin' : 'Termine'} – Auftraggeber Bescheid geben`, '#/bestaetigen'],
     ...jahresrechnungen.map((j) => ['📅', `Jahresrechnung ${j.jahr} für ${esc(objLabel(j.o))} ${j.modus === 'nach' ? `stellen – Frist Mitte Juni ${jahrJetzt}` : 'im Voraus stellen'}`, `#/objekt/${j.o.id}/jahresrechnung?jahr=${j.jahr}&modus=${j.modus}`]),
     monatJetzt <= 7 && data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1)) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
@@ -118,15 +119,17 @@ route('/', async () => {
     akquiseDue && ['🎯', `${akquiseDue} ${akquiseDue === 1 ? 'Interessent wartet' : 'Interessenten warten'} auf Nachfassen`, '#/akquise'],
     maengelAlt && ['⏰', `${maengelAlt} ${maengelAlt === 1 ? 'Mangel' : 'Mängel'} seit über ${NACHFASS_TAGE} Tagen offen`, '#/maengel'],
     angeboteAlt && ['✉️', `${angeboteAlt} ${angeboteAlt === 1 ? 'Angebot wartet' : 'Angebote warten'} auf Antwort`, '#/angebote'],
+    fastLeer.length && ['🛒', `Fast leer: ${esc(fastLeer.map((m) => m.name).join(', '))}`, '#/material?tab=einkauf'],
     S.cloud?.fehler && ['💾', 'Sicherung hat nicht geklappt – bitte prüfen', '#/einstellungen'],
     backupDue && ['💾', 'Zeit für eine Datensicherung', '#/einstellungen'],
     !settingsComplete() && ['⚠️', 'Firmendaten fehlen für korrekte Rechnungen', '#/einstellungen'],
   ].filter(Boolean);
   const hinweisZeile = ([ic, text, href]) => `<a class="hinweis" href="${href}"><span>${ic}</span><span class="grow">${text}</span><span class="muted">›</span></a>`;
+  const sichtbar = punkte.length > 4 ? 3 : 4; // „1 weitere anzeigen“ lohnt sich nicht
   const hinweisKarte = punkte.length === 0 ? '' : `<div class="card hinweise">
     <div class="row between"><span class="karte-titel">Zu erledigen</span><span class="badge warn">${punkte.length}</span></div>
-    ${punkte.slice(0, 4).map(hinweisZeile).join('')}
-    ${punkte.length > 4 ? `<details class="mehr-hinweise"><summary>${punkte.length - 4} weitere anzeigen</summary>${punkte.slice(4).map(hinweisZeile).join('')}</details>` : ''}
+    ${punkte.slice(0, sichtbar).map(hinweisZeile).join('')}
+    ${punkte.length > sichtbar ? `<details class="mehr-hinweise"><summary>${punkte.length - sichtbar} weitere anzeigen</summary>${punkte.slice(sichtbar).map(hinweisZeile).join('')}</details>` : ''}
   </div>`;
 
   render(S.firma, `
@@ -134,37 +137,26 @@ route('/', async () => {
       <h2>${greet}${firstName ? `, ${esc(firstName)}` : ''}</h2></div>
     ${jetztKarte}
     ${heuteKarte}
-    <div class="gross-knoepfe">
-      <a class="gross-knopf" href="#/einsatz/neu">${icon('checkSquare')}Einsatz erfassen</a>
-      <a class="gross-knopf c-blau" href="#/tour">${icon('truck')}Tour ansehen</a>
-      <a class="gross-knopf c-gold" href="#/rechnung/neu">${icon('receipt')}Rechnung schreiben</a>
-      <a class="gross-knopf c-rot" href="#/mangel/neu">${icon('alert')}Mangel melden</a>
+    <div class="qa start-qa">
+      <a href="#/einsatz/neu"><span>${icon('checkSquare')}</span>Einsatz</a>
+      <a href="#/tour" style="--c:var(--c-blau)"><span>${icon('truck')}</span>Tour</a>
+      <a href="#/rechnung/neu" style="--c:var(--c-gold)"><span>${icon('receipt')}</span>Rechnung</a>
+      <a href="#/mangel/neu" style="--c:var(--c-rot)"><span>${icon('alert')}</span>Mangel</a>
     </div>
-    <div class="wochen-streifen">${woche}</div>
     ${hinweisKarte}
-    ${fastLeer.length ? `<a class="card link shop-hint" href="#/material?tab=einkauf"><div class="row between"><b>🛒 ${fastLeer.length} ${fastLeer.length === 1 ? 'Sache' : 'Sachen'} fast leer</b><span class="muted">›</span></div>
-      <div class="muted small">${esc(fastLeer.map((m) => m.name).join(', '))}</div></a>` : ''}
+    <div class="wochen-streifen">${woche}</div>
     <div id="weather"></div>
-    <div class="qa qa-3">
-      <a href="#/winter/neu"><span>${icon('snow')}</span>Winterdienst</a>
-      <button type="button" id="qrCheckin"><span>${icon('qr')}</span>QR-Check-in</button>
-      <button type="button" id="mehrErfassen"><span>${icon('plus')}</span>Mehr erfassen</button>
-    </div>
     <h3 class="section">${new Date().toLocaleDateString('de-DE', { month: 'long' })}</h3>
     <div class="kpi-grid">
       <a class="kpi" href="#/rechnungen"><span class="kpi-label">Eingenommen</span><b data-count="${umsatzMonat}" data-money>${money(umsatzMonat)}</b></a>
       <a class="kpi" href="#/rechnungen?filter=offen"><span class="kpi-label">Noch offen</span><b data-count="${offenSumme}" data-money>${money(offenSumme)}</b></a>
-      <a class="kpi" href="#/einsaetze"><span class="kpi-label">Einsätze erledigt</span><b>${einsaetzeMonat.length}${monatGesamt > einsaetzeMonat.length ? ` von ${monatGesamt}` : ''}</b></a>
-      <a class="kpi" href="#/einsaetze"><span class="kpi-label">Arbeitszeit</span><b>${fmtNum(stundenMonat)} h</b></a>
-      <a class="kpi" href="#/einsaetze?filter=offen"><span class="kpi-label">Nicht abgerechnet</span><b>${unbilled}</b></a>
-      <a class="kpi" href="#/maengel"><span class="kpi-label">Offene Mängel</span><b>${maengelOffen}</b></a>
     </div>
-    ${dueCustomers.length ? `<h3 class="section">🧾 Rechnungen für ${esc(monthLabel(pm))}</h3>
-      <div class="card">${dueCustomers.map((c) => `<div class="heute-zeile">
-        <a class="heute-info" href="#/kunde/${c.id}"><span class="liste-av initialen">${esc(kundeInitialen(c.name))}</span>
-          <span class="grow"><b>${esc(c.name)}</b><small>Monatsrechnung fällig</small></span></a>
-        <a class="btn small" href="#/rechnung/neu?kunde=${c.id}&monat=${pm}">Erstellen</a>
-      </div>`).join('')}</div>` : ''}
+    <div class="card haus-stats monat-stats">
+      <a href="#/einsaetze"><small>Einsätze</small><b>${einsaetzeMonat.length}${monatGesamt > einsaetzeMonat.length ? `<i>/${monatGesamt}</i>` : ''}</b></a>
+      <a href="#/einsaetze"><small>Stunden</small><b>${fmtNum(stundenMonat)}</b></a>
+      <a href="#/einsaetze?filter=offen"><small>Unberechnet</small><b>${unbilled}</b></a>
+      <a href="#/maengel" class="${maengelOffen ? 'rot' : ''}"><small>Mängel</small><b>${maengelOffen}</b></a>
+    </div>
     ${plan.length ? '' : `<div class="empty">
       <p>Noch keine anstehenden Reinigungen.</p>
       <p class="muted small">Lege Häuser mit Reinigungsplan an – dann siehst du hier, wann du wo putzen musst.</p>
@@ -172,8 +164,6 @@ route('/', async () => {
     </div>`}
   `, { tab: 'start', back: false });
   fillWeatherCard($('#weather'), data.objects);
-  $('#qrCheckin')?.addEventListener('click', qrCheckin);
-  $('#mehrErfassen')?.addEventListener('click', schnellMenue);
   $('#jetztFertig')?.addEventListener('click', () => $('#timerPill').click());
   const uhr = setInterval(() => {
     const el = $('#jetztUhr');
