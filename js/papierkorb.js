@@ -6,7 +6,7 @@
 //   wieder:    [{ store, id, felder }]    Verknüpfungen, die beim Wiederherstellen zurückgesetzt werden
 //   fotos:     [id]                       Fotos bleiben in ihrer Tabelle liegen und werden erst beim Leeren entfernt
 const PAPIERKORB_TAGE = 30;
-const PAPIERKORB_ICON = { zaehler: 'gauge', aufgaben: 'clipboard', customers: 'users', objects: 'building', visits: 'checkSquare', appointments: 'calendar', invoices: 'receipt', angebote: 'fileEdit', maengel: 'alert', winter: 'snow', ausgaben: 'receipt', fahrten: 'truck', material: 'droplet', akquise: 'target', schluessel: 'key', unterschriften: 'edit', photos: 'camera' };
+const PAPIERKORB_ICON = { einnahmen: 'euro', zaehler: 'gauge', aufgaben: 'clipboard', customers: 'users', objects: 'building', visits: 'checkSquare', appointments: 'calendar', invoices: 'receipt', angebote: 'fileEdit', maengel: 'alert', winter: 'snow', ausgaben: 'receipt', fahrten: 'truck', material: 'droplet', akquise: 'target', schluessel: 'key', unterschriften: 'edit', photos: 'camera' };
 
 async function inPapierkorb({ titel, unter = '', art, eintraege = [], wieder = [], fotos = [] }) {
   // Erst sichern, dann löschen: Bricht die App dazwischen ab, geht nichts verloren
@@ -37,7 +37,7 @@ async function papierkorbHindernis(p) {
   return '';
 }
 async function fotoBesitzer(id) {
-  for (const store of ['visits', 'maengel', 'winter', 'ausgaben', 'material', 'angebote', 'zaehler', 'aufgaben']) {
+  for (const store of ['visits', 'maengel', 'winter', 'ausgaben', 'material', 'angebote', 'zaehler', 'aufgaben', 'einnahmen']) {
     const item = await DB.get(store, id);
     if (item) return { store, item };
   }

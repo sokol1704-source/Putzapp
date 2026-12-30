@@ -192,7 +192,7 @@ route('/mehr', async () => {
   const aufgaben = (await aufgabenOffen()).length;
   const overdue = data.invoices.filter((i) => i.status === 'offen' && i.faellig < t).length;
   const monat = t.slice(0, 7);
-  const einnahmen = summeIn(zufluesse(data.invoices), monat);
+  const einnahmen = summeIn(zufluesse(data.invoices), monat) + summeIn(await DB.all('einnahmen'), monat);
   const ausgaben = (await DB.all('ausgaben')).filter((a) => a.datum.startsWith(monat) && !a.privat).reduce((s, a) => s + (a.betrag || 0), 0);
   const einsaetze = data.visits.filter((v) => v.datum.startsWith(monat)).length;
   const k = data.customers.length;

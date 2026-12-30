@@ -459,3 +459,6 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 .fk-betrag input { width: 96px; margin: 0; text-align: right; font-size: 18px; font-weight: 800; }
 .afa-feld { padding: 16px; margin: 4px 0 12px; border-radius: 22px; background: color-mix(in srgb, var(--sonne) 18%, var(--card)); }
 .afa-feld > :last-child { margin-bottom: 0; }
+.nj-karte .info-zeile { padding-top: 0; }
+.nj-karte .seg { margin: 8px 0 0; }
+.nj-karte p { margin: 10px 0 0; }

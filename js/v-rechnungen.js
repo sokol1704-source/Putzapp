@@ -136,6 +136,7 @@ route('/rechnungen', async (_, q) => {
   const year = new Date().getFullYear();
   // Kleinunternehmergrenze nach Zahlungseingang (§ 19 UStG: vereinnahmte Entgelte)
   const zu = zufluesse(invoices);
+  zu.push(...(await DB.all('einnahmen')).filter((e) => einnahmeArt(e).ku));
   const umsatz = summeIn(zu, String(year));
   const umsatzVJ = summeIn(zu, String(year - 1));
   const pct = Math.min(100, (umsatz / KU_GRENZE_VORJAHR) * 100);

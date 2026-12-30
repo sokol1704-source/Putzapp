@@ -190,7 +190,7 @@ const BASE = process.env.APP_URL || 'http://localhost:8765/';
 
     /* Jahresabschluss-Assistent */
     const pr = jahresabschlussPruefung(j, await financeData(j), await DB.all('invoices'), await DB.all('visits'));
-    pruefe('Jahresabschluss: sieben Prüfpunkte', pr.length, 7);
+    pruefe('Jahresabschluss: acht Prüfpunkte', pr.length, 8);
     pruefe('Jahresabschluss: Rechnungsnummern lückenlos erkannt', pr[0].ok, true);
     pruefe('Jahresabschluss: fehlendes Belegfoto erkannt', pr[1].ok, false);
     pruefe('Jahresabschluss: unvollständiges Fahrtenbuch erkannt', pr[4].ok, false);

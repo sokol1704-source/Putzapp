@@ -39,7 +39,7 @@ async function festkostenAnlegen(a, rhythmus) {
 async function festkostenBuchen(f, datum, betrag = f.betrag) {
   const id = `fest-${f.id}-${datum}`;
   if (!await DB.get('ausgaben', id)) {
-    await DB.put('ausgaben', { id, festId: f.id, datum, betrag, kategorie: f.kategorie, beschreibung: f.beschreibung, zahlung: f.zahlung, privat: f.privat, objektId: f.objektId, fotoAnzahl: 0 });
+    await DB.put('ausgaben', { id, festId: f.id, datum, betrag, kategorie: f.kategorie, beschreibung: f.beschreibung, zahlung: f.zahlung, privat: f.privat, objektId: f.objektId, faellig: datum, fotoAnzahl: 0 });
   }
   if (!f.fertig.includes(datum)) f.fertig.push(datum);
 }

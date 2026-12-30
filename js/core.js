@@ -341,21 +341,34 @@ const monatlichAbgerechnet = (o) => zyklusOf(o) === 'monat';
 // Zahlungseingänge (Zufluss): bezahlte Rechnungen, bei Ratenzahlung jede bezahlte Rate einzeln.
 // Teilzahlungen zählen an dem Tag, an dem sie eingegangen sind.
 // Grundlage für EÜR und Kleinunternehmergrenze (§ 19 UStG rechnet nach vereinnahmten Entgelten).
+// quelle ist der Satz mit dem Zahlungstag, dort steht auch die Zuordnung um Neujahr (steuerJahr).
+// jahr/monat sagen, wo die Zahlung in der Steuer zählt; datum bleibt der Tag, an dem das Geld kam.
 function zufluesse(invoices) {
   const out = [];
   for (const i of invoices) {
     if (i.status === 'storniert') continue;
     if (i.raten) {
-      for (const r of i.raten) if (r.bezahltAm) out.push({ datum: r.bezahltAm, betrag: r.betrag, nummer: `${i.nummer} Rate ${r.nr}`, kunde: i.kunde, inv: i });
+      for (const r of i.raten) if (r.bezahltAm) out.push({ datum: r.bezahltAm, betrag: r.betrag, nummer: `${i.nummer} Rate ${r.nr}`, kunde: i.kunde, inv: i, quelle: r });
     } else if (i.zahlungen?.length) {
       const n = i.zahlungen.length;
-      i.zahlungen.forEach((z, x) => out.push({ datum: z.datum, betrag: z.betrag, nummer: n === 1 && z.betrag === i.summe ? i.nummer : `${i.nummer} Teilzahlung ${x + 1}`, kunde: i.kunde, inv: i }));
+      i.zahlungen.forEach((z, x) => out.push({ datum: z.datum, betrag: z.betrag, nummer: n === 1 && z.betrag === i.summe ? i.nummer : `${i.nummer} Teilzahlung ${x + 1}`, kunde: i.kunde, inv: i, quelle: z }));
     } else if (i.status === 'bezahlt') {
-      out.push({ datum: i.bezahltAm || i.datum, betrag: i.summe, nummer: i.nummer, kunde: i.kunde, inv: i });
+      out.push({ datum: i.bezahltAm || i.datum, betrag: i.summe, nummer: i.nummer, kunde: i.kunde, inv: i, quelle: i });
     }
   }
-  return out.sort((a, b) => a.datum.localeCompare(b.datum));
+  return out.map((z) => ({ ...z, jahr: steuerJahrVon(z.quelle, z.datum), monat: steuerMonatVon(z.quelle, z.datum) })).sort((a, b) => a.datum.localeCompare(b.datum));
 }
+// Zehn-Tage-Regel (§ 11 EStG): Nur vom 22.12. bis 10.1. darf eine Zahlung ins Nachbarjahr zählen, sonst gilt immer der Zahlungstag
+const steuerNachbar = (datum) => {
+  const j = Number(datum.slice(0, 4));
+  const tag = datum.slice(5);
+  return tag >= '12-22' ? String(j + 1) : tag <= '01-10' ? String(j - 1) : '';
+};
+const steuerJahrVon = (satz, datum) => (satz.steuerJahr && satz.steuerJahr === steuerNachbar(datum) ? satz.steuerJahr : datum.slice(0, 4));
+const steuerMonatVon = (satz, datum) => {
+  const j = steuerJahrVon(satz, datum);
+  return j === datum.slice(0, 4) ? datum.slice(0, 7) : j < datum.slice(0, 4) ? `${j}-12` : `${j}-01`;
+};
 const summeIn = (zu, prefix) => zu.filter((z) => z.datum.startsWith(prefix)).reduce((s, z) => s + z.betrag, 0);
 const KU_GRENZE_VORJAHR = 2500000; // 25.000 € Einnahmen im Vorjahr
 const KU_GRENZE_LAUFEND = 10000000; // 100.000 € Einnahmen im laufenden Jahr

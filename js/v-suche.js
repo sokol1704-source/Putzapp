@@ -1,11 +1,11 @@
 'use strict';
 
 /* ---------- Globale Suche: Auftraggeber, Häuser, Rechnungen, Angebote, Ausgaben, Material ---------- */
-const SUCHE_GRUPPEN = [['alle', 'Alle'], ['kunden', 'Auftraggeber'], ['haeuser', 'Häuser'], ['rechnungen', 'Rechnungen'], ['angebote', 'Angebote'], ['ausgaben', 'Ausgaben'], ['material', 'Material'], ['aufgaben', 'Aufgaben']];
+const SUCHE_GRUPPEN = [['alle', 'Alle'], ['kunden', 'Auftraggeber'], ['haeuser', 'Häuser'], ['rechnungen', 'Rechnungen'], ['angebote', 'Angebote'], ['ausgaben', 'Ausgaben'], ['einnahmen', 'Einnahmen'], ['material', 'Material'], ['aufgaben', 'Aufgaben']];
 
 route('/suche', async (_, q) => {
-  const [customers, objects, invoices, angebote, ausgaben, material, aufgaben] = await Promise.all(
-    ['customers', 'objects', 'invoices', 'angebote', 'ausgaben', 'material', 'aufgaben'].map((s) => DB.all(s)),
+  const [customers, objects, invoices, angebote, ausgaben, material, aufgaben, einnahmen] = await Promise.all(
+    ['customers', 'objects', 'invoices', 'angebote', 'ausgaben', 'material', 'aufgaben', 'einnahmen'].map((s) => DB.all(s)),
   );
   const kmap = Object.fromEntries(customers.map((c) => [c.id, c]));
   const norm = (v) => String(v ?? '').toLowerCase();
@@ -37,6 +37,8 @@ route('/suche', async (_, q) => {
         href: `#/angebot/${a.id}`, title: a.nummer, sub: `${a.empfaenger?.name ?? ''} · ${money(a.monatspreis)}/Monat` }))],
       ['ausgaben', '💸 Ausgaben', ausgaben.filter((a) => hit(a.beschreibung, a.kategorie)).map((a) => ({
         href: `#/ausgabe/${a.id}`, title: a.beschreibung || a.kategorie, sub: `${fmtDate(a.datum)} · ${money(a.betrag)}` }))],
+      ['einnahmen', '💶 Andere Einnahmen', einnahmen.filter((e) => hit(e.beschreibung, einnahmeArt(e).name)).map((e) => ({
+        href: `#/einnahme/${e.id}`, title: e.beschreibung || einnahmeArt(e).name, sub: `${fmtDate(e.datum)} · ${money(e.betrag)}` }))],
       ['material', '🧴 Material', material.filter((m) => hit(m.name, m.notiz, m.kategorie)).map((m) => ({
         href: '#/material?tab=lager', title: m.name, sub: `${fmtNum(m.bestand)} ${m.einheit} auf Lager` }))],
       ['aufgaben', '📋 Aufgaben', aufgabenSort(aufgaben).filter((a) => hit(a.titel, a.notiz)).map((a) => ({
@@ -44,7 +46,7 @@ route('/suche', async (_, q) => {
     ].filter(([key, , list]) => show(key) && list.length);
     const total = groups.reduce((sum, [, , l]) => sum + l.length, 0);
     if (!total) return `<div class="empty">Keine Treffer für „${esc(term)}“${gruppe !== 'alle' || nurOffen ? '. Versuche, den Filter zu ändern.' : '.'}</div>`;
-    const STIL = { kunden: ['users', 'c-lila'], haeuser: ['building', 'c-gruen'], rechnungen: ['receipt', 'c-gold'], angebote: ['fileEdit', 'c-orange'], ausgaben: ['euro', 'c-rot'], material: ['package', 'c-blau'], aufgaben: ['clipboard', 'c-orange'] };
+    const STIL = { kunden: ['users', 'c-lila'], haeuser: ['building', 'c-gruen'], rechnungen: ['receipt', 'c-gold'], angebote: ['fileEdit', 'c-orange'], ausgaben: ['euro', 'c-rot'], einnahmen: ['euro', 'c-gruen'], material: ['package', 'c-blau'], aufgaben: ['clipboard', 'c-orange'] };
     return `<p class="muted small">${total} Treffer für „${esc(term)}“</p>` + groups.map(([key, title, list]) => `<h3 class="section">${title} (${list.length})</h3>
       <div class="card treffer-karte">${list.slice(0, 20).map((r) => `<a class="info-zeile search-hit" href="${r.href}"><span class="liste-av ${STIL[key][1]}">${icon(STIL[key][0])}</span><span class="grow"><b>${hl(r.title, term)}</b><small>${hl(r.sub, term)}</small></span><span class="muted">›</span></a>`).join('')}</div>`).join('');
   };
@@ -82,12 +84,13 @@ function hl(text, term) {
 
 /* ---------- Fotosuche: alle Fotos nach Haus und Monat ---------- */
 route('/fotos', async (_, q) => {
-  const [photos, visits, maengel, ausgaben, objects, zaehler] = await Promise.all(['photos', 'visits', 'maengel', 'ausgaben', 'objects', 'zaehler'].map((s) => DB.all(s)));
+  const [photos, visits, maengel, ausgaben, objects, zaehler, einnahmen] = await Promise.all(['photos', 'visits', 'maengel', 'ausgaben', 'objects', 'zaehler', 'einnahmen'].map((s) => DB.all(s)));
   // Wem gehört ein Foto? Einsatz, Mangel oder Ausgabe (mit Datum und Haus)
   const herkunft = new Map();
   visits.forEach((v) => herkunft.set(v.id, { datum: v.datum, objektId: v.objektId, href: `#/einsatz/${v.id}` }));
   maengel.forEach((m) => herkunft.set(m.id, { datum: m.datum, objektId: m.objektId, href: `#/mangel/${m.id}` }));
   ausgaben.forEach((a) => herkunft.set(a.id, { datum: a.datum, objektId: '', href: `#/ausgabe/${a.id}` }));
+  einnahmen.forEach((e) => herkunft.set(e.id, { datum: e.datum, objektId: '', href: `#/einnahme/${e.id}` }));
   const zaehlerVon = new Map(zaehler.map((z) => [z.id, z]));
   const fotoVon = (p) => {
     const z = zaehlerVon.get(p.visitId); // Zählerfoto: typ ist der Stichtag

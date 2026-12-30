@@ -10,7 +10,7 @@ const { chromium, devices } = require('playwright');
 
 const BASE = process.env.APP_URL || 'http://localhost:8765/';
 const ROUTES = [
-  '/', '/abwesenheit', '/angebot/:id', '/angebot/:id/bearbeiten', '/angebot/neu', '/angebote', '/ausgabe/:id', '/ausgabe/neu', '/ausgaben', '/festkosten', '/festkosten/:id',
+  '/', '/abwesenheit', '/angebot/:id', '/angebot/:id/bearbeiten', '/angebot/neu', '/angebote', '/ausgabe/:id', '/ausgabe/neu', '/ausgaben', '/einnahmen', '/einnahme/neu', '/einnahme/:id', '/neujahr', '/festkosten', '/festkosten/:id',
   '/auswertung', '/bestaetigen', '/buchhaltung', '/buchhaltung/tipps', '/einsaetze', '/einsatz/:id', '/einsatz/:id/bearbeiten', '/einsatz/neu',
   '/einstellungen', '/fahrt/:id', '/fahrt/neu', '/fahrten', '/finanzen', '/kunde/:id', '/kunde/:id/bearbeiten',
   '/kunde/neu', '/kunden', '/leistungen', '/maengel', '/mangel/:id', '/mangel/:id/bearbeiten', '/mangel/neu', '/material',
@@ -26,7 +26,7 @@ const ROUTES = [
 // Welche ID gehört in welche Detailseite (erstes Pfadstück → Schlüssel aus seed())
 const ID_FUER = {
   angebot: 'a', ausgabe: 'aus', einsatz: 'v', fahrt: 'f', kunde: 'k', mangel: 'mg', material: 'mat',
-  objekt: 'o', rechnung: 'inv', akquise: 'akq', termin: 'm', winter: 'w', schluessel: 's', zaehler: 'z', aufgabe: 't', festkosten: 'fk',
+  objekt: 'o', rechnung: 'inv', akquise: 'akq', termin: 'm', winter: 'w', schluessel: 's', zaehler: 'z', aufgabe: 't', festkosten: 'fk', einnahme: 'ein',
 };
 const urlFuer = (route, ids) => {
   const teil = route.split('/')[1];
@@ -57,7 +57,8 @@ async function seed(p) {
     const t = await DB.put('aufgaben', { titel: 'Zählerstände schicken', objektId: o.id, faellig: d(-1), notiz: 'Frau Meier', erstellt: new Date().toISOString(), erledigt: '' });
     await DB.put('aufgaben', { titel: 'Alte Aufgabe', objektId: '', faellig: '', notiz: '', erstellt: new Date().toISOString(), erledigt: d(-3) });
     await DB.put('ausgaben', { beschreibung: 'Scheuersaugmaschine', kategorie: 'Arbeitsmaterial & Geräte', betrag: 120000, datum: d(-5), privat: 0, afaJahre: 8, zahlung: 'Karte' });
-    return { fk: 'fk', t: t.id, z: z.id, s: s.id, k: k.id, o: o.id, v: v.id, inv: inv.id, a: a.id, m: ap.id, mg: mg.id, mat: mat.id, aus: aus.id, f: f.id, w: w.id, akq: akq.id };
+    const ein = await DB.put('einnahmen', { art: 'sonstiges', betrag: 5000, datum: d(-4), beschreibung: 'Trinkgeld', geraetId: '' });
+    return { ein: ein.id, fk: 'fk', t: t.id, z: z.id, s: s.id, k: k.id, o: o.id, v: v.id, inv: inv.id, a: a.id, m: ap.id, mg: mg.id, mat: mat.id, aus: aus.id, f: f.id, w: w.id, akq: akq.id };
   });
 }
 

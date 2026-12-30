@@ -21,7 +21,7 @@ function delta(now, before) {
 
 async function analyticsData(jahr) {
   const data = await loadAll();
-  const [ausgaben, fahrten] = await Promise.all([DB.all('ausgaben'), DB.all('fahrten')]);
+  const [ausgaben, fahrten, weitere] = await Promise.all([ausgabenMitVerkauf(), DB.all('fahrten'), DB.all('einnahmen')]);
   const y = Number(jahr);
   const isCurrent = y === new Date().getFullYear();
   const curMonth = new Date().getMonth();
@@ -32,8 +32,14 @@ async function analyticsData(jahr) {
   const umsatzM = Array(12).fill(0);
   const kostenM = Array(12).fill(0);
   const zuAlle = zufluesse(data.invoices);
-  const zuY = zuAlle.filter((z) => yearOf(z.datum) === jahr);
-  zuY.forEach((z) => { umsatzM[Number(z.datum.slice(5, 7)) - 1] += z.betrag; });
+  const zuY = zuAlle.filter((z) => z.jahr === jahr);
+  zuY.forEach((z) => { umsatzM[Number(z.monat.slice(5, 7)) - 1] += z.betrag; });
+  // Andere Einnahmen zählen zum Ergebnis, aber nicht zum Stundenlohn
+  const andereM = Array(12).fill(0);
+  const andereY = weitere.filter((e) => yearOf(e.datum) === jahr);
+  andereY.forEach((e) => { andereM[Number(e.datum.slice(5, 7)) - 1] += e.betrag; });
+  const andere = andereM.reduce((s, v) => s + v, 0);
+  const kuUmsatz = summeIn(zuAlle, jahr) + andereY.filter((e) => einnahmeArt(e).ku).reduce((s, e) => s + e.betrag, 0);
   ausgaben.forEach((a) => kostenM.forEach((_, i) => { kostenM[i] += abzugMonat(a, `${jahr}-${pad(i + 1)}`); }));
   fahrten.filter((f) => yearOf(f.datum) === jahr).forEach((f) => { kostenM[Number(f.datum.slice(5, 7)) - 1] += Math.round(num(f.km) * KM_SATZ); });
   const umsatz = umsatzM.reduce((s, v) => s + v, 0);
@@ -41,7 +47,7 @@ async function analyticsData(jahr) {
 
   // Vorjahr im gleichen Zeitraum (bei laufendem Jahr nur bis zum aktuellen Monat)
   const upTo = isCurrent ? curMonth : 11;
-  const umsatzVJ = zuAlle.filter((z) => yearOf(z.datum) === String(y - 1) && Number(z.datum.slice(5, 7)) - 1 <= upTo).reduce((s, z) => s + z.betrag, 0);
+  const umsatzVJ = zuAlle.filter((z) => z.jahr === String(y - 1) && Number(z.monat.slice(5, 7)) - 1 <= upTo).reduce((s, z) => s + z.betrag, 0);
   const umsatzBisher = umsatzM.slice(0, upTo + 1).reduce((s, v) => s + v, 0);
 
   const visitsY = data.visits.filter((v) => yearOf(v.datum) === jahr);
@@ -64,7 +70,7 @@ async function analyticsData(jahr) {
 
   // Grobe Hochrechnung: bisheriger Umsatz + noch offene Rechnungsmonate × feste Pauschalen
   const openMonths = isCurrent ? umsatzM.slice(curMonth).filter((v) => !v).length : 0;
-  const prognose = umsatz + openMonths * fest;
+  const prognose = kuUmsatz + openMonths * fest;
 
   // Kosten je Haus (Schätzung): Fahrtkosten aus dem Fahrtenbuch, Material nach Stundenanteil, Streumittel nach Wintereinsätzen
   const fahrtProHaus = {};
@@ -91,7 +97,7 @@ async function analyticsData(jahr) {
     return { o, umsatz: u, hours: h, count: vs.length, wage: h ? Math.round(u / h) : null, hoursPerMonth, months, fahrt, material: material + streu + direkt, direkt, ergebnis, wageNetto: h ? Math.round(ergebnis / h) : null };
   }).filter((r) => r.umsatz || r.count).sort((a, b) => (b.wage ?? -1) - (a.wage ?? -1));
 
-  return { data, jahr, isCurrent, umsatzM, kostenM, umsatz, kosten, umsatzVJ, umsatzBisher, stunden, visitsY, visitsVJ, winterY, perKunde, fest, monthly, prognose, houses };
+  return { data, jahr, isCurrent, umsatzM, andereM, andere, kuUmsatz, kostenM, umsatz, kosten, umsatzVJ, umsatzBisher, stunden, visitsY, visitsVJ, winterY, perKunde, fest, monthly, prognose, houses };
 }
 
 function insights(a) {
@@ -121,7 +127,7 @@ function insights(a) {
 route('/auswertung', async (_, q) => {
   const jahr = q.jahr || String(new Date().getFullYear());
   const a = await analyticsData(jahr);
-  const gewinn = a.umsatz - a.kosten;
+  const gewinn = a.umsatz + a.andere - a.kosten;
   // Wochen seit dem ersten Einsatz des Jahres (bzw. ganzes Jahr)
   const firstVisit = a.visitsY.map((v) => v.datum).sort()[0];
   const weeks = firstVisit ? Math.max(1, daysBetween(firstVisit, a.isCurrent ? today() : `${jahr}-12-31`) / 7) : 1;
@@ -143,7 +149,7 @@ route('/auswertung', async (_, q) => {
   const rest = kunden.slice(4).reduce((s, [, v]) => s + v, 0);
   if (rest) shares.push({ name: 'Sonstige', v: rest });
 
-  const grenze = Math.min(100, (a.umsatz / KU_GRENZE) * 100);
+  const grenze = Math.min(100, (a.kuUmsatz / KU_GRENZE) * 100);
   const prog = Math.min(100, (a.prognose / KU_GRENZE) * 100);
   const tips = insights(a);
   const maxWage = Math.max(3500, ...a.houses.map((h) => h.wage || 0));
@@ -154,7 +160,7 @@ route('/auswertung', async (_, q) => {
 
     <div class="kpis mt">
       <div class="kpi hero-kpi"><span>Einnahmen ${jahr}</span><b data-count="${a.umsatz}" data-money>${money(a.umsatz)}</b>${a.isCurrent ? delta(a.umsatzBisher, a.umsatzVJ) : delta(a.umsatz, a.umsatzVJ)}</div>
-      <div class="kpi"><span>Ergebnis</span><b class="${gewinn < 0 ? 'neg' : ''}" ${gewinn > 0 ? `data-count="${gewinn}" data-money` : ''}>${money(gewinn)}</b><small>Einnahmen − Kosten</small></div>
+      <div class="kpi"><span>Ergebnis</span><b class="${gewinn < 0 ? 'neg' : ''}" ${gewinn > 0 ? `data-count="${gewinn}" data-money` : ''}>${money(gewinn)}</b><small>${a.andere ? `inkl. ${money(a.andere)} andere Einnahmen` : 'Einnahmen − Kosten'}</small></div>
       <div class="kpi"><span>Ø Stundenlohn</span><b ${wage ? `data-count="${wage}" data-money` : ''}>${wage ? money(wage) : '–'}</b>${wageVJ ? delta(wage, wageVJ) : '<small>Einnahmen ÷ Arbeitsstunden</small>'}</div>
       <div class="kpi"><span>Arbeitsstunden</span><b data-count="${Math.round(a.stunden)}">${fmtNum(Math.round(a.stunden))}</b><small>${a.visitsY.length} Reinigungen · ${a.winterY.length} × Winter</small></div>
       <div class="kpi"><span>Fester Monatsumsatz</span><b data-count="${a.fest}" data-money>${money(a.fest)}</b><small>${a.monthly.length} ${a.monthly.length === 1 ? 'Haus' : 'Häuser'} mit Pauschale</small></div>
@@ -165,7 +171,7 @@ route('/auswertung', async (_, q) => {
     ${a.isCurrent ? `<div class="card ku ${a.prognose > KU_GRENZE ? 'over' : ''}">
       <div class="row between"><b>Kleinunternehmergrenze für ${Number(jahr) + 1}</b><span class="muted small">25.000 €</span></div>
       <div class="ku-bar"><span class="ku-now" style="width:${grenze}%"></span><span class="ku-prog" style="width:${prog}%"></span><i style="left:100%"></i></div>
-      <div class="small">Bisher <b>${money(a.umsatz)}</b> Einnahmen (nach Zahlungseingang) · grobe Hochrechnung bis Dezember <b>${money(a.prognose)}</b></div>
+      <div class="small">Bisher <b>${money(a.kuUmsatz)}</b> Einnahmen (nach Zahlungseingang) · grobe Hochrechnung bis Dezember <b>${money(a.prognose)}</b></div>
       ${a.prognose > KU_GRENZE
         ? `<div class="status-note critical">⚠️ <b>Achtung:</b> Liegen deine Einnahmen ${jahr} über 25.000 €, gilt ab ${Number(jahr) + 1} die Kleinunternehmerregelung nicht mehr – dann musst du Umsatzsteuer berechnen. Kläre das rechtzeitig mit deinem Finanzamt.</div>`
         : `<div class="status-note good">✓ Noch ${money(KU_GRENZE - a.prognose)} Luft bis zur Grenze.</div>`}
@@ -217,8 +223,8 @@ route('/auswertung', async (_, q) => {
   const show = (col) => {
     const i = Number(col.dataset.m);
     $$('.mcol').forEach((c) => c.classList.toggle('active', c === col));
-    const erg = a.umsatzM[i] - a.kostenM[i];
-    readout.innerHTML = `<b>${MONTHS[i]} ${jahr}</b> · Einnahmen <b>${money(a.umsatzM[i])}</b> · Kosten <b>${money(a.kostenM[i])}</b> · Ergebnis <b class="${erg < 0 ? 'neg' : ''}">${money(erg)}</b>`;
+    const erg = a.umsatzM[i] + a.andereM[i] - a.kostenM[i];
+    readout.innerHTML = `<b>${MONTHS[i]} ${jahr}</b> · Einnahmen <b>${money(a.umsatzM[i])}</b>${a.andereM[i] ? ` · Andere <b>${money(a.andereM[i])}</b>` : ''} · Kosten <b>${money(a.kostenM[i])}</b> · Ergebnis <b class="${erg < 0 ? 'neg' : ''}">${money(erg)}</b>`;
   };
   $('.plot').addEventListener('click', (e) => { const c = e.target.closest('.mcol'); if (c) show(c); });
   $('.plot').addEventListener('pointerover', (e) => { const c = e.target.closest('.mcol'); if (c && e.pointerType === 'mouse') show(c); });

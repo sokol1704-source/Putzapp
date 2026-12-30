@@ -156,7 +156,7 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   await p.waitForTimeout(400);
   t = await text();
   pruefe('Jahr 2026 gewählt', [t.includes('Gewinn 2026'), t.includes('2.000,00'), t.includes('Steuer 2026: Gewinn')], [true, true, false]);
-  pruefe('Links behalten das Jahr', await p.$$eval('main a[href*="jahr=2026"]', (x) => [...new Set(x.map((e) => e.getAttribute('href').slice(2).split('?')[0]))].sort()), ['ausgaben', 'auswertung', 'buchhaltung', 'fahrten', 'finanzen', 'jahresabschluss']);
+  pruefe('Links behalten das Jahr', await p.$$eval('main a[href*="jahr=2026"]', (x) => [...new Set(x.map((e) => e.getAttribute('href').slice(2).split('?')[0]))].sort()), ['ausgaben', 'auswertung', 'buchhaltung', 'einnahmen', 'fahrten', 'finanzen', 'jahresabschluss', 'neujahr']);
   await p.evaluate(async () => { S.jahresabschluss = { 2026: '2027-01-02' }; await saveSettings(); });
   await geh('#/buchhaltung');
   pruefe('Nach dem Abschluss kein Hinweis mehr', (await text()).includes('Steuer 2026'), false);
