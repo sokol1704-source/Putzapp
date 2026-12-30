@@ -107,6 +107,17 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   await geh(`/zaehler/${strom}`); await p.fill('[name=stand]', '13900,1'); await weiter();
   pruefe('Springt zum nächsten offenen Zähler', await p.evaluate((id) => location.hash.startsWith('#/zaehler/') && !location.hash.includes(id), strom));
   pruefe('Alter Stand bleibt erhalten', (await p.evaluate(async (id) => (await DB.get('zaehler', id)).staende, strom))[ST].stand, '12.345,6');
+  // Am 30.12. statt am 31.12. abgelesen und geschickt: Startseite, Liste und Hausseite richten sich danach
+  await p.clock.setFixedTime(new Date('2028-12-30T17:00:00'));
+  await p.evaluate(async () => { for (const z of await DB.all('zaehler')) { z.staende['2028-12-30'] = { stand: '99999', datum: '2028-12-30' }; await DB.put('zaehler', z); } });
+  const startText = async () => { await geh('/'); return p.evaluate(() => document.querySelector('main').textContent); };
+  const st1 = await startText(); pruefe('Anderer Stichtag: nichts offen, nur weitergeben', [st1.includes('Zähler ablesen'), st1.includes('Zählerstände weitergeben: Musterweg 5')], [false, true]);
+  pruefe('Jeder Punkt der Startseite hat ein Symbol', await p.evaluate(() => [...document.querySelectorAll('.hinweis > span:first-child')].every((s) => s.querySelector('svg'))));
+  await geh('/zaehler'); pruefe('Liste: vier von vier zum 30.12.', (await text()).includes('4 von 4 abgelesen zum 30.12.2028'));
+  await geh('/objekt/o/zaehler'); pruefe('Hausseite öffnet den 30.12.', await p.inputValue('#stichtag'), '2028-12-30');
+  await klick('#gegeben', 500); pruefe('Weitergegeben: Startseite leer', (await startText()).includes('Zählerst'), false);
+  await geh('/objekt/o/zaehler'); await klick('#gegeben', 500); pruefe('Zurückgenommen: wieder da', (await startText()).includes('Zählerstände weitergeben'));
+  await geh('/objekt/o/zaehler?stichtag=2028-12-31'); pruefe('31.12. bleibt wählbar', (await text()).includes('4 offen'));
   // Im Januar geht es noch um das alte Jahr
   await p.clock.setFixedTime(new Date('2028-01-04T10:00:00')); await geh('/objekt/o/zaehler'); pruefe('Januar: Stichtag Vorjahr', await p.inputValue('#stichtag'), '2027-12-31');
   await b.close();

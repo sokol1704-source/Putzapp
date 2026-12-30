@@ -101,7 +101,7 @@ const EMOJI_ICON = {
   '🔒': 'lock', '🔐': 'lock', '📋': 'clipboard',
   '⚙️': 'settings', '🔧': 'settings',
   '🧴': 'droplet', '🧂': 'package', '📦': 'package',
-  '🔑': 'key', '🎯': 'target', '🎤': 'mic', '🔁': 'repeat',
+  '🔢': 'gauge', '🔑': 'key', '🎯': 'target', '🎤': 'mic', '🔁': 'repeat',
   '🏆': 'star', '⭐': 'star', '🏷️': 'tag', '🔔': 'bell', '✖️': 'x',
   '💻': 'monitor', '🛡️': 'shield', '🦺': 'shield', '🏥': 'shield',
   '🗑️': 'trash', '☕': 'coffee', '🏖️': 'sun',

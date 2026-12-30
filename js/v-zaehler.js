@@ -15,6 +15,16 @@ const ZAEHLER_BEREICH = { allgemein: 'Allgemeinzähler', einzel: 'Einzelzähler'
 const ZAEHLER_GRUENDE = ['Kein Zugang', 'Zähler nicht gefunden', 'Anzeige nicht lesbar'];
 // Im ersten Halbjahr geht es noch um das letzte Jahresende
 const standardStichtag = () => `${Number(today().slice(0, 4)) - (today().slice(5, 7) <= '06' ? 1 : 0)}-12-31`;
+// Stichtag, mit dem an diesem Haus wirklich abgelesen wird: Wer den 30.12. statt des 31.12. nimmt, soll überall den 30.12. sehen.
+// Zählt nur rund um das übliche Datum (45 Tage). Es gewinnt der Tag mit den meisten Ständen, bei Gleichstand der übliche.
+function hausStichtag(o, zaehler) {
+  const st = standardStichtag();
+  const zs = zaehler.filter((z) => z.objektId === o.id);
+  const punkte = (d) => 2 * zs.filter((z) => zaehlerFertig(z, d)).length + (o.ablesung?.[d]?.gesendet ? 1 : 0);
+  const tage = [...new Set([...zs.flatMap((z) => Object.keys(z.staende || {})), ...Object.keys(o.ablesung || {})])]
+    .filter((d) => d >= addDays(st, -45) && d <= addDays(st, 45)).sort();
+  return tage.reduce((best, d) => (punkte(d) > punkte(best) ? d : best), st);
+}
 const zaehlerStand = (z, stichtag) => z.staende?.[stichtag] || {};
 const zaehlerFertig = (z, stichtag) => { const s = zaehlerStand(z, stichtag); return !!(s.stand || s.grund); };
 const vorigerStand = (z, stichtag) => {
@@ -82,16 +92,16 @@ function zaehlerDoc(o, k, stichtag, liste, fotos, notiz) {
 /* ---------- Alle Häuser ---------- */
 route('/zaehler', async () => {
   const [data, alle] = await Promise.all([loadAll(), DB.all('zaehler')]);
-  const st = standardStichtag();
   const haeuser = data.objects.filter((o) => o.aktiv !== false || alle.some((z) => z.objektId === o.id));
   render('Zählerablesung', `
-    <p class="muted">Zählerstände zum ${fmtDate(st)} eintragen und als PDF an die Hausverwaltung schicken.</p>
+    <p class="muted">Zählerstände zum Jahresende eintragen und als PDF an die Hausverwaltung schicken.</p>
     ${haeuser.length ? `<div class="card">${haeuser.map((o) => {
       const zs = alle.filter((z) => z.objektId === o.id);
+      const st = hausStichtag(o, alle);
       const fertig = zs.filter((z) => zaehlerFertig(z, st)).length;
       const gesendet = o.ablesung?.[st]?.gesendet;
       return menueZeile(`#/objekt/${o.id}/zaehler`, 'gauge', !zs.length ? 'c-indigo' : fertig === zs.length ? 'c-gruen' : 'c-gold', esc(objLabel(o)),
-        !zs.length ? 'Noch keine Zähler eingetragen' : `${fertig} von ${zs.length} abgelesen${gesendet ? ` · geteilt am ${fmtDate(gesendet)}` : ''}`);
+        !zs.length ? 'Noch keine Zähler eingetragen' : `${fertig} von ${zs.length} abgelesen zum ${fmtDate(st)}${gesendet ? ` · weitergegeben am ${fmtDate(gesendet)}` : ''}`);
     }).join('')}</div>` : '<div class="empty">Noch keine Häuser.<br><a class="btn small mt" href="#/objekt/neu">+ Haus anlegen</a></div>'}
   `);
 });
@@ -101,8 +111,8 @@ route('/objekt/:id/zaehler', async ({ id }, q) => {
   const o = await DB.get('objects', id);
   if (!o) return go('#/zaehler', true);
   const k = (await DB.get('customers', o.kundeId)) || { name: '' };
-  const st = q.stichtag || standardStichtag();
   const liste = zaehlerSortiert(await DB.by('zaehler', 'objektId', id));
+  const st = q.stichtag || hausStichtag(o, liste);
   const offen = liste.filter((z) => !zaehlerFertig(z, st));
   const angaben = o.ablesung?.[st] || {};
   const fotos = {};
@@ -133,7 +143,8 @@ route('/objekt/:id/zaehler', async ({ id }, q) => {
     <div class="card no-print form">
       <label>Hinweis (freiwillig)<textarea id="notiz" rows="2" placeholder="z. B. Wohnung 3 war nicht zugänglich.">${esc(angaben.notiz || '')}</textarea></label>
       <div class="quick"><button class="btn ${offen.length ? 'ghost' : ''}" id="sendPdf">📤 Als PDF senden</button><button class="btn ghost" id="print">🖨️ Drucken</button></div>
-      ${angaben.gesendet ? `<p class="small">${icon('check')} Zuletzt geteilt am ${fmtDate(angaben.gesendet)}</p>` : ''}
+      ${angaben.gesendet ? `<p class="small">${icon('check')} Weitergegeben am ${fmtDate(angaben.gesendet)}</p>` : ''}
+      <button class="btn ghost block" type="button" id="gegeben">${angaben.gesendet ? 'Doch noch nicht weitergegeben' : `${icon('check')} Schon weitergegeben`}</button>
       ${fotoZahl ? `<p class="muted small">${fotoZahl} ${fotoZahl === 1 ? 'Foto ist' : 'Fotos sind'} in der PDF.</p>` : ''}
     </div>
     <div class="doc-wrap" id="docWrap"></div>` : ''}
@@ -157,15 +168,22 @@ route('/objekt/:id/zaehler', async ({ id }, q) => {
     await sharePdf($('.zaehler-doc'), `Zählerablesung ${fmtDate(st)} ${objLabel(o)}${o.objektNr ? ` Objekt ${o.objektNr}` : ''}`,
       `Guten Tag${k.ansprechpartner ? ` ${k.ansprechpartner}` : ''},\n\nanbei die Zählerablesung zum ${fmtDate(st)} für die Liegenschaft ${adresse}${nr}.\n\nViele Grüße\n${S.inhaber}\n${S.firma}`);
     await merkeAngabe({ gesendet: today() });
+    router();
+  });
+  $('#gegeben')?.addEventListener('click', async () => {
+    await merkeAngabe({ gesendet: angaben.gesendet ? '' : today() });
+    if (!angaben.gesendet) haptik('erfolg');
+    toast(angaben.gesendet ? 'Steht wieder auf der Startseite' : '✓ Als weitergegeben gemerkt');
+    router();
   });
 });
 
 /* ---------- Ein Zähler: Angaben, Stand und Foto ---------- */
 async function zaehlerForm(z, q) {
   const isNew = !z;
-  const st = q.stichtag || standardStichtag();
   const o = await DB.get('objects', (isNew ? q.objekt : z.objektId) || '');
   if (!o) return go('#/zaehler', true);
+  const st = q.stichtag || hausStichtag(o, await DB.by('zaehler', 'objektId', o.id));
   const zurueck = `#/objekt/${o.id}/zaehler?stichtag=${st}`;
   z = z || { id: DB.uid(), objektId: o.id, bereich: q.bereich === 'einzel' ? 'einzel' : 'allgemein', art: ZAEHLER_ARTEN.some(([a]) => a === q.art) ? q.art : 'Strom', nummer: '', standort: '', einheit: '', staende: {} };
   const s = zaehlerStand(z, st);

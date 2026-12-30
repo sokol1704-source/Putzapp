@@ -104,11 +104,10 @@ route('/', async () => {
   const firstName = (S.inhaber || '').split(' ')[0];
 
   // Zählerablesung: von Mitte Dezember bis Ende Januar, nur bei Häusern mit eingetragenen Zählern
-  const stichtag = standardStichtag();
   const ablesezeit = t.slice(5) >= '12-15' || t.slice(5) <= '01-31';
   const zaehlerAlle = ablesezeit ? await DB.all('zaehler') : [];
-  const zaehlerHaeuser = data.objects.filter((o) => o.aktiv !== false && !o.ablesung?.[stichtag]?.gesendet && zaehlerAlle.some((z) => z.objektId === o.id))
-    .map((o) => ({ o, offen: zaehlerAlle.filter((z) => z.objektId === o.id && !zaehlerFertig(z, stichtag)).length }));
+  const zaehlerHaeuser = data.objects.filter((o) => o.aktiv !== false && !o.ablesung?.[hausStichtag(o, zaehlerAlle)]?.gesendet && zaehlerAlle.some((z) => z.objektId === o.id))
+    .map((o) => ({ o, offen: zaehlerAlle.filter((z) => z.objektId === o.id && !zaehlerFertig(z, hausStichtag(o, zaehlerAlle))).length }));
 
   // Alle offenen Punkte in einer Karte zusammenfassen
   const punkte = [
@@ -116,7 +115,7 @@ route('/', async () => {
     festkostenFaellig().length && ['🔁', `${festkostenFaellig().length} feste ${festkostenFaellig().length === 1 ? 'Zahlung' : 'Zahlungen'} eintragen`, '#/festkosten'],
     ...aufgabenPunkte(await aufgabenOffen(), data.omap),
     dueCustomers.length && ['🧾', `Rechnungen für ${esc(monthLabel(pm))} erstellen (${dueCustomers.length})`, `#/monatsabschluss?monat=${pm}`],
-    ...zaehlerHaeuser.map(({ o, offen }) => ['🔢', `Zähler ablesen: ${esc(objLabel(o))} (${offen ? `${offen} offen` : 'PDF noch senden'})`, `#/objekt/${o.id}/zaehler`]),
+    ...zaehlerHaeuser.map(({ o, offen }) => ['🔢', offen ? `Zähler ablesen: ${esc(objLabel(o))} (${offen} offen)` : `Zählerstände weitergeben: ${esc(objLabel(o))}`, `#/objekt/${o.id}/zaehler`]),
     morgenPlan.length && ['📨', `Morgen ${morgenPlan.length} ${morgenPlan.length === 1 ? 'Termin' : 'Termine'} – Auftraggeber Bescheid geben`, '#/bestaetigen'],
     ...jahresrechnungen.map((j) => ['📅', `Jahresrechnung ${j.jahr} für ${esc(objLabel(j.o))} ${j.modus === 'nach' ? `stellen – Frist Mitte Juni ${jahrJetzt}` : 'im Voraus stellen'}`, `#/objekt/${j.o.id}/jahresrechnung?jahr=${j.jahr}&modus=${j.modus}`]),
     monatJetzt <= 7 && data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1)) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
