@@ -138,16 +138,16 @@ route('/objekt/:id/zaehler', async ({ id }, q) => {
     </div>
     <div class="doc-wrap" id="docWrap"></div>` : ''}
   `);
-  // Immer frisch laden: Zwischen Öffnen und Tippen kann sich das Haus geändert haben
-  const merken = async (fn) => { const h = await DB.get('objects', id); fn(h); await DB.put('objects', h); };
+  // Frisch laden und der Reihe nach speichern, sonst überschreiben sich zwei schnelle Eingaben
+  let schlange = Promise.resolve();
+  const merken = (fn) => (schlange = schlange.then(async () => { const h = await DB.get('objects', id); fn(h); await DB.put('objects', h); }).catch((e) => toast(`Nicht gespeichert: ${e.message}`)));
   const merkeAngabe = (neueWerte) => merken((h) => { h.ablesung = { ...h.ablesung, [st]: { ...h.ablesung?.[st], ...neueWerte } }; });
   const zeichnen = () => { const w = $('#docWrap'); if (w) w.innerHTML = zaehlerDoc(o, k, st, liste, fotos, $('#notiz').value.trim()); };
   zeichnen();
   $('#stichtag').addEventListener('change', (e) => { if (e.target.value) go(`#/objekt/${id}/zaehler?stichtag=${e.target.value}`, true); });
-  $('#objektNr').addEventListener('input', (e) => { o.objektNr = e.target.value.trim(); zeichnen(); });
-  $('#objektNr').addEventListener('change', () => merken((h) => { h.objektNr = o.objektNr; }));
-  $('#notiz')?.addEventListener('input', zeichnen);
-  $('#notiz')?.addEventListener('change', (e) => merkeAngabe({ notiz: e.target.value.trim() }));
+  // Schon beim Tippen speichern: Mit der Zurück-Taste geht sonst die letzte Eingabe verloren
+  $('#objektNr').addEventListener('input', (e) => { const nr = e.target.value.trim(); o.objektNr = nr; zeichnen(); merken((h) => { h.objektNr = nr; }); });
+  $('#notiz')?.addEventListener('input', (e) => { zeichnen(); merkeAngabe({ notiz: e.target.value.trim() }); });
   const adresse = objAddress(o) || objLabel(o);
   const name = `Zählerablesung ${fmtDate(st)} ${objLabel(o)}${o.objektNr ? ` Objekt ${o.objektNr}` : ''}`;
   $('#print')?.addEventListener('click', () => printPage(name));

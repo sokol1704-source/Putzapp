@@ -43,7 +43,7 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
 
   await geh('/objekt/o/zaehler');
   pruefe('Stichtag ist Jahresende', await p.inputValue('#stichtag'), ST);
-  await p.fill('#objektNr', '4711'); await p.dispatchEvent('#objektNr', 'change');
+  await p.fill('#objektNr', '4711'); await p.waitForTimeout(200);
   await bild('leer');
   await klick('a[href^="#/zaehler/neu"]');
   // Erster Zähler mit Foto
@@ -78,6 +78,10 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   for (const s of ['4711', 'Musterweg 5', '1EMH0012345678', '8SEN0199', '1ISK7700', '12.345,6', '00873,412', '4502', '29.12.2026', '30.12.2026', '31.12.2026', 'Kein Zugang', 'Wohnung 1, EG', 'Keller']) pruefe(`In der PDF: ${s}`, doc.includes(s));
   pruefe('Zwei Fotos in der PDF', await p.evaluate(() => document.querySelectorAll('.zaehler-fotos img').length), 2);
   await bild('liste');
+  // Zwei Eingaben direkt hintereinander dürfen sich nicht überschreiben
+  await p.evaluate(() => { for (const [s, w] of [['#objektNr', '4711'], ['#notiz', 'Hinweis'], ['#objektNr', '4711']]) { const e = document.querySelector(s); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await p.waitForTimeout(300);
+  pruefe('Objekt-Nr. und Hinweis beide gespeichert', await p.evaluate(async (s) => { const o = await DB.get('objects', 'o'); return [o.objektNr, o.ablesung[s].notiz]; }, ST), ['4711', 'Hinweis']);
   // PDF senden: Datei und Begleittext abfangen
   await p.evaluate(() => { window.shareFiles = async (d, t, x) => { window.__geteilt = { d, t, x }; return true; }; });
   await klick('#sendPdf', 0); await p.waitForFunction(() => window.__geteilt, null, { timeout: 15000 }); await p.waitForTimeout(300);
