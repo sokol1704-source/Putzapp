@@ -211,9 +211,9 @@ async function objectForm(o, q) {
     const visits = await DB.by('visits', 'objektId', o.id);
     if (visits.some((v) => v.rechnungId)) return hinweis('Für dieses Haus gibt es abgerechnete Einsätze. Es kann nicht gelöscht werden – setze es stattdessen auf „nicht betreut“.');
     const nochDa = schluesselZahl((await DB.by('schluessel', 'objektId', o.id)).filter(beiDir));
-    if (!await frage(`„${objLabel(o)}“ löschen?`, { text: `${nochDa ? `Du hast noch ${schluesselText(nochDa)} für dieses Haus.\n` : ''}${visits.length} Einsätze, Mängel, Winterdienst, Schlüssel, Zähler und alle Fotos kommen mit in den Papierkorb.`, gefahr: true, ja: 'Löschen' })) return;
+    if (!await frage(`„${objLabel(o)}“ löschen?`, { text: `${nochDa ? `Du hast noch ${schluesselText(nochDa)} für dieses Haus.\n` : ''}${visits.length} Einsätze, Mängel, Winterdienst, Schlüssel, Zähler, Aufgaben und alle Fotos kommen mit in den Papierkorb.`, gefahr: true, ja: 'Löschen' })) return;
     const eintraege = [{ store: 'objects', item: await DB.get('objects', o.id) }];
-    for (const store of ['visits', 'appointments', 'maengel', 'winter', 'schluessel', 'zaehler']) {
+    for (const store of ['visits', 'appointments', 'maengel', 'winter', 'schluessel', 'zaehler', 'aufgaben']) {
       for (const item of await DB.by(store, 'objektId', o.id)) eintraege.push({ store, item });
     }
     await inPapierkorb({ titel: objLabel(o), unter: `Haus mit ${visits.length} Einsätzen`, eintraege, fotos: await fotoIds(...eintraege.map((e) => e.item.id)) });
@@ -229,6 +229,7 @@ route('/objekt/:id', async ({ id }) => {
   if (!o) return go('#/objekte', true);
   const k = data.kmap[o.kundeId];
   const plan = planning(data).filter((p) => p.objektId === id);
+  const aufgaben = (await aufgabenOffen()).filter((a) => a.objektId === id);
   const visits = data.visits.filter((v) => v.objektId === id).sort((a, b) => b.datum.localeCompare(a.datum));
   const maengel = data.maengel.filter((m) => m.objektId === id && m.status !== 'erledigt');
   const season = seasonOf(today());
@@ -287,7 +288,9 @@ route('/objekt/:id', async ({ id }) => {
       <a href="#/rechnung/neu?kunde=${o.kundeId}&objekt=${id}"><span>🧾</span>Rechnung</a>
       <a href="#/objekt/${id}/aushang"><span>📌</span>Aushang</a>
       <a href="#/objekt/${id}/zaehler"><span>${icon('gauge')}</span>Zähler</a>
+      <a class="breit" href="#/aufgabe/neu?objekt=${id}"><span>${icon('clipboard')}</span>Aufgabe</a>
     </div>
+    ${aufgaben.length ? `<h3 class="section">Aufgaben (${aufgaben.length})</h3><div class="card">${aufgaben.map((a) => aufgabeZeile(a, data.omap, false)).join('')}</div>` : ''}
     ${addr || o.zugang || o.vorOrtName || o.vorOrtTelefon || o.notizen || vertrag.warnung ? `<div class="card obj-head">
       ${addr ? zeile('navigation', 'c-blau', esc(addr), 'Navigation starten', mapsUrl(addr), true) : ''}
       ${o.zugang ? zeile('key', 'c-gold', esc(o.zugang), 'Zugang') : ''}
@@ -322,6 +325,7 @@ route('/objekt/:id', async ({ id }) => {
     ${visits.slice(0, 15).map((v) => visitCard(v, data, false)).join('') || '<div class="empty small">Noch keine Einsätze.</div>'}
   `);
   $('#hausDetails').addEventListener('toggle', (e) => { hausDetailsOffen = e.target.open; });
+  onView('click', aufgabenKlick);
   $('#qaMehr')?.addEventListener('click', () => {
     const w = $('#qaWeitere');
     w.hidden = !w.hidden;

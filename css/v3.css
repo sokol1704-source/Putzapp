@@ -438,3 +438,17 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 .zaehler-tabelle th:nth-child(1) { width: 20%; } .zaehler-tabelle th:nth-child(2) { width: 22%; } .zaehler-tabelle th:nth-child(3) { width: 22%; } .zaehler-tabelle th:nth-child(4) { width: 21%; }
 .mit-vorher th:nth-child(1) { width: 15%; } .mit-vorher th:nth-child(2) { width: 18%; } .mit-vorher th:nth-child(3) { width: 21%; } .mit-vorher th:nth-child(4) { width: 14%; } .mit-vorher th:nth-child(5) { width: 18%; }
 .mit-vorher th { letter-spacing: 0; }
+
+/* ---------- Aufgaben ---------- */
+.aufgabe-zeile .heute-info b { overflow-wrap: anywhere; }
+.aufgabe-frist { font-weight: 700; }
+.aufgabe-zeile.spaet .aufgabe-frist { color: color-mix(in srgb, var(--c-rot) 78%, var(--text)); }
+.aufgabe-zeile.fertig .heute-info b { font-weight: 600; opacity: .75; }
+.schnell-grid a:last-child:nth-child(odd), .qa-3 > .breit { grid-column: 1 / -1; }
+.aufgabe-zeile:first-child { border-top: 0; }
+.aufgabe-zeile .heute-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.aufgabe-zeile .heute-info .grow { flex: 1; min-width: 0; }
+.aufgabe-zeile .heute-info :is(b, small) { white-space: normal; overflow: visible; }
+#aufgabeInfo b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.schnell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 400px) { .schnell-grid a { gap: 9px; padding: 10px; font-size: 16.5px; } .schnell-grid span { width: 46px; height: 46px; } }

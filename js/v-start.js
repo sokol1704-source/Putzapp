@@ -113,6 +113,7 @@ route('/', async () => {
   // Alle offenen Punkte in einer Karte zusammenfassen
   const punkte = [
     ueberfaellig.length && ['💶', `${ueberfaellig.length} ${ueberfaellig.length === 1 ? 'Rechnung ist' : 'Rechnungen sind'} überfällig`, '#/rechnungen'],
+    ...aufgabenPunkte(await aufgabenOffen(), data.omap),
     dueCustomers.length && ['🧾', `Rechnungen für ${esc(monthLabel(pm))} erstellen (${dueCustomers.length})`, `#/monatsabschluss?monat=${pm}`],
     ...zaehlerHaeuser.map(({ o, offen }) => ['🔢', `Zähler ablesen: ${esc(objLabel(o))} (${offen ? `${offen} offen` : 'PDF noch senden'})`, `#/objekt/${o.id}/zaehler`]),
     morgenPlan.length && ['📨', `Morgen ${morgenPlan.length} ${morgenPlan.length === 1 ? 'Termin' : 'Termine'} – Auftraggeber Bescheid geben`, '#/bestaetigen'],
@@ -187,6 +188,7 @@ route('/mehr', async () => {
   const unbilled = data.visits.filter((v) => einsatzOffen(data, v)).length;
   const material = await DB.all('material');
   const papierkorb = (await DB.all('papierkorb')).length;
+  const aufgaben = (await aufgabenOffen()).length;
   const overdue = data.invoices.filter((i) => i.status === 'offen' && i.faellig < t).length;
   const monat = t.slice(0, 7);
   const einnahmen = summeIn(zufluesse(data.invoices), monat);
@@ -218,6 +220,7 @@ route('/mehr', async () => {
       ${menueZeile('#/monatsabschluss', 'checkSquare', 'c-gruen', 'Monatsabschluss', 'Rechnungen für den Vormonat')}
       ${menueZeile('#/auswertung', 'barChart', 'c-blau', 'Auswertung', 'Umsatz und Stundenlohn je Haus')}
       ${menueZeile('#/fotos', 'camera', 'c-lila', 'Fotos', 'Alle Fotos nach Haus und Monat')}
+      ${menueZeile('#/aufgaben', 'clipboard', 'c-orange', 'Aufgaben', aufgaben ? `${aufgaben} offen` : 'Anfragen der Hausverwaltung mit Frist')}
       ${menueZeile('#/zaehler', 'gauge', 'c-blau', 'Zählerablesung', 'Zählerstände als PDF für die Hausverwaltung')}
       ${menueZeile('#/nachweise', 'clipboard', 'c-gold', 'Nachweise', 'Monatsberichte und Leistungsnachweise')}
       ${menueZeile('#/vertraege', 'fileEdit', 'c-lila', 'Verträge', 'Kündigungsfristen und letzte Preisänderung')}

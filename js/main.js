@@ -260,6 +260,7 @@ const SCHNELL = [
   ['fileEdit', 'Angebot', '#/angebot/neu', 'c-orange'],
   ['snow', 'Winter', '#/winter/neu', 'c-cyan'],
   ['receipt', 'Rechnung', '#/rechnung/neu', 'c-indigo'],
+  ['clipboard', 'Aufgabe', '#/aufgabe/neu', 'c-gruen'],
 ];
 function schnellMenue() {
   const huelle = document.createElement('div');

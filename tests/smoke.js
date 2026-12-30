@@ -19,13 +19,14 @@ const ROUTES = [
   '/objekt/neu', '/objekte', '/preise', '/preise/schreiben/:kid', '/rechnung/:id', '/rechnung/neu', '/rechnungen',
   '/suche', '/fotos', '/akquise', '/akquise/:id', '/akquise/neu', '/termin/:id', '/termin/neu', '/termine', '/tour', '/winter', '/winter/:id', '/winter/:id/bearbeiten',
   '/winter/neu', '/winter/protokoll/:id', '/papierkorb', '/schluessel', '/schluessel/neu', '/schluessel/:id', '/objekt/:id/schluesselprotokoll', '/rechnung/:id/mahnung', '/vertraege', '/objekt/:id/fristen', '/kunde/:id/monatsbericht',
+  '/aufgaben', '/aufgabe/neu', '/aufgabe/:id',
   '/zaehler', '/zaehler/neu', '/zaehler/:id', '/objekt/:id/zaehler',
 ];
 
 // Welche ID gehört in welche Detailseite (erstes Pfadstück → Schlüssel aus seed())
 const ID_FUER = {
   angebot: 'a', ausgabe: 'aus', einsatz: 'v', fahrt: 'f', kunde: 'k', mangel: 'mg', material: 'mat',
-  objekt: 'o', rechnung: 'inv', akquise: 'akq', termin: 'm', winter: 'w', schluessel: 's', zaehler: 'z',
+  objekt: 'o', rechnung: 'inv', akquise: 'akq', termin: 'm', winter: 'w', schluessel: 's', zaehler: 'z', aufgabe: 't',
 };
 const urlFuer = (route, ids) => {
   const teil = route.split('/')[1];
@@ -53,7 +54,9 @@ async function seed(p) {
     const akq = await DB.put('akquise', { name: 'Verwaltung Schmidt', ansprechpartner: 'Herr Schmidt', ort: 'Speyer', telefon: '0123', email: '', status: 'neu', letzterKontakt: d(-20), notiz: '', erstellt: d(-30) });
     const s = await DB.put('schluessel', { objektId: o.id, art: 'Haustür', anzahl: 2, nummer: '12', erhaltenAm: d(-40), von: 'Frau Meier', ort: 'Schlüsselkasten', zurueckAm: '', zurueckAn: '', notiz: '' });
     const z = await DB.put('zaehler', { objektId: o.id, bereich: 'allgemein', art: 'Strom', nummer: '1EMH0012345678', standort: 'Keller', einheit: 'kWh', staende: { [`${new Date().getFullYear() - 2}-12-31`]: { stand: '100', datum: d(-400) } } });
-    return { z: z.id, s: s.id, k: k.id, o: o.id, v: v.id, inv: inv.id, a: a.id, m: ap.id, mg: mg.id, mat: mat.id, aus: aus.id, f: f.id, w: w.id, akq: akq.id };
+    const t = await DB.put('aufgaben', { titel: 'Zählerstände schicken', objektId: o.id, faellig: d(-1), notiz: 'Frau Meier', erstellt: new Date().toISOString(), erledigt: '' });
+    await DB.put('aufgaben', { titel: 'Alte Aufgabe', objektId: '', faellig: '', notiz: '', erstellt: new Date().toISOString(), erledigt: d(-3) });
+    return { t: t.id, z: z.id, s: s.id, k: k.id, o: o.id, v: v.id, inv: inv.id, a: a.id, m: ap.id, mg: mg.id, mat: mat.id, aus: aus.id, f: f.id, w: w.id, akq: akq.id };
   });
 }
 

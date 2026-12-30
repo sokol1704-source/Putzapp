@@ -286,8 +286,10 @@ async function scheduleNotifications(force = false) {
     const overdueM = data.maengel.filter((m) => m.status !== 'erledigt' && daysBetween(m.datum, today()) >= NACHFASS_TAGE).length;
     const overdueA = data.angebote.filter(angebotNachfassen).length;
     const overdueR = data.invoices.filter((i) => i.status === 'offen' && i.faellig < today()).length;
-    if (overdueM || overdueA || overdueR) {
-      const body = [overdueM && `${overdueM} ${overdueM === 1 ? 'offener Mangel' : 'offene Mängel'}`, overdueA && `${overdueA} ${overdueA === 1 ? 'Angebot' : 'Angebote'} ohne Antwort`, overdueR && `${overdueR} ${overdueR === 1 ? 'überfällige Rechnung' : 'überfällige Rechnungen'}`].filter(Boolean).join(' · ');
+    const aufgaben = await aufgabenOffen();
+    const overdueT = aufgaben.filter(aufgabeSpaet).length;
+    if (overdueM || overdueA || overdueR || overdueT) {
+      const body = [overdueT && `${overdueT} überfällige ${overdueT === 1 ? 'Aufgabe' : 'Aufgaben'}`, overdueM && `${overdueM} ${overdueM === 1 ? 'offener Mangel' : 'offene Mängel'}`, overdueA && `${overdueA} ${overdueA === 1 ? 'Angebot' : 'Angebote'} ohne Antwort`, overdueR && `${overdueR} ${overdueR === 1 ? 'überfällige Rechnung' : 'überfällige Rechnungen'}`].filter(Boolean).join(' · ');
       const at = parseISO(today());
       at.setHours(hh, mm, 0, 0);
       if (at <= new Date()) at.setDate(at.getDate() + 1);
@@ -335,6 +337,7 @@ async function scheduleNotifications(force = false) {
       at.setHours(hh, mm, 0, 0);
       if (at > new Date()) notes.push({ id: 7000 + n, title: f.titel, body: f.text, schedule: { at: at.toISOString(), allowWhileIdle: true } });
     });
+    notes.push(...aufgabenErinnerungen(aufgaben, data.omap, hh, mm));
     notes.forEach((n) => { n.title = ohneEmoji(n.title); n.body = ohneEmoji(n.body); });
     if (notes.length) await native('LocalNotifications', 'schedule', { notifications: notes });
     S.geplanteErinnerungen = notes.length;
