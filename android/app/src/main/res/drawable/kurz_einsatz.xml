@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Für Android 7: ohne eigene Symbolform -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#0C8F7C" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/kurz_einsatz_bild" />
+</layer-list>

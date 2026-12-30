@@ -434,10 +434,25 @@ async function widgetAktualisieren() {
     console.warn('Widget', e);
   }
 }
+let ersteSeite = null; // wird beim Start der App gesetzt (main.js)
+// Schnellstart: App-Symbol gedrückt halten (Einträge in Kurzwahl.java)
+const KURZWAHL = { 'neu-einsatz': '#/einsatz/neu', 'neu-mangel': '#/mangel/neu', 'neu-aufgabe': '#/aufgabe/neu', 'neu-zaehler': '#/zaehler' };
+async function kurzwahl(was) {
+  let ziel = KURZWAHL[was];
+  if (was === 'neu-zaehler') {
+    const haeuser = (await DB.all('objects')).filter((o) => o.aktiv !== false);
+    if (haeuser.length === 1) ziel = `#/objekt/${haeuser[0].id}/zaehler`;
+  }
+  document.querySelectorAll('.sheet-backdrop').forEach((x) => x.click()); // offene Auswahl schließen wie beim Tipp daneben
+  go(ziel);
+}
+
 // Tipp auf einen Knopf im Widget: Zeit starten, beenden oder das Haus öffnen
 async function widgetAktion() {
+  await ersteSeite; // sonst überschreibt die noch ladende Startseite das Ziel
   const a = await native('Widget', 'aktion', {}).catch(() => null);
   if (!a?.was) return;
+  if (Object.hasOwn(KURZWAHL, a.was)) return kurzwahl(a.was);
   if (a.was === 'fertig' && S.timer) return stopTimer();
   const o = a.objektId && await DB.get('objects', a.objektId);
   if (a.was === 'haus' && o) return go(`#/objekt/${o.id}`);

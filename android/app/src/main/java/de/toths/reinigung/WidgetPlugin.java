@@ -19,6 +19,7 @@ public class WidgetPlugin extends Plugin {
     @Override
     public void load() {
         merken(getActivity().getIntent());
+        Kurzwahl.anlegen(getContext());
     }
 
     @Override

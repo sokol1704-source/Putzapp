@@ -355,7 +355,7 @@ window.addEventListener('scroll', () => document.body.classList.toggle('gescroll
     S.kalkV3 = true;
     await saveSettings();
   }
-  router();
+  ersteSeite = router();
   updateTimerPill();
   setupBackButton();
   setupStatusBar();
