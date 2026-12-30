@@ -10,7 +10,7 @@ const { chromium, devices } = require('playwright');
 
 const BASE = process.env.APP_URL || 'http://localhost:8765/';
 const ROUTES = [
-  '/', '/abwesenheit', '/angebot/:id', '/angebot/:id/bearbeiten', '/angebot/neu', '/angebote', '/ausgabe/:id', '/ausgabe/neu', '/ausgaben',
+  '/', '/abwesenheit', '/angebot/:id', '/angebot/:id/bearbeiten', '/angebot/neu', '/angebote', '/ausgabe/:id', '/ausgabe/neu', '/ausgaben', '/festkosten', '/festkosten/:id',
   '/auswertung', '/bestaetigen', '/buchhaltung', '/buchhaltung/tipps', '/einsaetze', '/einsatz/:id', '/einsatz/:id/bearbeiten', '/einsatz/neu',
   '/einstellungen', '/fahrt/:id', '/fahrt/neu', '/fahrten', '/finanzen', '/kunde/:id', '/kunde/:id/bearbeiten',
   '/kunde/neu', '/kunden', '/leistungen', '/maengel', '/mangel/:id', '/mangel/:id/bearbeiten', '/mangel/neu', '/material',
@@ -26,7 +26,7 @@ const ROUTES = [
 // Welche ID gehört in welche Detailseite (erstes Pfadstück → Schlüssel aus seed())
 const ID_FUER = {
   angebot: 'a', ausgabe: 'aus', einsatz: 'v', fahrt: 'f', kunde: 'k', mangel: 'mg', material: 'mat',
-  objekt: 'o', rechnung: 'inv', akquise: 'akq', termin: 'm', winter: 'w', schluessel: 's', zaehler: 'z', aufgabe: 't',
+  objekt: 'o', rechnung: 'inv', akquise: 'akq', termin: 'm', winter: 'w', schluessel: 's', zaehler: 'z', aufgabe: 't', festkosten: 'fk',
 };
 const urlFuer = (route, ids) => {
   const teil = route.split('/')[1];
@@ -39,7 +39,7 @@ async function seed(p) {
   return p.evaluate(async () => {
     for (const s of DB.stores) await DB.clear(s);
     const d = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-    await DB.put('settings', { id: 'main', firma: 'PURE TOTH', inhaber: 'Tobias Toth', strasse: 'X 1', plzOrt: '1 A', steuernummer: '1/2/3', iban: 'DE02120300000000202051', bank: 'Sparkasse', kalkV3: true, einfuehrung: true, einfuehrungVersion: 99 });
+    await DB.put('settings', { id: 'main', firma: 'PURE TOTH', inhaber: 'Tobias Toth', strasse: 'X 1', plzOrt: '1 A', steuernummer: '1/2/3', iban: 'DE02120300000000202051', bank: 'Sparkasse', kalkV3: true, einfuehrung: true, einfuehrungVersion: 99, festeKosten: [{ id: 'fk', start: d(-40), ab: d(-40), rhythmus: 1, beschreibung: 'Handyvertrag', kategorie: 'Telefon & Internet', betrag: 1999, privat: 0, objektId: '', zahlung: 'Karte', fertig: [d(-40)] }] });
     const k = await DB.put('customers', { name: 'Hausverwaltung Test', ansprechpartner: 'Frau Meier', strasse: 'A 1', plzOrt: '1 B', privat: false, notizen: '' });
     const o = await DB.put('objects', { kundeId: k.id, name: '', strasse: 'Musterweg 5', plzOrt: '12345 Musterstadt', etagen: 3, eingaenge: 1, aufzug: false, abrechnung: 'monat', monatspauschale: 25000, stundensatz: 2500, aufgaben: [{ text: 'Treppenaufgang', alleTage: 14 }], aktiv: true, winterAbrechnung: 'einsatz', winterPreis: 2500, fotoPflicht: 2, uhrzeit: '09:00', wochentag: 6, intervallTage: 14, vorOrtName: 'Hausmeister', zugang: 'Schlüsselbox 1234', neuerPreis: { ab: d(40), betrag: 27000, alt: 25000 } });
     const v = await DB.put('visits', { objektId: o.id, kundeId: k.id, datum: d(-7), von: '09:00', bis: '11:00', stunden: 2, aufgaben: [{ text: 'Treppenaufgang', erledigt: true }], extras: [], rechnungId: null, notiz: 'ok' });
@@ -56,7 +56,8 @@ async function seed(p) {
     const z = await DB.put('zaehler', { objektId: o.id, bereich: 'allgemein', art: 'Strom', nummer: '1EMH0012345678', standort: 'Keller', einheit: 'kWh', staende: { [`${new Date().getFullYear() - 2}-12-31`]: { stand: '100', datum: d(-400) } } });
     const t = await DB.put('aufgaben', { titel: 'Zählerstände schicken', objektId: o.id, faellig: d(-1), notiz: 'Frau Meier', erstellt: new Date().toISOString(), erledigt: '' });
     await DB.put('aufgaben', { titel: 'Alte Aufgabe', objektId: '', faellig: '', notiz: '', erstellt: new Date().toISOString(), erledigt: d(-3) });
-    return { t: t.id, z: z.id, s: s.id, k: k.id, o: o.id, v: v.id, inv: inv.id, a: a.id, m: ap.id, mg: mg.id, mat: mat.id, aus: aus.id, f: f.id, w: w.id, akq: akq.id };
+    await DB.put('ausgaben', { beschreibung: 'Scheuersaugmaschine', kategorie: 'Arbeitsmaterial & Geräte', betrag: 120000, datum: d(-5), privat: 0, afaJahre: 8, zahlung: 'Karte' });
+    return { fk: 'fk', t: t.id, z: z.id, s: s.id, k: k.id, o: o.id, v: v.id, inv: inv.id, a: a.id, m: ap.id, mg: mg.id, mat: mat.id, aus: aus.id, f: f.id, w: w.id, akq: akq.id };
   });
 }
 

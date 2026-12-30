@@ -113,6 +113,7 @@ route('/', async () => {
   // Alle offenen Punkte in einer Karte zusammenfassen
   const punkte = [
     ueberfaellig.length && ['💶', `${ueberfaellig.length} ${ueberfaellig.length === 1 ? 'Rechnung ist' : 'Rechnungen sind'} überfällig`, '#/rechnungen'],
+    festkostenFaellig().length && ['🔁', `${festkostenFaellig().length} feste ${festkostenFaellig().length === 1 ? 'Zahlung' : 'Zahlungen'} eintragen`, '#/festkosten'],
     ...aufgabenPunkte(await aufgabenOffen(), data.omap),
     dueCustomers.length && ['🧾', `Rechnungen für ${esc(monthLabel(pm))} erstellen (${dueCustomers.length})`, `#/monatsabschluss?monat=${pm}`],
     ...zaehlerHaeuser.map(({ o, offen }) => ['🔢', `Zähler ablesen: ${esc(objLabel(o))} (${offen ? `${offen} offen` : 'PDF noch senden'})`, `#/objekt/${o.id}/zaehler`]),

@@ -34,7 +34,7 @@ async function analyticsData(jahr) {
   const zuAlle = zufluesse(data.invoices);
   const zuY = zuAlle.filter((z) => yearOf(z.datum) === jahr);
   zuY.forEach((z) => { umsatzM[Number(z.datum.slice(5, 7)) - 1] += z.betrag; });
-  ausgaben.filter((a) => yearOf(a.datum) === jahr).forEach((a) => { kostenM[Number(a.datum.slice(5, 7)) - 1] += betrieblich(a); });
+  ausgaben.forEach((a) => kostenM.forEach((_, i) => { kostenM[i] += abzugMonat(a, `${jahr}-${pad(i + 1)}`); }));
   fahrten.filter((f) => yearOf(f.datum) === jahr).forEach((f) => { kostenM[Number(f.datum.slice(5, 7)) - 1] += Math.round(num(f.km) * KM_SATZ); });
   const umsatz = umsatzM.reduce((s, v) => s + v, 0);
   const kosten = kostenM.reduce((s, v) => s + v, 0);
@@ -72,10 +72,10 @@ async function analyticsData(jahr) {
     const anteil = (num(f.km) * KM_SATZ) / f.objektIds.length;
     f.objektIds.forEach((id) => { fahrtProHaus[id] = (fahrtProHaus[id] || 0) + anteil; });
   });
-  const ausgabenY = ausgaben.filter((a) => yearOf(a.datum) === jahr);
-// Einem Haus zugeordnete Ausgaben zählen direkt dort, der Rest wird verteilt
-  const materialJahr = ausgabenY.filter((a) => !a.objektId && ['Reinigungsmittel', 'Arbeitsmaterial & Geräte'].includes(a.kategorie)).reduce((s, a) => s + betrieblich(a), 0);
-  const streuJahr = ausgabenY.filter((a) => !a.objektId && a.kategorie === 'Streumittel').reduce((s, a) => s + betrieblich(a), 0);
+  const ausgabenY = ausgaben.filter((a) => abzugJahr(a, jahr));
+  // Einem Haus zugeordnete Ausgaben zählen direkt dort, der Rest wird verteilt
+  const materialJahr = ausgabenY.filter((a) => !a.objektId && ['Reinigungsmittel', 'Arbeitsmaterial & Geräte'].includes(a.kategorie)).reduce((s, a) => s + abzugJahr(a, jahr), 0);
+  const streuJahr = ausgabenY.filter((a) => !a.objektId && a.kategorie === 'Streumittel').reduce((s, a) => s + abzugJahr(a, jahr), 0);
 
   const houses = data.objects.map((o) => {
     const vs = visitsY.filter((v) => v.objektId === o.id);
@@ -86,7 +86,7 @@ async function analyticsData(jahr) {
     const fahrt = Math.round(fahrtProHaus[o.id] || 0);
     const material = stunden ? Math.round((materialJahr * h) / stunden) : 0;
     const streu = winterY.length ? Math.round((streuJahr * winterY.filter((w) => w.objektId === o.id).length) / winterY.length) : 0;
-    const direkt = ausgabenY.filter((a) => a.objektId === o.id).reduce((s, a) => s + betrieblich(a), 0);
+    const direkt = ausgabenY.filter((a) => a.objektId === o.id).reduce((s, a) => s + abzugJahr(a, jahr), 0);
     const ergebnis = u - fahrt - material - streu - direkt;
     return { o, umsatz: u, hours: h, count: vs.length, wage: h ? Math.round(u / h) : null, hoursPerMonth, months, fahrt, material: material + streu + direkt, direkt, ergebnis, wageNetto: h ? Math.round(ergebnis / h) : null };
   }).filter((r) => r.umsatz || r.count).sort((a, b) => (b.wage ?? -1) - (a.wage ?? -1));

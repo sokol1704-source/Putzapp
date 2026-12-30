@@ -452,3 +452,10 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 #aufgabeInfo b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .schnell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 400px) { .schnell-grid a { gap: 9px; padding: 10px; font-size: 16.5px; } .schnell-grid span { width: 46px; height: 46px; } }
+
+/* ---------- Feste Kosten und Abschreibung ---------- */
+.fk-karte .info-zeile { padding-top: 0; }
+.fk-betrag { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 800; }
+.fk-betrag input { width: 96px; margin: 0; text-align: right; font-size: 18px; font-weight: 800; }
+.afa-feld { padding: 16px; margin: 4px 0 12px; border-radius: 22px; background: color-mix(in srgb, var(--sonne) 18%, var(--card)); }
+.afa-feld > :last-child { margin-bottom: 0; }

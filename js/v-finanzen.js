@@ -13,18 +13,50 @@ const KAT_STIL = {
 const katSymbol = (k) => (KAT_STIL[k] || ['tag'])[0];
 const katFarbe = (k) => (KAT_STIL[k] || [0, 'c-gold'])[1];
 const betrieblich = (a) => Math.round((a.betrag * (100 - (Number(a.privat) || 0))) / 100);
+
+/* Abschreibung (AfA): Teure Geräte werden über ihre Nutzungsdauer verteilt, ab dem Monat des Kaufs, jeden Monat gleich viel.
+   a.afaJahre = Nutzungsdauer in Jahren, a.afaSofort = bewusst sofort abgesetzt. Fehlt beides, ist es noch nicht entschieden (zählt sofort). */
+const GWG_NETTO = 80000; // 800 € ohne MwSt., auch bei Kleinunternehmern (R 9b Abs. 2 EStR)
+const GWG_BRUTTO = 95200; // dasselbe mit 19 % MwSt.
+const AFA_KATEGORIEN = ['Arbeitsmaterial & Geräte', 'Sonstiges'];
+const AFA_NAME = 'Abschreibung (Geräte)';
+const AFA_JAHRE = [['Scheuersaugmaschine', 8], ['Hochdruckreiniger', 8], ['Industriesauger', 7], ['Kehrmaschine', 9]];
+const afaMoeglich = (kategorie, betrag) => AFA_KATEGORIEN.includes(kategorie) && betrag > GWG_NETTO;
+const afaOffen = (a) => afaMoeglich(a.kategorie, a.betrag) && a.betrag > GWG_BRUTTO && !a.afaJahre && !a.afaSofort;
+// Bis Ende des Monats insgesamt abgeschrieben. Aus der Gesamtsumme gerechnet, damit am Ende kein Cent fehlt.
+function afaBis(a, ym) {
+  const [j, m] = ym.split('-').map(Number);
+  const [kj, km] = a.datum.split('-').map(Number);
+  const monate = (j - kj) * 12 + m - km + 1;
+  const gesamt = a.afaJahre * 12;
+  return Math.round((betrieblich(a) * Math.max(0, Math.min(monate, gesamt))) / gesamt);
+}
+// Was von einer Ausgabe in einem Monat oder Jahr abziehbar ist
+function abzugMonat(a, ym) {
+  if (a.kategorie === KFZ_KATEGORIE) return 0;
+  if (!a.afaJahre) return a.datum.startsWith(ym) ? betrieblich(a) : 0;
+  const [j, m] = ym.split('-').map(Number);
+  return afaBis(a, ym) - afaBis(a, m === 1 ? `${j - 1}-12` : `${j}-${pad(m - 1)}`);
+}
+function abzugJahr(a, jahr) {
+  if (a.kategorie === KFZ_KATEGORIE) return 0;
+  if (!a.afaJahre) return yearOf(a.datum) === String(jahr) ? betrieblich(a) : 0;
+  return afaBis(a, `${jahr}-12`) - afaBis(a, `${Number(jahr) - 1}-12`);
+}
+
 // Positionen der Anlage EÜR (Bezeichnungen des Formulars). Zeilennummern bitte im ELSTER-Formular des Steuerjahres prüfen.
 const EUER_POSITION = {
   'Reinigungsmittel': 'Material & Hilfsstoffe', 'Streumittel': 'Material & Hilfsstoffe',
   'Arbeitsmaterial & Geräte': 'Sonstige Betriebsausgaben', 'Arbeitskleidung': 'Sonstige Betriebsausgaben',
   'Computer, Handy & Software': 'Sonstige Betriebsausgaben',
+  [AFA_NAME]: 'Abschreibung (AfA) auf bewegliche Wirtschaftsgüter',
   'Büromaterial & Porto': 'Büromaterial & Porto', 'Telefon & Internet': 'Telefon & Internet',
   'Versicherungen': 'Versicherungsbeiträge', 'Werbung': 'Werbekosten', 'Sonstiges': 'Sonstige Betriebsausgaben',
 };
 // Summen je Position: Betriebseinnahmen, Betriebsausgaben (inkl. Fahrtkosten-Pauschale)
 const euerPositionen = (d) => {
   const ausgaben = {};
-  d.abzug.forEach((a) => { const p = EUER_POSITION[a.kategorie] || 'Sonstige Betriebsausgaben'; ausgaben[p] = (ausgaben[p] || 0) + betrieblich(a); });
+  d.abzug.forEach((a) => { const p = EUER_POSITION[a.kategorie] || 'Sonstige Betriebsausgaben'; ausgaben[p] = (ausgaben[p] || 0) + a.abzug; });
   if (d.fahrtkosten) ausgaben['Fahrtkosten (0,30 € je km)'] = d.fahrtkosten;
   return { einnahmen: d.sumE, ausgaben: Object.entries(ausgaben).sort((a, b) => b[1] - a[1]), sumA: d.sumA, gewinn: d.gewinn };
 };
@@ -45,8 +77,7 @@ const fahrtMaengel = (f) => {
 };
 function steuerHinweis(kategorie, betrag) {
   if (kategorie === 'Computer, Handy & Software') return '💻 Computer, Zubehör und Software sind im Kaufjahr komplett absetzbar (Nutzungsdauer 1 Jahr).';
-  if (betrag > 80000 && /Geräte|Fahrzeug|Sonstiges/.test(kategorie)) return '📆 Über 800 €: wird in der Regel über mehrere Jahre abgeschrieben – siehe Buchhaltung → Tipps & Infos.';
-  if (betrag > 0 && betrag <= 80000 && /Geräte/.test(kategorie)) return '✓ Bis 800 € (brutto, da Kleinunternehmer) sofort voll absetzbar.';
+  if (betrag > 0 && betrag <= GWG_NETTO && /Geräte/.test(kategorie)) return '✓ Bis 800 € ohne MwSt. sofort voll absetzbar.';
   return '';
 }
 const yearOf = (d) => (d || '').slice(0, 4);
@@ -72,6 +103,7 @@ route('/ausgaben', async (_, q) => {
   const topKat = Object.entries(proKat).sort((x, y) => y[1] - x[1])[0];
   render('Ausgaben', `
     <a class="btn block" href="#/ausgabe/neu">📷 Beleg fotografieren & erfassen</a>
+    ${festkostenHinweis()}
     <div class="card haus-stats mt">
       <div><small>Summe</small><b>${money(sum).replace(',00', '')}</b></div>
       <div class="${ohneBeleg ? 'rot' : ''}"><small>Ohne Beleg</small><b>${ohneBeleg}</b></div>
@@ -83,19 +115,20 @@ route('/ausgaben', async (_, q) => {
       return `<h3 class="section monat-kopf">${esc(monthLabel(m))}<span>${money(items.reduce((s, a) => s + a.betrag, 0))}</span></h3>${items.map((a) => `<a class="card link obj-card aus-card ${katFarbe(a.kategorie)}" href="#/ausgabe/${a.id}">
         <span class="liste-av">${icon(katSymbol(a.kategorie))}</span><div class="grow">
         <div class="row between"><b>${esc(a.beschreibung || a.kategorie)}</b><b class="betrag">${money(betrieblich(a))}</b></div>
-        <div class="muted small">${fmtDate(a.datum)} · ${esc(a.kategorie)}${a.privat ? ` · ${a.privat} % privat (von ${money(a.betrag)})` : ''}${a.objektId && omapA[a.objektId] ? ` · 🏢 ${esc(objLabel(omapA[a.objektId]))}` : ''}${a.fotoAnzahl ? ' · 🧾 Beleg' : ' · <span class="danger-text">kein Beleg</span>'}</div></div></a>`).join('')}`;
+        <div class="muted small">${fmtDate(a.datum)} · ${esc(a.kategorie)}${a.privat ? ` · ${a.privat} % privat (von ${money(a.betrag)})` : ''}${a.afaJahre ? ` · auf ${a.afaJahre} Jahre verteilt` : ''}${a.objektId && omapA[a.objektId] ? ` · 🏢 ${esc(objLabel(omapA[a.objektId]))}` : ''}${a.fotoAnzahl ? ' · 🧾 Beleg' : ' · <span class="danger-text">kein Beleg</span>'}</div></div></a>`).join('')}`;
     }).join('') || '<div class="empty">Noch keine Ausgaben.<br><span class="small">Putzmittel, Streusalz, Werkzeug … mit Foto vom Kassenzettel erfassen.</span></div>'}
   `);
 });
 
-route('/ausgabe/neu', () => ausgabeForm(null));
+route('/ausgabe/neu', (_, q) => ausgabeForm(null, q));
 route('/ausgabe/:id', async ({ id }) => ausgabeForm(await DB.get('ausgaben', id)));
 
-async function ausgabeForm(a) {
+async function ausgabeForm(a, q = {}) {
   const isNew = !a;
   a = a || { id: DB.uid(), datum: today(), betrag: 0, kategorie: KATEGORIEN[0], beschreibung: '', zahlung: 'Karte' };
   const existing = isNew ? [] : await DB.by('photos', 'visitId', a.id);
   const pending = [];
+  const fest = a.festId && (S.festeKosten || []).find((x) => x.id === a.festId);
   const haeuser = (await DB.all('objects')).filter((o) => o.aktiv !== false || o.id === a.objektId).sort((x, y) => objLabel(x).localeCompare(objLabel(y), 'de'));
   render(isNew ? 'Neue Ausgabe' : 'Ausgabe', `
     <form id="f" class="form stufen">
@@ -107,10 +140,17 @@ async function ausgabeForm(a) {
       </div>
       <label>Kategorie<select name="kategorie">${KATEGORIEN.map((k) => `<option ${k === a.kategorie ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <label>Was / wo gekauft?<input name="beschreibung" value="${esc(a.beschreibung)}" placeholder="z. B. Bodenreiniger, Mikrofasertücher – Großhandel"></label>
-      <label>Bezahlt mit<select name="zahlung">${['Karte', 'Bar', 'Überweisung', 'PayPal'].map((z) => `<option ${z === a.zahlung ? 'selected' : ''}>${z}</option>`).join('')}</select></label>`)}
+      <label>Bezahlt mit<select name="zahlung">${['Karte', 'Bar', 'Überweisung', 'PayPal'].map((z) => `<option ${z === a.zahlung ? 'selected' : ''}>${z}</option>`).join('')}</select></label>
+      ${a.festId ? (fest ? `<p class="muted small">Gehört zu den festen Kosten „${esc(fkName(fest))}“ (${FK_RHYTHMEN[fest.rhythmus]}).</p>` : '') : `<label>Kommt das wieder?<select name="rhythmus"><option value="">Nein, einmalig</option>${Object.entries(FK_RHYTHMEN).map(([n, t]) => `<option value="${n}" ${q.fest === n ? 'selected' : ''}>Ja, ${t}</option>`).join('')}</select></label>`}`)}
       ${abschnitt(3, 'Steuer', `
       ${haeuser.length ? `<label>Für welches Haus? <span class="muted small">(optional – macht den Gewinn pro Haus genau)</span><select name="objektId"><option value="">– für alle / allgemein –</option>${haeuser.map((o) => `<option value="${o.id}" ${o.id === a.objektId ? 'selected' : ''}>${esc(objLabel(o))}</option>`).join('')}</select></label>` : ''}
       <label>Privater Anteil <span class="muted small">(z. B. Laptop oder Handy auch privat genutzt)</span><select name="privat">${[0, 10, 20, 25, 30, 40, 50, 60, 70, 75].map((pct) => `<option value="${pct}" ${Number(a.privat || 0) === pct ? 'selected' : ''}>${pct ? `${pct} % privat – ${100 - pct} % absetzbar` : 'rein beruflich – 100 % absetzbar'}</option>`).join('')}</select></label>
+      <div id="afa" class="afa-feld" hidden>
+        <label>Teures Gerät: wie absetzen?<select name="afa"><option value="jahre">Über mehrere Jahre verteilen</option><option value="sofort">Sofort komplett</option></select></label>
+        <div id="afaDauer"><label>Nutzungsdauer in Jahren<input name="afaJahre" type="number" inputmode="numeric" min="2" max="30" step="1" value="${a.afaJahre || 8}"></label>
+        <div class="chips" id="afaSchnell">${AFA_JAHRE.map(([n, j]) => `<button type="button" data-jahre="${j}">${n}: ${j}</button>`).join('')}</div></div>
+        <p class="muted small" id="afaText"></p>
+      </div>
       <div class="card ok-note small" id="steuerHint" hidden></div>
       <p class="muted small">Tipp: Fährst du mit dem eigenen Auto, trage die Kilometer im Fahrtenbuch ein (0,30 €/km) – dann Tankquittungen nicht zusätzlich als Ausgabe erfassen.</p>
       ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}`)}
@@ -122,6 +162,8 @@ async function ausgabeForm(a) {
     const datei = e.target.files?.[0];
     if (datei && e.target.dataset.typ === 'beleg') belegLesen(datei, $('#f'));
   });
+  let afaGewaehlt = !!(a.afaJahre || a.afaSofort);
+  if (afaGewaehlt) $('#f').afa.value = a.afaJahre ? 'jahre' : 'sofort';
   const hint = () => {
     const f = $('#f');
     const t = steuerHinweis(f.kategorie.value, toCents(f.betrag.value));
@@ -129,20 +171,52 @@ async function ausgabeForm(a) {
     $('#steuerHint').textContent = t;
     const betrag = toCents(f.betrag.value);
     const pct = Number(f.privat.value) || 0;
-    $('#ausgabeInfo').innerHTML = `<b>${betrag ? money(betrag) : 'Betrag fehlt'}</b><small>${esc(f.kategorie.value)}${betrag ? ` · ${money(Math.round((betrag * (100 - pct)) / 100))} absetzbar` : ''}</small>`;
+    // Abschreibung: Vorschlag nach Preis, bis selbst gewählt wurde
+    const teuer = afaMoeglich(f.kategorie.value, betrag);
+    $('#afa').hidden = !teuer;
+    if (!afaGewaehlt) f.afa.value = betrag > GWG_BRUTTO ? 'jahre' : 'sofort';
+    const verteilt = teuer && f.afa.value === 'jahre';
+    $('#afaDauer').hidden = !verteilt;
+    f.afaJahre.disabled = !verteilt;
+    const jahre = Math.round(Number(f.afaJahre.value));
+    const probe = { datum: f.datum.value || today(), betrag, privat: pct, afaJahre: jahre };
+    const kaufjahr = yearOf(probe.datum);
+    const gueltig = verteilt && jahre >= 2 && jahre <= 30;
+    $('#afaSchnell').querySelectorAll('button').forEach((b) => b.classList.toggle('active', Number(b.dataset.jahre) === jahre));
+    $('#afaText').textContent = !teuer ? '' : verteilt
+      ? (gueltig ? `${kaufjahr}: ${money(abzugJahr(probe, kaufjahr))}, danach ${money(abzugJahr(probe, Number(kaufjahr) + 1))} im Jahr. Die Jahre sind Richtwerte aus der AfA-Tabelle des Finanzministeriums.` : 'Bitte 2 bis 30 Jahre eintragen.')
+      : betrag > GWG_BRUTTO ? 'Achtung: Sofort geht nur bis 800 € ohne MwSt. (952 € mit 19 % MwSt.). Darüber musst du ein Gerät normalerweise verteilen.'
+        : 'Sofort geht, wenn der Preis ohne MwSt. höchstens 800 € ist (952 € mit 19 % MwSt.). Hast du ohne MwSt. gekauft, z. B. gebraucht von privat, musst du verteilen.';
+    $('#ausgabeInfo').innerHTML = `<b>${betrag ? money(betrag) : 'Betrag fehlt'}</b><small>${esc(f.kategorie.value)}${betrag ? (gueltig ? ` · ${money(abzugJahr(probe, kaufjahr))} in ${kaufjahr} absetzbar` : ` · ${money(Math.round((betrag * (100 - pct)) / 100))} absetzbar`) : ''}</small>`;
   };
+  $('#f').afa.addEventListener('change', () => { afaGewaehlt = true; });
+  $('#afaSchnell').addEventListener('click', (e) => { const b = e.target.closest('[data-jahre]'); if (b) { $('#f').afaJahre.value = b.dataset.jahre; hint(); } });
   $('#f').addEventListener('input', hint);
   $('#f').addEventListener('change', hint);
   hint();
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
+    hint();
     const fd = new FormData(e.target);
     Object.assign(a, { betrag: toCents(fd.get('betrag')), datum: fd.get('datum'), kategorie: fd.get('kategorie'), beschreibung: fd.get('beschreibung').trim(), zahlung: fd.get('zahlung'), privat: Number(fd.get('privat')) || 0, objektId: fd.get('objektId') || '' });
     if (!a.betrag) return hinweis('Bitte einen Betrag eintragen.');
+    if (!a.datum) return hinweis('Bitte das Datum eintragen.');
+    if ($('#save').disabled) return;
+    const teuer = afaMoeglich(a.kategorie, a.betrag);
+    a.afaJahre = teuer && fd.get('afa') === 'jahre' ? Math.round(Number(fd.get('afaJahre'))) : 0;
+    a.afaSofort = teuer && !a.afaJahre;
     $('#save').disabled = true;
     await savePhotos(a.id, pending);
     a.fotoAnzahl = existing.length + pending.length;
     await DB.put('ausgaben', a);
+    const rhythmus = Number(fd.get('rhythmus')) || 0;
+    if (rhythmus) {
+      const f = await festkostenAnlegen(a, rhythmus);
+      a.festId = f.id;
+      await DB.put('ausgaben', a);
+      toast(`✓ Gespeichert, kommt ${FK_RHYTHMEN[rhythmus]} wieder`);
+      return go('#/festkosten', true);
+    }
     toast('✓ Ausgabe gespeichert');
     go('#/ausgaben', true);
   });
@@ -257,16 +331,19 @@ async function financeData(jahr) {
   const fahrtkosten = Math.round(km * KM_SATZ);
   const sumE = einnahmen.reduce((s, z) => s + z.betrag, 0);
   // Fahrzeug-Kosten zählen nicht, weil die km-Pauschale sie abdeckt
-  const abzug = aus.filter((a) => a.kategorie !== KFZ_KATEGORIE);
+  // Geräte auf Raten: nur der Anteil dieses Jahres, auch wenn der Kauf länger her ist
+  const abzug = ausgaben.map((a) => ({ ...a, kategorie: a.afaJahre ? AFA_NAME : a.kategorie, abzug: abzugJahr(a, jahr) })).filter((a) => a.abzug).sort((a, b) => a.datum.localeCompare(b.datum));
+  const anlagen = ausgaben.filter((a) => a.afaJahre && yearOf(a.datum) <= jahr && (abzugJahr(a, jahr) || yearOf(a.datum) === jahr)).sort((a, b) => a.datum.localeCompare(b.datum))
+    .map((a) => ({ a, afa: abzugJahr(a, jahr), rest: betrieblich(a) - afaBis(a, `${jahr}-12`) }));
   const byKat = {};
-  abzug.forEach((a) => { byKat[a.kategorie] = (byKat[a.kategorie] || 0) + betrieblich(a); });
-  const sumA = abzug.reduce((s, a) => s + betrieblich(a), 0) + fahrtkosten;
+  abzug.forEach((a) => { byKat[a.kategorie] = (byKat[a.kategorie] || 0) + a.abzug; });
+  const sumA = abzug.reduce((s, a) => s + a.abzug, 0) + fahrtkosten;
   const offen = invoices.filter((i) => i.status === 'offen').reduce((s, i) => s + restBetrag(i), 0);
   // Kleinunternehmergrenze: nach Zahlungseingang (vereinnahmte Entgelte)
   const umsatz = sumE;
   const gewinn = sumE - sumA;
   const ruecklage = Math.max(0, Math.round((gewinn * (S.steuerRuecklage ?? 25)) / 100));
-  return { einnahmen, aus, abzug, fa, km, fahrtkosten, sumE, sumA, byKat, gewinn, ruecklage, offen, umsatz };
+  return { ausgaben, anlagen, einnahmen, aus, abzug, fa, km, fahrtkosten, sumE, sumA, byKat, gewinn, ruecklage, offen, umsatz };
 }
 
 route('/finanzen', async (_, q) => {
@@ -306,6 +383,9 @@ route('/finanzen', async (_, q) => {
       <div class="row between small"><b>Gewinn</b><b>${money(euerPositionen(d).gewinn)}</b></div>
       <p class="muted small">Die Namen entsprechen den Positionen der Anlage EÜR. Die Zeilennummern findest du im ELSTER-Formular deines Steuerjahres.</p>
     </div>
+    ${d.anlagen.length ? `<h3 class="section">Geräteliste</h3>
+    <div class="card">${d.anlagen.map(({ a, afa, rest }) => `<a class="info-zeile menue-zeile" href="#/ausgabe/${a.id}"><span class="liste-av c-orange">${icon('package')}</span><span class="grow"><b>${esc(a.beschreibung || a.kategorie)}</b><small>gekauft am ${fmtDate(a.datum)} für ${money(betrieblich(a))}, auf ${a.afaJahre} Jahre<br>Rest Ende ${jahr}: ${money(rest)}</small></span><b>${money(afa)}</b></a>`).join('')}
+      <p class="muted small">Der Betrag rechts zählt ${jahr} als Abschreibung. ELSTER fragt diese Angaben in der Anlage AVEÜR ab.</p></div>` : ''}
     <h3 class="section">Für die Steuer</h3>
     <div class="card">
       <p class="small">Die Datei enthält alle Einnahmen, Ausgaben und Fahrten ${jahr} – öffnet sich in Excel, Numbers oder Google Tabellen. Ideal zum Übertragen in die Anlage EÜR bei ELSTER.</p>
@@ -318,8 +398,11 @@ route('/finanzen', async (_, q) => {
     const eur = (cents) => (cents / 100).toFixed(2).replace('.', ',');
     const rows = [[`Einnahmen-Überschuss-Rechnung ${jahr} – ${S.firma}`], [], ['Datum', 'Art', 'Kategorie', 'Beschreibung', 'Betrag (EUR)', 'Beleg']];
     d.einnahmen.forEach((z) => rows.push([fmtDate(z.datum), 'Einnahme', 'Betriebseinnahme (§ 19 UStG)', `${z.nummer} ${z.kunde.name}`, eur(z.betrag), z.nummer]));
-    d.aus.forEach((a) => rows.push([fmtDate(a.datum), 'Ausgabe', a.kategorie === KFZ_KATEGORIE ? `${a.kategorie} (nicht abgezogen, km-Pauschale)` : a.kategorie, `${a.beschreibung} (${a.zahlung})${a.privat ? ` – ${100 - a.privat} % beruflich von ${eur(a.betrag)} €` : ''}`, eur(-betrieblich(a)), a.fotoAnzahl ? 'Foto in App' : 'fehlt']));
+    d.aus.filter((a) => !a.afaJahre).forEach((a) => rows.push([fmtDate(a.datum), 'Ausgabe', a.kategorie === KFZ_KATEGORIE ? `${a.kategorie} (nicht abgezogen, km-Pauschale)` : a.kategorie, `${a.beschreibung} (${a.zahlung})${a.privat ? ` – ${100 - a.privat} % beruflich von ${eur(a.betrag)} €` : ''}`, eur(-betrieblich(a)), a.fotoAnzahl ? 'Foto in App' : 'fehlt']));
     d.fa.forEach((f) => rows.push([fmtDate(f.datum), 'Ausgabe', 'Fahrtkosten (0,30 €/km)', `${fmtNum(f.km)} km – ${f.zweck}`, eur(-Math.round(num(f.km) * KM_SATZ)), 'Fahrtenbuch']));
+    d.anlagen.forEach(({ a, afa }) => rows.push([`31.12.${jahr}`, 'Ausgabe', AFA_NAME, `${a.beschreibung || a.kategorie}, gekauft ${fmtDate(a.datum)}, Nutzungsdauer ${a.afaJahre} Jahre`, eur(-afa), a.fotoAnzahl ? 'Foto' : '']));
+    if (d.anlagen.length) rows.push([], ['', 'Geräteliste (Anlage AVEÜR)'], ['Kaufdatum', 'Gerät', 'Nutzungsdauer (Jahre)', 'Kaufpreis (beruflich)', `Abschreibung ${jahr}`, `Rest Ende ${jahr}`],
+      ...d.anlagen.map(({ a, afa, rest }) => [fmtDate(a.datum), a.beschreibung || a.kategorie, a.afaJahre, eur(betrieblich(a)), eur(afa), eur(rest)]));
     rows.push([], ['', 'Ausgaben nach Kategorie'], ...Object.entries(d.byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ['', k, '', '', eur(-v)]));
     const pos = euerPositionen(d);
     rows.push([], ['', 'Übertrag für die Anlage EÜR (Positionen des Formulars, Zeilennummern im Formular prüfen)'], ['', 'Betriebseinnahmen', '', '', eur(pos.einnahmen)], ...pos.ausgaben.map(([name, v]) => ['', name, '', '', eur(v)]), ['', 'Summe Betriebsausgaben', '', '', eur(pos.sumA)]);
@@ -370,6 +453,7 @@ async function belegLesen(file, form) {
     const { betrag, datum } = parseBon(text);
     if (betrag) form.betrag.value = (betrag / 100).toFixed(2).replace('.', ',');
     if (datum) form.datum.value = datum;
+    form.dispatchEvent(new Event('input')); // Anzeige und Abschreibung mitziehen
     toast(betrag || datum ? '✓ Gelesen – bitte Betrag und Datum prüfen' : 'Nichts erkannt – bitte von Hand eintragen');
   } catch {
     toast('Bon konnte nicht gelesen werden');
@@ -380,30 +464,38 @@ const eur2 = (cents) => (cents / 100).toFixed(2).replace('.', ',') + 'EUR';
 
 
 /* ---------- Buchhaltung (Übersicht) ---------- */
-route('/buchhaltung', async () => {
-  const jahr = String(new Date().getFullYear());
+route('/buchhaltung', async (_, q) => {
+  const jetzt = String(new Date().getFullYear());
+  const jahr = q.jahr || jetzt;
+  const jahre = lastYears();
+  const abgeschlossen = S.jahresabschluss?.[jahr];
   const d = await financeData(jahr);
   const invoices = await DB.all('invoices');
   const offen = invoices.filter((i) => i.status === 'offen');
   const overdue = offen.filter((i) => i.faellig < today());
   const objects = await DB.all('objects');
   const belegeFehlen = d.aus.filter((a) => !a.fotoAnzahl).length;
+  // Bis zur Abgabe Ende Juli an das Vorjahr erinnern
+  const vj = String(Number(jetzt) - 1);
+  const dVj = jahr === jetzt && new Date().getMonth() < 7 && !S.jahresabschluss?.[vj] ? await financeData(vj) : null;
+  const vorjahr = dVj && (dVj.sumE || dVj.sumA) ? dVj : null;
   // Monatsverlauf: Einnahmen und Ausgaben (inkl. km-Pauschale) je Monat
   const monate = Array.from({ length: 12 }, (_, i) => {
     const m = `${jahr}-${pad(i + 1)}`;
     const e = d.einnahmen.filter((z) => z.datum.startsWith(m)).reduce((s, z) => s + z.betrag, 0);
-    const a = d.abzug.filter((x) => x.datum.startsWith(m)).reduce((s, x) => s + betrieblich(x), 0)
+    const a = d.ausgaben.reduce((s, x) => s + abzugMonat(x, m), 0)
       + Math.round(d.fa.filter((f) => f.datum.startsWith(m)).reduce((s, f) => s + num(f.km), 0) * KM_SATZ);
     return { e, a };
   });
   const maxM = Math.max(1, ...monate.map((m) => Math.max(m.e, m.a)));
-  const monatJetzt = new Date().getMonth();
+  const monatJetzt = jahr === jetzt ? new Date().getMonth() : -1;
   const diagramm = `<div class="mini-chart" aria-hidden="true">${monate.map((m, i) => `<div class="mc-spalte ${i === monatJetzt ? 'jetzt' : ''}">
       <div class="mc-balken"><i class="e" style="height:${Math.round((m.e / maxM) * 100)}%"></i><i class="a" style="height:${Math.round((m.a / maxM) * 100)}%"></i></div>
       <small>${'JFMAMJJASOND'[i]}</small></div>`).join('')}</div>`;
   render('Buchhaltung', `
-    <div class="card profit profit-hero">
-      <div class="ph-kopf"><span>Gewinn ${jahr}</span><span class="ph-chip">vorläufig</span></div>
+    ${jahre.length > 1 ? yearSeg('#/buchhaltung', jahr, jahre) : ''}
+    <div class="card profit profit-hero mt">
+      <div class="ph-kopf"><span>Gewinn ${jahr}</span><span class="ph-chip">${abgeschlossen ? 'abgeschlossen' : 'vorläufig'}</span></div>
       <div class="profit-value ${d.gewinn < 0 ? 'neg' : ''}" ${d.gewinn > 0 ? `data-count="${d.gewinn}" data-money` : ''}>${money(d.gewinn)}</div>
       ${diagramm}
       <div class="ph-legende"><span><i class="e"></i>Einnahmen</span><span><i class="a"></i>Ausgaben</span></div>
@@ -414,26 +506,29 @@ route('/buchhaltung', async () => {
       </div>
       ${d.ruecklage ? `<div class="ph-ruecklage">${icon('bank')}<span class="grow">Für die Steuer zurücklegen (${S.steuerRuecklage ?? 25} %)</span><b>${money(d.ruecklage)}</b></div>` : ''}
     </div>
+    ${vorjahr ? `<a class="card hint" href="#/jahresabschluss?jahr=${vj}">📅 <b>Steuer ${vj}:</b> Gewinn bisher ${money(vorjahr.gewinn)}. Jahresabschluss machen, Abgabe bis 31. Juli.</a>` : ''}
+    ${festkostenHinweis()}
     ${overdue.length ? `<a class="card hint rot" href="#/rechnungen?filter=offen">⏰ <b>${overdue.length} Rechnung${overdue.length === 1 ? '' : 'en'} überfällig</b> – jetzt Zahlungserinnerung schicken.</a>` : ''}
-    ${belegeFehlen ? `<a class="card hint" href="#/ausgaben">🧾 Bei <b>${belegeFehlen} Ausgabe${belegeFehlen === 1 ? '' : 'n'}</b> fehlt noch das Belegfoto.</a>` : ''}
+    ${belegeFehlen ? `<a class="card hint" href="#/ausgaben?jahr=${jahr}">🧾 Bei <b>${belegeFehlen} Ausgabe${belegeFehlen === 1 ? '' : 'n'}</b> fehlt noch das Belegfoto.</a>` : ''}
     <div class="qa">
       <a href="#/ausgabe/neu"><span>${icon('camera')}</span>Beleg</a>
       <a href="#/fahrt/neu"><span>${icon('truck')}</span>Fahrt</a>
       <a href="#/monatsabschluss"><span>${icon('calendar')}</span>Monat</a>
-      <a href="#/jahresabschluss"><span>${icon('checkCircle')}</span>Jahr</a>
+      <a href="#/jahresabschluss${q.jahr ? `?jahr=${jahr}` : ''}"><span>${icon('checkCircle')}</span>Jahr</a>
     </div>
     <h3 class="section">Laufend</h3>
     <div class="card menue">
-      ${menueZeile('#/ausgaben', 'receipt', 'c-gold', 'Ausgaben', `${d.aus.length} in ${jahr} · ${money(d.aus.reduce((s, a) => s + betrieblich(a), 0))}`, belegeFehlen ? `${belegeFehlen} ohne Beleg` : '')}
-      ${menueZeile('#/fahrten', 'truck', 'c-blau', 'Fahrtenbuch', `${fmtNum(d.km)} km in ${jahr} · ${money(d.fahrtkosten)}`)}
+      ${menueZeile(`#/ausgaben?jahr=${jahr}`, 'receipt', 'c-gold', 'Ausgaben', `${d.aus.length} in ${jahr} · ${money(d.aus.reduce((s, a) => s + betrieblich(a), 0))}`, belegeFehlen ? `${belegeFehlen} ohne Beleg` : '')}
+      ${menueZeile('#/festkosten', 'repeat', 'c-lila', 'Feste Kosten', (S.festeKosten || []).length ? `${S.festeKosten.length} eingetragen` : 'Handy, Versicherung und Co.', festkostenFaellig().length ? `${festkostenFaellig().length} offen` : '')}
+      ${menueZeile(`#/fahrten?jahr=${jahr}`, 'truck', 'c-blau', 'Fahrtenbuch', `${fmtNum(d.km)} km in ${jahr} · ${money(d.fahrtkosten)}`)}
       ${menueZeile('#/rechnungen?filter=offen', 'euro', 'c-rot', 'Offene Rechnungen', `${offen.length} offen`, overdue.length ? `${overdue.length} überfällig` : '')}
       ${menueZeile('#/preise', 'trendUp', 'c-gruen', 'Preisanpassung', 'Preise erhöhen & ankündigen', objects.some((o) => o.neuerPreis) ? 'geplant' : '')}
     </div>
     <h3 class="section">Steuer & Überblick</h3>
     <div class="card menue">
-      ${menueZeile('#/jahresabschluss', 'checkCircle', 'c-gruen', 'Jahresabschluss', 'Schritt für Schritt zur EÜR')}
-      ${menueZeile('#/finanzen', 'book', 'c-indigo', 'Finanzen & Steuer', 'Gewinn, EÜR-Export, Belege')}
-      ${menueZeile('#/auswertung', 'barChart', 'c-lila', 'Auswertung', 'Was bringt welches Haus?')}
+      ${menueZeile(`#/jahresabschluss${q.jahr ? `?jahr=${jahr}` : ''}`, 'checkCircle', 'c-gruen', 'Jahresabschluss', 'Schritt für Schritt zur EÜR')}
+      ${menueZeile(`#/finanzen?jahr=${jahr}`, 'book', 'c-indigo', 'Finanzen & Steuer', 'Gewinn, EÜR-Export, Belege')}
+      ${menueZeile(`#/auswertung?jahr=${jahr}`, 'barChart', 'c-lila', 'Auswertung', 'Was bringt welches Haus?')}
       ${menueZeile('#/buchhaltung/tipps', 'bulb', 'c-orange', 'Tipps & Infos', 'Was du als Kleingewerbe beachten musst')}
     </div>
   `);
@@ -447,7 +542,7 @@ route('/buchhaltung/tipps', () => {
   </details>`;
   render('Tipps & Infos', `
     <div class="card hint"><b>Stand 2026, ohne Gewähr.</b> Maßgeblich sind das Einkommensteuergesetz, das Umsatzsteuergesetz und die Verwaltungsanweisungen. Bei Unsicherheit frag das Finanzamt, die Kammer oder einen Steuerberater. Die offiziellen Quellen findest du bei ELSTER und beim Bundesfinanzministerium.</div>
-    ${punkt('🧾 Belege aufbewahren', `<p>Buchungsbelege (Rechnungen, Kassenbons, Kontoauszüge) musst du <b>10 Jahre</b> aufbewahren. Die App speichert Belegfotos an der Ausgabe. Halte zusätzlich eine Sicherung bereit.</p>`, true)}
+    ${punkt('🧾 Belege aufbewahren', `<p>Buchungsbelege (Rechnungen, Kassenbons, Kontoauszüge) musst du <b>8 Jahre</b> aufbewahren (bis Ende 2024 waren es 10). Die App speichert Belegfotos an der Ausgabe. Halte zusätzlich eine Sicherung bereit.</p>`, true)}
     ${punkt('💶 Was du absetzen kannst', `<ul>
       <li>Reinigungsmittel, Material, Arbeitskleidung, Werkzeug</li>
       <li>Telefon, Internet, Porto, Büromaterial</li>
@@ -456,8 +551,8 @@ route('/buchhaltung/tipps', () => {
       <li>Privat genutzte Anteile (z. B. Handy) nicht absetzen, nur den beruflichen Teil.</li>
     </ul>`)}
     ${punkt('🔧 Abschreibung und GWG', `<p><b>Geringwertige Wirtschaftsgüter</b> bis <b>800 € netto</b> kannst du im Jahr des Kaufs komplett absetzen (Sofortabschreibung). Zwischen 250 € und 1.000 € gibt es alternativ den <b>Sammelposten</b>, der über 5 Jahre gleichmäßig abgeschrieben wird.</p>
-      <p>Teurere Anschaffungen (z. B. ein größeres Gerät) werden über die Nutzungsdauer abgeschrieben. Bei 800 € netto bringt die Sofortabschreibung dir sofort einen Vorteil, deshalb lohnt sich eine Anschaffung zum Jahresende nur, wenn du sie ohnehin brauchst.</p>
-      <p class="muted small">Für 2027 gibt es einen Entwurf, die Grenze auf 1.200 € anzuheben. Das ist noch nicht beschlossen.</p>`)}
+      <p>Teurere Anschaffungen (z. B. ein größeres Gerät) werden über die Nutzungsdauer abgeschrieben. Trägst du so ein Gerät als Ausgabe ein, rechnet die App das für dich aus. Bei 800 € netto bringt die Sofortabschreibung dir sofort einen Vorteil, deshalb lohnt sich eine Anschaffung zum Jahresende nur, wenn du sie ohnehin brauchst.</p>
+      <p class="muted small">Der Bundesrat hat 2026 vorgeschlagen, die Grenze ab 2027 auf 1.200 € anzuheben. Der Bundestag hat das nicht übernommen (Stand Dezember 2026).</p>`)}
     ${punkt('🧮 Kleinunternehmer: Umsatzsteuer und Vorsteuer', `<p>Als Kleinunternehmer weist du keine Umsatzsteuer aus. Dafür kannst du auch keine Vorsteuer aus Einkäufen abziehen. Ausgaben zählen daher mit dem <b>vollen Bruttobetrag</b>. Die Umsatzgrenzen sind 25.000 € im Vorjahr und 100.000 € im laufenden Jahr.</p>`)}
     ${punkt('🏛️ Gewerbesteuer', `<p>Für Einzelunternehmer gibt es einen <b>Freibetrag von 24.500 € Gewinn</b> im Jahr. Liegt dein Gewinn darunter, fällt keine Gewerbesteuer an. Der Freibetrag gilt auch im Nebenberuf.</p>`)}
     ${punkt('💰 Steuer-Rücklage', `<p>Lege laufend einen Teil des Gewinns zurück. Die App rechnet dir den Richtwert im Finanzen-Tab aus. Die tatsächliche Steuer hängt von deinem Gesamteinkommen ab, also auch von deinem Hauptjob. Nach dem ersten Steuerbescheid kannst du den Prozentsatz anpassen.</p>`)}
@@ -472,7 +567,7 @@ route('/buchhaltung/tipps', () => {
       ['Wann nutze ich welche Methode?', '<ul><li><b>bis 250 € netto:</b> sofort komplett absetzen (GWG)</li><li><b>250 bis 800 € netto:</b> wahlweise sofort (GWG) oder in den Sammelposten</li><li><b>Sammelposten:</b> alle Anschaffungen zwischen 250 und 1.000 € gemeinsam, 5 Jahre lang je ein Fünftel</li><li><b>über 800 € netto:</b> AfA über die Nutzungsdauer</li></ul>'],
       ['Was ist die Nutzungsdauer?', '<p>Die Zeit, in der ein Gerät voraussichtlich genutzt werden kann. Die Finanzverwaltung gibt in ihrer AfA-Tabelle Richtwerte vor, passend zu deiner Branche. Dort schaust du nach, wenn du den Wert festlegst.</p>'],
       ['Beispiel: Gerät für 1.200 € netto, Nutzungsdauer 5 Jahre', '<p>Jährliche AfA: 1.200 € : 5 = <b>240 € pro Jahr</b>.</p><p>Kaufst du es im März, rechnest du monatsgenau ab März, den Anschaffungsmonat voll mit: 10 Monate im ersten Jahr, also 200 €. Danach jeweils 240 €, im letzten Jahr der Rest.</p>'],
-      ['Gilt die 800-€-Grenze auch als Kleinunternehmer?', '<p>Die 800 € sind eine <b>Nettogrenze</b>. Als Kleinunternehmer kannst du keine Vorsteuer abziehen, deshalb wird bei dir der <b>Bruttopreis</b> der Anschaffung angesetzt. Wie die Grenze dann genau greift, ist nicht eindeutig. Frag im Zweifel das Finanzamt, bevor du einen größeren Kauf sofort absetzt.</p>'],
+      ['Gilt die 800-€-Grenze auch als Kleinunternehmer?', '<p>Ja. Für die Grenze zählt immer der Preis <b>ohne MwSt.</b>, auch wenn du keine Vorsteuer abziehen kannst. Mit 19 % MwSt. sind das <b>952 €</b>. Abgesetzt wird bei dir aber der volle Preis mit MwSt. Kaufst du ohne MwSt., z. B. gebraucht von privat, liegt die Grenze bei 800 €.</p>'],
       ['Was ist ein GWG-Verzeichnis?', '<p>Bei GWG zwischen 250 und 800 € netto musst du die Anschaffungen in einem Verzeichnis festhalten: Gerät, Datum, Preis, Nutzung. In der EÜR gibt es dafür eine gemeinsame Zeile. Die Belegfotos in der App helfen dabei.</p>'],
       ['Wie gehe ich mit Handy und Laptop um?', '<p>Liegt der Preis unter 800 € netto, kannst du das Gerät als GWG sofort absetzen, soweit du es beruflich nutzt. Bei privater Mitnutzung nur den beruflichen Anteil. Das kannst du bei der Ausgabe in der App mit dem privaten Anteil festhalten.</p>'],
       ['Muss ich auch das Auto abschreiben?', '<p>Nein. Für deinen Privatwagen gilt die Kilometerpauschale von 0,30 € je km. Damit sind die Abschreibung und alle Kfz-Kosten abgegolten. Ein Auto gibst du in der App daher nicht als Anschaffung an.</p>'],
@@ -490,7 +585,7 @@ route('/buchhaltung/tipps', () => {
       ['Brauche ich eine Betriebshaftpflicht?', 'Nicht gesetzlich vorgeschrieben, aber dringend empfohlen, sobald du für mehrere Auftraggeber in fremden Gebäuden arbeitest. Der Vertrag sollte Reinigungsarbeiten ausdrücklich einschließen.'],
       ['Muss ich in die Kammer?', 'Oft ja. Bei geringem Gewinn gibt es häufig Ermäßigungen oder Befreiungen. Frag bei der IHK oder Handwerkskammer nach.'],
       ['Was mache ich, wenn ich einen Fehler gemacht habe?', 'Du kannst die Erklärung in ELSTER korrigieren oder dagegen Einspruch einlegen. Dafür gibt es eine Frist, die im Bescheid steht.'],
-      ['Wie lange muss ich Belege aufbewahren?', '10 Jahre. Die Belegfotos in der App und eine Sicherung helfen dabei.'],
+      ['Wie lange muss ich Belege aufbewahren?', '8 Jahre, gerechnet ab dem Ende des Jahres. Die Belegfotos in der App und eine Sicherung helfen dabei.'],
       ['Wann ist die Abgabefrist?', 'Ohne Steuerberater in der Regel bis 31. Juli des Folgejahres. Wenn du einen Berater beauftragst, gibt es meist eine längere Frist.'],
     ].map(([q, a]) => `<details class="card grp"><summary>${q}</summary><div class="grp-body"><div class="small">${a}</div></div></details>`).join('')}
     ${punkt('📌 Häufige Fehler', `<ul>
@@ -510,14 +605,14 @@ function jahresabschlussPruefung(jahr, d, invoices, visits, omap = {}) {
   const offen = invoices.filter((i) => i.status === 'offen' && yearOf(i.datum) === jahr);
   const unbilled = visits.filter((v) => yearOf(v.datum) === jahr && einsatzOffen({ invoices, omap }, v));
   const fahrtenFehler = d.fa.filter((f) => fahrtMaengel(f).length);
-  const gross = d.abzug.filter((a) => betrieblich(a) > 80000);
+  const gross = d.aus.filter(afaOffen);
   const ku = d.umsatz <= KU_GRENZE_VORJAHR;
   return [
     { ok: !luecken.length, titel: 'Rechnungsnummern lückenlos',
       text: luecken.length ? `Es fehlen: ${luecken.map((l) => `${l.key}-${l.fehlend.map((n) => String(n).padStart(3, '0')).join(', ')}`).join('; ')}. Halte fest, warum (z. B. „Entwurf, nie versendet“).` : 'Alle Nummern sind fortlaufend vergeben.',
       href: '#/rechnungen' },
     { ok: !ohneBeleg.length, titel: 'Belege vollständig',
-      text: ohneBeleg.length ? `Bei ${ohneBeleg.length} Ausgabe${ohneBeleg.length === 1 ? '' : 'n'} fehlt das Belegfoto (${money(ohneBeleg.reduce((s, a) => s + betrieblich(a), 0))}). Belege 10 Jahre aufbewahren.` : 'Zu jeder Ausgabe gibt es ein Belegfoto.',
+      text: ohneBeleg.length ? `Bei ${ohneBeleg.length} Ausgabe${ohneBeleg.length === 1 ? '' : 'n'} fehlt das Belegfoto (${money(ohneBeleg.reduce((s, a) => s + betrieblich(a), 0))}). Belege 8 Jahre aufbewahren.` : 'Zu jeder Ausgabe gibt es ein Belegfoto.',
       href: '#/ausgaben' },
     { ok: !offen.length, titel: 'Offene Rechnungen geklärt', warn: true,
       text: offen.length ? `${offen.length} Rechnung${offen.length === 1 ? '' : 'en'} aus ${jahr} noch offen (${money(offen.reduce((s, i) => s + restBetrag(i), 0))}). Sie zählen erst im Jahr der Zahlung als Einnahme.` : 'Alle Rechnungen des Jahres sind bezahlt oder storniert.',
@@ -532,8 +627,8 @@ function jahresabschlussPruefung(jahr, d, invoices, visits, omap = {}) {
       text: ku ? `Einnahmen ${jahr}: ${money(d.umsatz)} – unter 25.000 €, damit bleibst du ${Number(jahr) + 1} Kleinunternehmer.` : `Einnahmen ${jahr}: ${money(d.umsatz)} – über 25.000 €. Ab ${Number(jahr) + 1} gilt die Kleinunternehmerregelung nicht mehr. Bitte mit Finanzamt oder Steuerberater klären.`,
       href: '#/rechnungen' },
     { ok: !gross.length, titel: 'Größere Anschaffungen geprüft', warn: true,
-      text: gross.length ? `${gross.map((a) => `${esc(a.beschreibung || a.kategorie)} (${money(betrieblich(a))})`).join(', ')}: über 800 € netto werden meist über mehrere Jahre abgeschrieben.` : 'Keine Anschaffung über 800 €.',
-      href: '#/buchhaltung/tipps' },
+      text: gross.length ? `${gross.map((a) => `${esc(a.beschreibung || a.kategorie)} (${money(betrieblich(a))})`).join(', ')}: Öffne die Ausgabe und wähle, über wie viele Jahre sie verteilt wird.` : d.anlagen.length ? `${d.anlagen.length} ${d.anlagen.length === 1 ? 'Gerät wird' : 'Geräte werden'} über mehrere Jahre verteilt.` : 'Kein teures Gerät ohne Angabe zur Abschreibung.',
+      href: gross.length ? `#/ausgabe/${gross[0].id}` : `#/finanzen?jahr=${jahr}` },
   ];
 }
 
