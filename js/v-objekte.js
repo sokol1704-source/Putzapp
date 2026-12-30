@@ -211,9 +211,9 @@ async function objectForm(o, q) {
     const visits = await DB.by('visits', 'objektId', o.id);
     if (visits.some((v) => v.rechnungId)) return hinweis('Für dieses Haus gibt es abgerechnete Einsätze. Es kann nicht gelöscht werden – setze es stattdessen auf „nicht betreut“.');
     const nochDa = schluesselZahl((await DB.by('schluessel', 'objektId', o.id)).filter(beiDir));
-    if (!await frage(`„${objLabel(o)}“ löschen?`, { text: `${nochDa ? `Du hast noch ${schluesselText(nochDa)} für dieses Haus.\n` : ''}${visits.length} Einsätze, Mängel, Winterdienst, Schlüssel und alle Fotos kommen mit in den Papierkorb.`, gefahr: true, ja: 'Löschen' })) return;
+    if (!await frage(`„${objLabel(o)}“ löschen?`, { text: `${nochDa ? `Du hast noch ${schluesselText(nochDa)} für dieses Haus.\n` : ''}${visits.length} Einsätze, Mängel, Winterdienst, Schlüssel, Zähler und alle Fotos kommen mit in den Papierkorb.`, gefahr: true, ja: 'Löschen' })) return;
     const eintraege = [{ store: 'objects', item: await DB.get('objects', o.id) }];
-    for (const store of ['visits', 'appointments', 'maengel', 'winter', 'schluessel']) {
+    for (const store of ['visits', 'appointments', 'maengel', 'winter', 'schluessel', 'zaehler']) {
       for (const item of await DB.by(store, 'objektId', o.id)) eintraege.push({ store, item });
     }
     await inPapierkorb({ titel: objLabel(o), unter: `Haus mit ${visits.length} Einsätzen`, eintraege, fotos: await fotoIds(...eintraege.map((e) => e.item.id)) });
@@ -287,6 +287,7 @@ route('/objekt/:id', async ({ id }) => {
       <a href="#/rechnung/neu?kunde=${o.kundeId}&objekt=${id}"><span>🧾</span>Rechnung</a>
       <a href="#/objekt/${id}/aushang"><span>📌</span>Aushang</a>
       <a href="#/objekt/${id}/qr"><span>${icon('qr')}</span>QR</a>
+      <a href="#/objekt/${id}/zaehler"><span>${icon('gauge')}</span>Zähler</a>
     </div>
     ${addr || o.zugang || o.vorOrtName || o.vorOrtTelefon || o.notizen || vertrag.warnung ? `<div class="card obj-head">
       ${addr ? zeile('navigation', 'c-blau', esc(addr), 'Navigation starten', mapsUrl(addr), true) : ''}

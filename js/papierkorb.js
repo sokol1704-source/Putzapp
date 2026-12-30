@@ -6,7 +6,7 @@
 //   wieder:    [{ store, id, felder }]    Verknüpfungen, die beim Wiederherstellen zurückgesetzt werden
 //   fotos:     [id]                       Fotos bleiben in ihrer Tabelle liegen und werden erst beim Leeren entfernt
 const PAPIERKORB_TAGE = 30;
-const PAPIERKORB_ICON = { customers: 'users', objects: 'building', visits: 'checkSquare', appointments: 'calendar', invoices: 'receipt', angebote: 'fileEdit', maengel: 'alert', winter: 'snow', ausgaben: 'receipt', fahrten: 'truck', material: 'droplet', akquise: 'target', schluessel: 'key', unterschriften: 'edit', photos: 'camera' };
+const PAPIERKORB_ICON = { zaehler: 'gauge', customers: 'users', objects: 'building', visits: 'checkSquare', appointments: 'calendar', invoices: 'receipt', angebote: 'fileEdit', maengel: 'alert', winter: 'snow', ausgaben: 'receipt', fahrten: 'truck', material: 'droplet', akquise: 'target', schluessel: 'key', unterschriften: 'edit', photos: 'camera' };
 
 async function inPapierkorb({ titel, unter = '', art, eintraege = [], wieder = [], fotos = [] }) {
   // Erst sichern, dann löschen: Bricht die App dazwischen ab, geht nichts verloren
@@ -23,7 +23,7 @@ async function papierkorbHindernis(p) {
   const fehlt = async (store, id) => id && !dabei.has(id) && !(await DB.get(store, id));
   for (const { store, item } of p.eintraege) {
     if (await DB.get(store, item.id)) return 'Diesen Eintrag gibt es schon wieder.';
-    if (item.objektId && ['visits', 'appointments', 'maengel', 'winter', 'schluessel'].includes(store) && await fehlt('objects', item.objektId)) return 'Das Haus dazu ist gelöscht. Stelle zuerst das Haus wieder her.';
+    if (item.objektId && ['visits', 'appointments', 'maengel', 'winter', 'schluessel', 'zaehler'].includes(store) && await fehlt('objects', item.objektId)) return 'Das Haus dazu ist gelöscht. Stelle zuerst das Haus wieder her.';
     if (store === 'objects' && await fehlt('customers', item.kundeId)) return 'Der Auftraggeber dazu ist gelöscht. Stelle zuerst den Auftraggeber wieder her.';
     if (['invoices', 'angebote'].includes(store) && (await DB.all(store)).some((x) => x.nummer === item.nummer)) return `Die Nummer ${item.nummer} ist inzwischen neu vergeben. Deshalb geht das Wiederherstellen nicht mehr.`;
   }
@@ -37,7 +37,7 @@ async function papierkorbHindernis(p) {
   return '';
 }
 async function fotoBesitzer(id) {
-  for (const store of ['visits', 'maengel', 'winter', 'ausgaben', 'material', 'angebote']) {
+  for (const store of ['visits', 'maengel', 'winter', 'ausgaben', 'material', 'angebote', 'zaehler']) {
     const item = await DB.get(store, id);
     if (item) return { store, item };
   }

@@ -103,10 +103,18 @@ route('/', async () => {
   const greet = hour < 11 ? 'Guten Morgen' : hour < 17 ? 'Hallo' : 'Guten Abend';
   const firstName = (S.inhaber || '').split(' ')[0];
 
+  // Zählerablesung: von Mitte Dezember bis Ende Januar, nur bei Häusern mit eingetragenen Zählern
+  const stichtag = standardStichtag();
+  const ablesezeit = t.slice(5) >= '12-15' || t.slice(5) <= '01-31';
+  const zaehlerAlle = ablesezeit ? await DB.all('zaehler') : [];
+  const zaehlerHaeuser = data.objects.filter((o) => o.aktiv !== false && !o.ablesung?.[stichtag]?.gesendet && zaehlerAlle.some((z) => z.objektId === o.id))
+    .map((o) => ({ o, offen: zaehlerAlle.filter((z) => z.objektId === o.id && !zaehlerFertig(z, stichtag)).length }));
+
   // Alle offenen Punkte in einer Karte zusammenfassen
   const punkte = [
     ueberfaellig.length && ['💶', `${ueberfaellig.length} ${ueberfaellig.length === 1 ? 'Rechnung ist' : 'Rechnungen sind'} überfällig`, '#/rechnungen'],
     dueCustomers.length && ['🧾', `Rechnungen für ${esc(monthLabel(pm))} erstellen (${dueCustomers.length})`, `#/monatsabschluss?monat=${pm}`],
+    ...zaehlerHaeuser.map(({ o, offen }) => ['🔢', `Zähler ablesen: ${esc(objLabel(o))} (${offen ? `${offen} offen` : 'PDF noch senden'})`, `#/objekt/${o.id}/zaehler`]),
     morgenPlan.length && ['📨', `Morgen ${morgenPlan.length} ${morgenPlan.length === 1 ? 'Termin' : 'Termine'} – Auftraggeber Bescheid geben`, '#/bestaetigen'],
     ...jahresrechnungen.map((j) => ['📅', `Jahresrechnung ${j.jahr} für ${esc(objLabel(j.o))} ${j.modus === 'nach' ? `stellen – Frist Mitte Juni ${jahrJetzt}` : 'im Voraus stellen'}`, `#/objekt/${j.o.id}/jahresrechnung?jahr=${j.jahr}&modus=${j.modus}`]),
     monatJetzt <= 7 && data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1)) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
@@ -210,6 +218,7 @@ route('/mehr', async () => {
       ${menueZeile('#/monatsabschluss', 'checkSquare', 'c-gruen', 'Monatsabschluss', 'Rechnungen für den Vormonat')}
       ${menueZeile('#/auswertung', 'barChart', 'c-blau', 'Auswertung', 'Umsatz und Stundenlohn je Haus')}
       ${menueZeile('#/fotos', 'camera', 'c-lila', 'Fotos', 'Alle Fotos nach Haus und Monat')}
+      ${menueZeile('#/zaehler', 'gauge', 'c-blau', 'Zählerablesung', 'Zählerstände als PDF für die Hausverwaltung')}
       ${menueZeile('#/nachweise', 'clipboard', 'c-gold', 'Nachweise', 'Monatsberichte und Leistungsnachweise')}
       ${menueZeile('#/vertraege', 'fileEdit', 'c-lila', 'Verträge', 'Kündigungsfristen und letzte Preisänderung')}
       ${menueZeile('#/preise', 'trendUp', 'c-orange', 'Preisanpassung', 'Preise erhöhen und Briefe schreiben')}

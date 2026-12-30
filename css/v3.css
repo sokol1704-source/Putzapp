@@ -419,3 +419,23 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 @media (prefers-color-scheme: dark) { .mehr-hinweise summary { color: #5fd6c3; } }
 .card.hint .muted { color: inherit; }
 @media (prefers-color-scheme: dark) { .liste-av.initialen { background: color-mix(in srgb, var(--c, var(--brand)) 60%, #000); } }
+
+/* ---------- Zählerablesung ---------- */
+.zaehler-karte small { overflow-wrap: anywhere; }
+.info-zeile .zaehler-wert { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 3px; }
+.info-zeile .zaehler-wert b { font-size: 19px; }
+.info-zeile .zaehler-fehlt { margin-top: 3px; font-weight: 700; color: color-mix(in srgb, var(--c-rot) 78%, var(--text)); }
+.zaehler-eingabe { font-size: 22px !important; font-weight: 800; }
+.zaehler-haus { padding: 10px 14px; border-radius: 10px; background: #f0faf7; }
+.zaehler-tabelle td { vertical-align: middle; } .zaehler-tabelle td:nth-child(2) { overflow-wrap: anywhere; }
+.zaehler-stand { font-size: 1.2em; color: #0f766e; }
+/* Bilder ohne object-fit: html2canvas würde sie sonst in der PDF verzerren */
+.zaehler-fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+.zaehler-fotos figure { margin: 0; break-inside: avoid; }
+.zaehler-fotos img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.zaehler-fotos figcaption { margin-top: 4px; font-size: 11px; line-height: 1.35; color: #374151; }
+.zaehler-art { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 10px; }
+.zaehler-tabelle { table-layout: fixed; } .zaehler-tabelle td { overflow-wrap: anywhere; }
+.zaehler-tabelle th:nth-child(1) { width: 20%; } .zaehler-tabelle th:nth-child(2) { width: 22%; } .zaehler-tabelle th:nth-child(3) { width: 22%; } .zaehler-tabelle th:nth-child(4) { width: 21%; }
+.mit-vorher th:nth-child(1) { width: 15%; } .mit-vorher th:nth-child(2) { width: 18%; } .mit-vorher th:nth-child(3) { width: 21%; } .mit-vorher th:nth-child(4) { width: 14%; } .mit-vorher th:nth-child(5) { width: 18%; }
+.mit-vorher th { letter-spacing: 0; }

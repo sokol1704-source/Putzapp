@@ -80,16 +80,21 @@ function hl(text, term) {
 
 /* ---------- Fotosuche: alle Fotos nach Haus und Monat ---------- */
 route('/fotos', async (_, q) => {
-  const [photos, visits, maengel, ausgaben, objects] = await Promise.all(['photos', 'visits', 'maengel', 'ausgaben', 'objects'].map((s) => DB.all(s)));
+  const [photos, visits, maengel, ausgaben, objects, zaehler] = await Promise.all(['photos', 'visits', 'maengel', 'ausgaben', 'objects', 'zaehler'].map((s) => DB.all(s)));
   // Wem gehört ein Foto? Einsatz, Mangel oder Ausgabe (mit Datum und Haus)
   const herkunft = new Map();
   visits.forEach((v) => herkunft.set(v.id, { datum: v.datum, objektId: v.objektId, href: `#/einsatz/${v.id}` }));
   maengel.forEach((m) => herkunft.set(m.id, { datum: m.datum, objektId: m.objektId, href: `#/mangel/${m.id}` }));
   ausgaben.forEach((a) => herkunft.set(a.id, { datum: a.datum, objektId: '', href: `#/ausgabe/${a.id}` }));
+  const zaehlerVon = new Map(zaehler.map((z) => [z.id, z]));
+  const fotoVon = (p) => {
+    const z = zaehlerVon.get(p.visitId); // Zählerfoto: typ ist der Stichtag
+    return z ? { datum: z.staende?.[p.typ]?.datum || p.typ, objektId: z.objektId, href: `#/zaehler/${z.id}?stichtag=${p.typ}` } : herkunft.get(p.visitId);
+  };
   const haus = q.haus || '';
   const monat = q.monat || '';
   const treffer = photos
-    .map((p) => ({ p, h: herkunft.get(p.visitId) }))
+    .map((p) => ({ p, h: fotoVon(p) }))
     .filter((x) => x.h && (!haus || x.h.objektId === haus) && (!monat || x.h.datum.startsWith(monat)))
     .sort((a, b) => b.h.datum.localeCompare(a.h.datum));
   const gruppen = new Map();
