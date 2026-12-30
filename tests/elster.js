@@ -88,6 +88,16 @@ const pruefe = (name, ist, soll = true) => { const ok = JSON.stringify(ist) === 
   await p.evaluate(async () => { for (const s of ['invoices', 'ausgaben', 'einnahmen', 'fahrten']) await DB.clear(s); S.steuernummer = ''; await saveSettings(); });
   await geh('#/elster?jahr=2026'); t = await text();
   pruefe('Leeres Jahr', [t.includes('noch kein Geld eingegangen'), t.includes('noch keine Ausgabe'), t.includes('Fehlt, in den Einstellungen'), t.includes('AVEÜR')], [true, true, true, false]);
+  // Start im Januar 2027, Gewerbeanmeldung schon im Dezember 2026 bezahlt
+  await p.evaluate(async () => {
+    S.betriebsstart = '2027-01-18'; S.geschaeftskonto = 'nein'; await saveSettings();
+    await DB.put('ausgaben', { id: 'g', datum: '2026-12-10', betrag: 2600, kategorie: 'Versicherungen', beschreibung: 'Gewerbeanmeldung', zahlung: 'Karte', fotoAnzahl: 1 });
+  });
+  await geh('#/mehr'); await geh('#/elster?jahr=2026'); t = await text();
+  pruefe('Kosten vor dem Start: Verlust im Vorjahr', [t.includes('Kosten vor dem Start'), t.includes('-26,00'), await p.getAttribute('[data-zeile="E50"] [data-kopie]', 'data-kopie')], [true, true, '26,00']);
+  for (const h of ['ausgaben', 'finanzen', 'elster', 'jahresabschluss']) { await geh(`#/${h}?jahr=2027`); pruefe(`Vorjahr wählbar: ${h}`, await p.$$eval('.seg a', (x) => x.some((a) => a.textContent === '2026'))); }
+  await geh('#/'); pruefe('Startseite erinnert an die Steuer 2026', (await text()).includes('Jahresabschluss 2026'));
+  await geh('#/buchhaltung'); pruefe('Buchhaltung führt zur Hilfe 2026', await p.getAttribute('.menue-zeile[href^="#/elster"], a[href^="#/elster"]', 'href'), '#/elster?jahr=2026');
   console.log(falsch ? `${falsch} falsch, ${gut} richtig` : `alles ok, ${gut} Prüfungen richtig`);
   await b.close(); process.exitCode = falsch ? 1 : 0;
 })().catch((e) => { console.log('ABBRUCH', e.message); process.exit(1); });

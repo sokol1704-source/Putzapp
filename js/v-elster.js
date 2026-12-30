@@ -197,6 +197,7 @@ route('/elster', async (_, q) => {
       <div class="muted small"><span id="elzZahl">${fertig} von ${alle.length}</span> eingetragen. Tippe auf den Betrag zum Kopieren und auf den Haken, wenn du ihn in ELSTER eingetragen hast.</div>
     </div>
     ${laeuft ? `<div class="card hint small"><b>${jahr} läuft noch.</b> Die Beträge sind vorläufig. Ausfüllen kannst du das Formular nach dem Jahresende.</div>` : ''}
+    ${S.betriebsstart && jahr < yearOf(S.betriebsstart) ? `<div class="card hint small"><b>Kosten vor dem Start:</b> Dein Betrieb startet am ${fmtDate(S.betriebsstart)}. Was du schon ${jahr} dafür bezahlt hast, gehört in die Steuer ${jahr}. Ohne Einnahmen ergibt das einen Verlust. Das ist normal.</div>` : ''}
     ${offen.length ? `<a class="card hint" href="#/jahresabschluss?jahr=${jahr}">⚠️ <b>Vorher prüfen:</b> ${offen.map((c) => esc(c.titel)).join(', ')}.</a>` : ''}
     <p class="muted small">${formularHinweis(jahr)}</p>
     ${teile.join('')}

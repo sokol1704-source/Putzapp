@@ -37,6 +37,7 @@ route('/', async () => {
   // Jahresrechnungen mit Frist: nachträglich bis Mitte Juni fürs Vorjahr, im Voraus ab November fürs Folgejahr
   const jahrJetzt = new Date().getFullYear();
   const monatJetzt = new Date().getMonth() + 1;
+  const kostenVorjahr = monatJetzt <= 7 && (await DB.all('ausgaben')).some((a) => yearOf(a.datum) === String(new Date().getFullYear() - 1));
   const jahresrechnungen = data.objects.filter((o) => o.aktiv !== false && !monatlichAbgerechnet(o)).map((o) => {
     const z = zyklusOf(o);
     const job = z === 'jahr' && monatJetzt <= 6 ? { jahr: String(jahrJetzt - 1), modus: 'nach' }
@@ -118,7 +119,7 @@ route('/', async () => {
     ...zaehlerHaeuser.map(({ o, offen }) => ['🔢', offen ? `Zähler ablesen: ${esc(objLabel(o))} (${offen} offen)` : `Zählerstände weitergeben: ${esc(objLabel(o))}`, `#/objekt/${o.id}/zaehler`]),
     morgenPlan.length && ['📨', `Morgen ${morgenPlan.length} ${morgenPlan.length === 1 ? 'Termin' : 'Termine'} – Auftraggeber Bescheid geben`, '#/bestaetigen'],
     ...jahresrechnungen.map((j) => ['📅', `Jahresrechnung ${j.jahr} für ${esc(objLabel(j.o))} ${j.modus === 'nach' ? `stellen – Frist Mitte Juni ${jahrJetzt}` : 'im Voraus stellen'}`, `#/objekt/${j.o.id}/jahresrechnung?jahr=${j.jahr}&modus=${j.modus}`]),
-    monatJetzt <= 7 && data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1)) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
+    monatJetzt <= 7 && (kostenVorjahr || data.invoices.some((i) => yearOf(i.datum) === String(jahrJetzt - 1))) && !S.jahresabschluss?.[jahrJetzt - 1] && ['✅', `Jahresabschluss ${jahrJetzt - 1} vorbereiten – Abgabe bis 31. Juli`, `#/jahresabschluss?jahr=${jahrJetzt - 1}`],
     ...fristPunkte(data.objects),
     preisAlt.length && ['📈', `${preisAlt.length} ${preisAlt.length === 1 ? 'Haus ohne' : 'Häuser ohne'} Preisanpassung seit über einem Jahr`, '#/preise'],
     akquiseDue && ['🎯', `${akquiseDue} ${akquiseDue === 1 ? 'Interessent wartet' : 'Interessenten warten'} auf Nachfassen`, '#/akquise'],

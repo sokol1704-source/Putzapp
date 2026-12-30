@@ -85,10 +85,10 @@ function steuerHinweis(kategorie, betrag, art) {
 }
 const yearOf = (d) => (d || '').slice(0, 4);
 const yearSeg = (base, jahr, years) => `<div class="seg">${years.map((y) => `<a href="${base}?jahr=${y}" class="${String(y) === String(jahr) ? 'active' : ''}">${y}</a>`).join('')}</div>`;
-// Jahre ab dem Betriebsstart (sonst die letzten drei Jahre)
+// Jahre ab dem Jahr vor dem Betriebsstart (sonst die letzten drei): Kosten vor dem Start zählen im Jahr der Zahlung
 const lastYears = () => {
   const y = new Date().getFullYear();
-  const start = S.betriebsstart ? Number(S.betriebsstart.slice(0, 4)) : y - 2;
+  const start = S.betriebsstart ? Number(S.betriebsstart.slice(0, 4)) - 1 : y - 2;
   const jahre = [y - 2, y - 1, y].filter((x) => x >= start);
   return jahre.length ? jahre : [y];
 };
@@ -624,7 +624,7 @@ route('/buchhaltung/tipps', () => {
       ['Welche Anlagen brauche ich?', 'Die Einkommensteuererklärung mit der Anlage G und dazu die Anlage EÜR. Was du in welche Zeile einträgst, zeigt dir die ELSTER-Hilfe in der Buchhaltung.'],
       ['Muss ich Umsatzsteuer auf die Rechnung schreiben?', 'Nein, als Kleinunternehmer weist du keine Umsatzsteuer aus. Stattdessen steht auf der Rechnung der Hinweis nach § 19 UStG. Den setzt die App automatisch.'],
       ['Was zählt als Betriebsausgabe?', 'Alles, was für deine Reinigungsarbeit nötig ist: Material, Telefon, Versicherung, Fahrten, Werbung. Private Anteile zählen nicht.'],
-      ['Was passiert mit Ausgaben vor dem Gewerbebeginn?', 'Sie können absetzbar sein, aber die genaue Zuordnung hängt vom Einzelfall ab. Halte die Belege bereit und frag die Kammer oder das Finanzamt.'],
+      ['Was passiert mit Ausgaben vor dem Gewerbebeginn?', 'Du kannst sie absetzen, z. B. die Gewerbeanmeldung oder erste Putzmittel. Sie zählen in dem Jahr, in dem du sie bezahlt hast, auch wenn du erst im Jahr danach startest. Für das Jahr gibst du dann eine Anlage EÜR mit Verlust ab. Trag sie mit dem Zahlungstag ein, die App ordnet sie richtig zu.'],
       ['Brauche ich eine Betriebshaftpflicht?', 'Nicht gesetzlich vorgeschrieben, aber dringend empfohlen, sobald du für mehrere Auftraggeber in fremden Gebäuden arbeitest. Der Vertrag sollte Reinigungsarbeiten ausdrücklich einschließen.'],
       ['Muss ich in die Kammer?', 'Oft ja. Bei geringem Gewinn gibt es häufig Ermäßigungen oder Befreiungen. Frag bei der IHK oder Handwerkskammer nach.'],
       ['Was mache ich, wenn ich einen Fehler gemacht habe?', 'Du kannst die Erklärung in ELSTER korrigieren oder dagegen Einspruch einlegen. Dafür gibt es eine Frist, die im Bescheid steht.'],
