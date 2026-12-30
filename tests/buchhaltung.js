@@ -71,7 +71,7 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   pruefe('2031: Rest', (await fin('2031'))[0], 22000);
   await geh('#/finanzen?jahr=2027');
   let t = await text();
-  for (const s of ['Geräteliste', 'Scheuersaugmaschine', 'Rest Ende 2027: 940,00', 'Abschreibung (AfA) auf bewegliche Wirtschaftsgüter']) pruefe(`Finanzen 2027: ${s}`, t.includes(s));
+  for (const s of ['Geräteliste', 'Scheuersaugmaschine', 'Rest Ende 2027: 940,00', 'Zeile 34 · AfA auf bewegliche Wirtschaftsgüter']) pruefe(`Finanzen 2027: ${s}`, t.includes(s));
   const csv = await p.evaluate(async () => { let inhalt; window.saveFile = async (x) => { inhalt = await x.text(); }; document.querySelector('#csv').click(); await new Promise((r) => { setTimeout(r, 200); }); return inhalt; });
   pruefe('Excel-Datei: Abschreibung und Geräteliste', [csv.includes('"-240,00"'), csv.includes('Geräteliste (Anlage AVEÜR)'), csv.includes('"940,00"')], [true, true, true]);
   pruefe('Auswertung rechnet gleich', await p.evaluate(async () => [(await analyticsData('2026')).kosten, (await analyticsData('2027')).kosten]), [2000, 24000]);
@@ -212,7 +212,7 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   await p.waitForTimeout(400);
   t = await text();
   pruefe('Jahr 2026 gewählt', [t.includes('Gewinn 2026'), t.includes('2.000,00'), t.includes('Steuer 2026: Gewinn')], [true, true, false]);
-  pruefe('Links behalten das Jahr', await p.$$eval('main a[href*="jahr=2026"]', (x) => [...new Set(x.map((e) => e.getAttribute('href').slice(2).split('?')[0]))].sort()), ['ausgaben', 'auswertung', 'buchhaltung', 'einnahmen', 'fahrten', 'finanzen', 'jahresabschluss', 'neujahr']);
+  pruefe('Links behalten das Jahr', await p.$$eval('main a[href*="jahr=2026"]', (x) => [...new Set(x.map((e) => e.getAttribute('href').slice(2).split('?')[0]))].sort()), ['ausgaben', 'auswertung', 'buchhaltung', 'einnahmen', 'elster', 'fahrten', 'finanzen', 'jahresabschluss', 'neujahr']);
   await p.evaluate(async () => { S.jahresabschluss = { 2026: '2027-01-02' }; await saveSettings(); });
   await geh('#/buchhaltung');
   pruefe('Nach dem Abschluss kein Hinweis mehr', (await text()).includes('Steuer 2026'), false);

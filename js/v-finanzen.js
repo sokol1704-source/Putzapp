@@ -1,6 +1,10 @@
 'use strict';
 
-const KATEGORIEN = ['Reinigungsmittel', 'Streumittel', 'Arbeitsmaterial & Geräte', 'Arbeitskleidung', 'Computer, Handy & Software', 'Büromaterial & Porto', 'Telefon & Internet', 'Versicherungen', 'Werbung', 'Sonstiges'];
+const KAT_REPARATUR = 'Reparatur & Wartung';
+const KAT_MIETE = 'Miete (Lager, Garage)';
+const KAT_FORTBILDUNG = 'Fortbildung';
+const KAT_BERATUNG = 'Steuer & Beratung';
+const KATEGORIEN = ['Reinigungsmittel', 'Streumittel', 'Arbeitsmaterial & Geräte', 'Arbeitskleidung', 'Computer, Handy & Software', 'Büromaterial & Porto', 'Telefon & Internet', 'Versicherungen', 'Werbung', KAT_REPARATUR, KAT_MIETE, KAT_FORTBILDUNG, KAT_BERATUNG, 'Sonstiges'];
 // Nur der berufliche Anteil zählt (z. B. Laptop zu 50 % privat genutzt)
 // Alt erfasste Fahrzeug-Kosten (Tanken, Werkstatt) zählen nicht – die km-Pauschale deckt sie ab
 const KFZ_KATEGORIE = 'Fahrzeug (Tanken, Werkstatt)';
@@ -8,7 +12,7 @@ const KFZ_KATEGORIE = 'Fahrzeug (Tanken, Werkstatt)';
 const KAT_STIL = {
   Reinigungsmittel: ['droplet', 'c-gruen'], Streumittel: ['snow', 'c-cyan'], 'Arbeitsmaterial & Geräte': ['package', 'c-orange'],
   Arbeitskleidung: ['user', 'c-lila'], 'Computer, Handy & Software': ['smartphone', 'c-indigo'], 'Büromaterial & Porto': ['mail', 'c-blau'],
-  'Telefon & Internet': ['phone', 'c-blau'], Versicherungen: ['shield', 'c-gold'], Werbung: ['star', 'c-rot'], [KFZ_KATEGORIE]: ['truck', 'c-blau'],
+  'Telefon & Internet': ['phone', 'c-blau'], Versicherungen: ['shield', 'c-gold'], Werbung: ['star', 'c-rot'], [KAT_REPARATUR]: ['settings', 'c-orange'], [KAT_MIETE]: ['building', 'c-gruen'], [KAT_FORTBILDUNG]: ['book', 'c-lila'], [KAT_BERATUNG]: ['bank', 'c-indigo'], [KFZ_KATEGORIE]: ['truck', 'c-blau'],
 };
 const katSymbol = (k) => (KAT_STIL[k] || ['tag'])[0];
 const katFarbe = (k) => (KAT_STIL[k] || [0, 'c-gold'])[1];
@@ -58,26 +62,6 @@ function abzugJahr(a, jahr) {
 }
 // In welchem Steuerjahr eine Ausgabe geführt wird (Geräte immer im Jahr des Kaufs)
 const ausgabeJahr = (a) => (a.afaJahre ? yearOf(a.datum) : steuerJahrVon(a, a.datum));
-
-// Positionen der Anlage EÜR (Bezeichnungen des Formulars). Zeilennummern bitte im ELSTER-Formular des Steuerjahres prüfen.
-const EUER_POSITION = {
-  'Reinigungsmittel': 'Material & Hilfsstoffe', 'Streumittel': 'Material & Hilfsstoffe',
-  'Arbeitsmaterial & Geräte': 'Sonstige Betriebsausgaben', 'Arbeitskleidung': 'Sonstige Betriebsausgaben',
-  'Computer, Handy & Software': 'Sonstige Betriebsausgaben',
-  [AFA_NAME]: 'Abschreibung (AfA) auf bewegliche Wirtschaftsgüter', [REST_NAME]: 'Restbuchwert der ausgeschiedenen Anlagegüter',
-  'Büromaterial & Porto': 'Büromaterial & Porto', 'Telefon & Internet': 'Telefon & Internet',
-  'Versicherungen': 'Versicherungsbeiträge', 'Werbung': 'Werbekosten', 'Sonstiges': 'Sonstige Betriebsausgaben',
-};
-// Summen je Position: Betriebseinnahmen, Betriebsausgaben (inkl. Fahrtkosten-Pauschale)
-const euerPositionen = (d) => {
-  const ausgaben = {};
-  d.abzug.forEach((a) => { const p = EUER_POSITION[a.kategorie] || 'Sonstige Betriebsausgaben'; ausgaben[p] = (ausgaben[p] || 0) + a.abzug; });
-  if (d.fahrtkosten) ausgaben['Fahrtkosten (0,30 € je km)'] = d.fahrtkosten;
-  // Verkaufte Geräte stehen im Formular in einer eigenen Zeile
-  const verkauf = d.einnahmen.filter((z) => z.andere?.art === 'geraet').reduce((s, z) => s + z.betrag, 0);
-  const zeilen = verkauf ? [['Betriebseinnahmen als Kleinunternehmer', d.sumE - verkauf], ['Veräußerung von Anlagevermögen', verkauf]] : [];
-  return { einnahmen: d.sumE, einnahmenZeilen: zeilen, ausgaben: Object.entries(ausgaben).sort((a, b) => b[1] - a[1]), sumA: d.sumA, gewinn: d.gewinn };
-};
 
 // Was im Fahrtenbuch noch fehlt (Finanzamt verlangt Datum, km-Stand, Strecke, Zweck und Ziel)
 const fahrtMaengel = (f) => {
@@ -433,12 +417,9 @@ route('/finanzen', async (_, q) => {
     </div>
     <h3 class="section">Für die Anlage EÜR in ELSTER</h3>
     <div class="card">
-      <div class="row between small"><span>Betriebseinnahmen</span><b>${money(euerPositionen(d).einnahmen)}</b></div>
-      ${euerPositionen(d).einnahmenZeilen.map(([name, v]) => `<div class="row between small muted"><span>davon ${esc(name)}</span><span>${money(v)}</span></div>`).join('')}
-      ${euerPositionen(d).ausgaben.map(([name, v]) => `<div class="row between small"><span>${esc(name)}</span><b>${money(v)}</b></div>`).join('') || '<div class="muted small">Noch keine Ausgaben in diesem Jahr.</div>'}
-      <div class="row between small"><b>Summe Betriebsausgaben</b><b>${money(euerPositionen(d).sumA)}</b></div>
-      <div class="row between small"><b>Gewinn</b><b>${money(euerPositionen(d).gewinn)}</b></div>
-      <p class="muted small">Die Namen entsprechen den Positionen der Anlage EÜR. Die Zeilennummern findest du im ELSTER-Formular deines Steuerjahres.</p>
+      ${elsterKurz(elsterWerte(d, jahr)).trim()}
+      <p class="muted small">${formularHinweis(jahr)}</p>
+      <a class="btn block" href="#/elster?jahr=${jahr}">${icon('fileEdit')} Schritt für Schritt eintragen</a>
     </div>
     ${d.anlagen.length ? `<h3 class="section">Geräteliste</h3>
     <div class="card">${d.anlagen.map(({ a, afa, abgang, rest }) => `<a class="info-zeile menue-zeile" href="#/ausgabe/${a.id}"><span class="liste-av c-orange">${icon('package')}</span><span class="grow"><b>${esc(a.beschreibung || a.kategorie)}</b><small>gekauft am ${fmtDate(a.datum)} für ${money(betrieblich(a))}, auf ${a.afaJahre} Jahre<br>${a.verkauft && yearOf(a.verkauft) <= jahr ? `verkauft am ${fmtDate(a.verkauft)}, Restwert ${money(abgang)} abgezogen` : `Rest Ende ${jahr}: ${money(rest)}`}</small></span><b>${money(afa)}</b></a>`).join('')}
@@ -462,8 +443,8 @@ route('/finanzen', async (_, q) => {
     if (d.anlagen.length) rows.push([], ['', 'Geräteliste (Anlage AVEÜR)'], ['Kaufdatum', 'Gerät', 'Nutzungsdauer (Jahre)', 'Kaufpreis (beruflich)', `Abschreibung ${jahr}`, `Rest Ende ${jahr}`, 'Verkauft am', 'Restwert beim Verkauf'],
       ...d.anlagen.map(({ a, afa, abgang, rest, weg }) => [fmtDate(a.datum), a.beschreibung || a.kategorie, a.afaJahre, eur(betrieblich(a)), eur(afa), eur(rest), weg ? fmtDate(a.verkauft) : '', abgang ? eur(abgang) : '']));
     rows.push([], ['', 'Ausgaben nach Kategorie'], ...Object.entries(d.byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ['', k, '', '', eur(-v)]));
-    const pos = euerPositionen(d);
-    rows.push([], ['', 'Übertrag für die Anlage EÜR (Positionen des Formulars, Zeilennummern im Formular prüfen)'], ['', 'Betriebseinnahmen', '', '', eur(pos.einnahmen)], ...pos.einnahmenZeilen.map(([name, v]) => ['', `davon ${name}`, '', '', eur(v)]), ...pos.ausgaben.map(([name, v]) => ['', name, '', '', eur(v)]), ['', 'Summe Betriebsausgaben', '', '', eur(pos.sumA)]);
+    const w = elsterWerte(d, jahr);
+    rows.push([], ['', `Übertrag für die Anlage EÜR (Zeilen aus dem Formular ${EUER_JAHR})`], ...Object.entries(w.zeilen).map(([z, x]) => [`Zeile ${z}`, EUER_ZEILEN[z], '', '', eur(x.betrag)]), ['Zeile 23', 'Summe Betriebseinnahmen', '', '', eur(w.einnahmen)], ['Zeile 76', 'Summe Betriebsausgaben', '', '', eur(w.ausgaben)]);
     rows.push([], ['', 'Summe Einnahmen', '', '', eur(d.sumE)], ['', 'Summe Ausgaben', '', '', eur(-d.sumA)], ['', 'Gewinn', '', '', eur(d.gewinn)], ['', 'Steuer-Rücklage (Richtwert)', '', '', eur(d.ruecklage)]);
     const csv = '﻿' + rows.map((r) => r.map(c).join(';')).join('\r\n');
     saveFile(new Blob([csv], { type: 'text/csv' }), `EUeR-${jahr}-Toths-Reinigung.csv`);
@@ -587,6 +568,7 @@ route('/buchhaltung', async (_, q) => {
     <h3 class="section">Steuer & Überblick</h3>
     <div class="card menue">
       ${menueZeile(`#/jahresabschluss${q.jahr ? `?jahr=${jahr}` : ''}`, 'checkCircle', 'c-gruen', 'Jahresabschluss', 'Schritt für Schritt zur EÜR')}
+      ${menueZeile(`#/elster?jahr=${vorjahr && !q.jahr ? vj : jahr}`, 'fileEdit', 'c-gold', 'ELSTER-Hilfe', 'Zeile für Zeile, was du einträgst')}
       ${menueZeile(`#/finanzen?jahr=${jahr}`, 'book', 'c-indigo', 'Finanzen & Steuer', 'Gewinn, EÜR-Export, Belege')}
       ${menueZeile(`#/auswertung?jahr=${jahr}`, 'barChart', 'c-lila', 'Auswertung', 'Was bringt welches Haus?')}
       ${menueZeile('#/buchhaltung/tipps', 'bulb', 'c-orange', 'Tipps & Infos', 'Was du als Kleingewerbe beachten musst')}
@@ -639,7 +621,7 @@ route('/buchhaltung/tipps', () => {
     <h3 class="section">❓ Häufige Fragen</h3>
     ${[
       ['Muss ich eine Steuererklärung machen, auch bei wenig Umsatz?', 'Wenn das Finanzamt dich dazu auffordert, ja. Auch bei kleinem Gewinn kannst du verpflichtet sein. Im Zweifel fragst du bei der Kammer oder beim Finanzamt nach.'],
-      ['Welche Anlagen brauche ich?', 'Die Einkommensteuererklärung mit der Anlage EÜR. Die Zahlen für die Anlage EÜR übernimmst du aus dem Übertrag im Finanzen-Tab der App.'],
+      ['Welche Anlagen brauche ich?', 'Die Einkommensteuererklärung mit der Anlage G und dazu die Anlage EÜR. Was du in welche Zeile einträgst, zeigt dir die ELSTER-Hilfe in der Buchhaltung.'],
       ['Muss ich Umsatzsteuer auf die Rechnung schreiben?', 'Nein, als Kleinunternehmer weist du keine Umsatzsteuer aus. Stattdessen steht auf der Rechnung der Hinweis nach § 19 UStG. Den setzt die App automatisch.'],
       ['Was zählt als Betriebsausgabe?', 'Alles, was für deine Reinigungsarbeit nötig ist: Material, Telefon, Versicherung, Fahrten, Werbung. Private Anteile zählen nicht.'],
       ['Was passiert mit Ausgaben vor dem Gewerbebeginn?', 'Sie können absetzbar sein, aber die genaue Zuordnung hängt vom Einzelfall ab. Halte die Belege bereit und frag die Kammer oder das Finanzamt.'],
@@ -702,7 +684,6 @@ route('/jahresabschluss', async (_, q) => {
   const [d, { invoices, visits, omap }] = await Promise.all([financeData(jahr), loadAll()]);
   const checks = jahresabschlussPruefung(jahr, d, invoices, visits, omap);
   const fertig = checks.filter((c) => c.ok).length;
-  const pos = euerPositionen(d);
   const erledigt = S.jahresabschluss?.[jahr];
   const jahre = [...new Set([...lastYears(), Number(jahr)])].sort();
   render(`Jahresabschluss ${jahr}`, `
@@ -719,13 +700,10 @@ route('/jahresabschluss', async (_, q) => {
     </a>`).join('')}
     <h3 class="section">Werte für die Anlage EÜR</h3>
     <div class="card">
-      <div class="row between"><span>Betriebseinnahmen</span><b>${money(pos.einnahmen)}</b></div>
-      ${pos.einnahmenZeilen.map(([name, v]) => `<div class="row between small muted"><span>davon ${esc(name)}</span><span>${money(v)}</span></div>`).join('')}
-      ${pos.ausgaben.map(([name, v]) => `<div class="row between small"><span>${esc(name)}</span><span>− ${money(v)}</span></div>`).join('') || '<div class="muted small">Keine Ausgaben erfasst.</div>'}
-      <div class="row between mt"><span>Summe Betriebsausgaben</span><b>− ${money(pos.sumA)}</b></div>
-      <div class="row between mt"><b>Gewinn</b><b>${money(pos.gewinn)}</b></div>
-      <p class="muted small mt">Einnahmen nach Zahlungseingang, privater Anteil abgezogen, Fahrzeugkosten über die km-Pauschale. Die Zeilennummern stehen im ELSTER-Formular des Jahres. Vereinfachte Übersicht, ersetzt keine Steuerberatung.</p>
-      <a class="btn block" href="#/finanzen?jahr=${jahr}">📊 Zur EÜR-Datei und den Belegen</a>
+      ${elsterKurz(elsterWerte(d, jahr)).trim()}
+      <p class="muted small mt">${formularHinweis(jahr)} Einnahmen nach Zahlungseingang, privater Anteil abgezogen. Ersetzt keine Steuerberatung.</p>
+      <a class="btn block" href="#/elster?jahr=${jahr}">${icon('fileEdit')} Schritt für Schritt in ELSTER eintragen</a>
+      <a class="btn ghost block" href="#/finanzen?jahr=${jahr}">📊 Zur EÜR-Datei und den Belegen</a>
     </div>
     <button class="btn ghost block" id="abschluss">${erledigt ? 'Abschluss zurücknehmen' : `✓ Jahresabschluss ${jahr} als erledigt markieren`}</button>
   `, { tab: '', back: true });

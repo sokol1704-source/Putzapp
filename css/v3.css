@@ -462,3 +462,29 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 .nj-karte .info-zeile { padding-top: 0; }
 .nj-karte .seg { margin: 8px 0 0; }
 .nj-karte p { margin: 10px 0 0; }
+
+/* ---------- ELSTER-Hilfe ---------- */
+.elz-karte > p:first-child { margin-top: 0; }
+.elz { padding: 14px 0; border-top: 1px solid var(--border); }
+.elz-karte > .elz:first-child, .elz-karte > .label + .elz { border-top: 0; }
+.elz-kopf { display: flex; align-items: center; gap: 12px; }
+.elz-kopf .grow { min-width: 0; } .elz-kopf .grow b { display: block; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.elz-kopf small, .elz-posten small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.elz-nr { flex: none; width: 56px; height: 56px; display: grid; place-content: center; text-align: center; border-radius: 18px; background: color-mix(in srgb, var(--sonne) 30%, var(--card)); color: var(--text); }
+.elz-nr small { margin: 0; font-size: 11px; line-height: 1; } .elz-nr b { font-size: 21px; line-height: 1.15; font-weight: 800; }
+.elz-haken { flex: none; width: 48px; height: 48px; display: grid; place-content: center; padding: 0; border: 2px solid var(--border); border-radius: 50%; background: none; color: transparent; }
+.elz.fertig .elz-haken { border-color: var(--c-gruen); background: var(--c-gruen); color: #fff; }
+.elz.fertig .elz-kopf .grow, .elz.fertig .elz-wert { opacity: .62; }
+.elz-wert { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; margin-top: 10px; padding: 10px 16px; border: 0; border-radius: 16px; background: var(--feld); color: var(--text); text-align: left; font: inherit; text-decoration: none; }
+.elz-wert b { font-size: 19px; font-weight: 800; overflow-wrap: anywhere; min-width: 0; } .elz-wert span { flex: none; font-size: 14px; font-weight: 700; color: var(--muted); }
+.elz-wert.fehlt { color: color-mix(in srgb, var(--c-rot) 78%, var(--text)); font-weight: 700; }
+.elz details, .elz-geraete { margin-top: 8px; } .elz summary, .elz-geraete summary { padding: 10px 0; font-size: 14.5px; font-weight: 700; color: var(--muted); }
+.elz-posten { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 15px; color: var(--text); text-decoration: none; }
+.elz-posten .grow { min-width: 0; overflow-wrap: anywhere; } .elz-posten b { white-space: nowrap; }
+.elz-summe { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--c-gruen) 12%, var(--card)); font-weight: 700; } .elz-summe b { white-space: nowrap; }
+.elz-liste { margin: 0; padding-left: 22px; } .elz-liste li { margin: 8px 0; }
+.elz-doc-titel { margin: 18px 0 0; font-size: 15px; } .elz-doc th:first-child, .elz-doc td:first-child { width: 58px; } .elz-doc td { overflow-wrap: anywhere; }
+.elz-posten .grow { flex: 1; } .elz-posten b { margin-left: auto; }
+.elz-haken svg { width: 24px; height: 24px; color: #fff; stroke-width: 3; visibility: hidden; }
+.elz.fertig .elz-haken svg { visibility: visible; }
+.elz-kopf .elz-nr small { color: var(--text); }
