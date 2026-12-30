@@ -22,9 +22,15 @@ const AFA_KATEGORIEN = ['Arbeitsmaterial & Geräte', 'Sonstiges'];
 const AFA_NAME = 'Abschreibung (Geräte)';
 const REST_NAME = 'Restwert verkaufter Geräte';
 const AFA_JAHRE = [['Scheuersaugmaschine', 8], ['Hochdruckreiniger', 8], ['Industriesauger', 7], ['Kehrmaschine', 9]];
-const afaMoeglich = (kategorie, betrag) => AFA_KATEGORIEN.includes(kategorie) && betrag > GWG_NETTO;
+// Computer und Software sind im Kaufjahr voll absetzbar, ein Handy nicht (5 Jahre laut AfA-Tabelle).
+// a.geraetArt hält deshalb in dieser Kategorie fest, was gekauft wurde: 'handy' oder 'computer'
+const KAT_DIGITAL = 'Computer, Handy & Software';
+const HANDY_JAHRE = 5;
+const artFehlt = (kategorie, betrag, art) => kategorie === KAT_DIGITAL && betrag > GWG_BRUTTO && !art;
+const artRaten = (text) => (/\b(tablet|ipad|galaxy tab|laptop|notebook|macbook|computer|pc|drucker|monitor|software|lizenz)\b/i.test(text) ? 'computer' : /handy|smartphone|iphone|\bgalaxy\b|\bpixel\b|xiaomi|redmi/i.test(text) ? 'handy' : '');
+const afaMoeglich = (kategorie, betrag, art) => (AFA_KATEGORIEN.includes(kategorie) || (kategorie === KAT_DIGITAL && art === 'handy')) && betrag > GWG_NETTO;
 // Was regelmäßig wiederkommt (Miete, Versicherung), ist kein Gerät und wird nie verteilt
-const afaOffen = (a) => !a.festId && afaMoeglich(a.kategorie, a.betrag) && a.betrag > GWG_BRUTTO && !a.afaJahre && !a.afaSofort;
+const afaOffen = (a) => !a.festId && !a.afaJahre && !a.afaSofort && a.betrag > GWG_BRUTTO && (artFehlt(a.kategorie, a.betrag, a.geraetArt) || afaMoeglich(a.kategorie, a.betrag, a.geraetArt));
 // Bis Ende des Monats insgesamt abgeschrieben. Aus der Gesamtsumme gerechnet, damit am Ende kein Cent fehlt. Nach einem Verkauf kommt nichts mehr dazu.
 function afaBis(a, ym, summe = betrieblich(a)) {
   const [j, m] = (a.verkauft && ym > a.verkauft.slice(0, 7) ? a.verkauft : ym).split('-').map(Number);
@@ -87,8 +93,9 @@ const fahrtMaengel = (f) => {
   if (!String(f.ziel || '').trim() && !f.objektIds?.length) m.push('Ziel fehlt');
   return m;
 };
-function steuerHinweis(kategorie, betrag) {
-  if (kategorie === 'Computer, Handy & Software') return '💻 Computer, Zubehör und Software sind im Kaufjahr komplett absetzbar (Nutzungsdauer 1 Jahr).';
+function steuerHinweis(kategorie, betrag, art) {
+  if (kategorie === KAT_DIGITAL && betrag > GWG_NETTO) return art === 'computer' ? '💻 Computer, Zubehör und Software sind im Kaufjahr komplett absetzbar (Nutzungsdauer 1 Jahr).' : '';
+  if (kategorie === KAT_DIGITAL) return '✓ Im Kaufjahr komplett absetzbar. Bei einem Handy gilt das bis 800 € ohne MwSt.';
   if (betrag > 0 && betrag <= GWG_NETTO && /Geräte/.test(kategorie)) return '✓ Bis 800 € ohne MwSt. sofort voll absetzbar.';
   return '';
 }
@@ -158,6 +165,7 @@ async function ausgabeForm(a, q = {}) {
       ${abschnitt(3, 'Steuer', `
       ${haeuser.length ? `<label>Für welches Haus? <span class="muted small">(optional – macht den Gewinn pro Haus genau)</span><select name="objektId"><option value="">– für alle / allgemein –</option>${haeuser.map((o) => `<option value="${o.id}" ${o.id === a.objektId ? 'selected' : ''}>${esc(objLabel(o))}</option>`).join('')}</select></label>` : ''}
       <label>Privater Anteil <span class="muted small">(z. B. Laptop oder Handy auch privat genutzt)</span><select name="privat">${[0, 10, 20, 25, 30, 40, 50, 60, 70, 75].map((pct) => `<option value="${pct}" ${Number(a.privat || 0) === pct ? 'selected' : ''}>${pct ? `${pct} % privat – ${100 - pct} % absetzbar` : 'rein beruflich – 100 % absetzbar'}</option>`).join('')}</select></label>
+      <label id="artFeld" hidden>Was hast du gekauft?<select name="geraetArt"><option value="">– bitte wählen –</option><option value="handy">Handy</option><option value="computer">Computer, Laptop, Tablet, Zubehör oder Software</option></select></label>
       <div id="afa" class="afa-feld" hidden>
         <label>Teures Gerät: wie absetzen?<select name="afa"><option value="jahre">Über mehrere Jahre verteilen</option><option value="sofort">Sofort komplett</option></select></label>
         <div id="afaDauer"><label>Nutzungsdauer in Jahren<input name="afaJahre" type="number" inputmode="numeric" min="2" max="30" step="1" value="${a.afaJahre || 8}"></label>
@@ -179,15 +187,25 @@ async function ausgabeForm(a, q = {}) {
   });
   let afaGewaehlt = !!(a.afaJahre || a.afaSofort);
   if (afaGewaehlt) $('#f').afa.value = a.afaJahre ? 'jahre' : 'sofort';
+  // Handy oder Computer: aus der Bezeichnung vorgeschlagen, bis selbst gewählt wurde
+  let artGewaehlt = !!a.geraetArt;
+  let jahreGewaehlt = !!a.afaJahre;
+  $('#f').geraetArt.value = a.geraetArt || '';
   const hint = () => {
     const f = $('#f');
-    const t = steuerHinweis(f.kategorie.value, toCents(f.betrag.value));
+    if (!artGewaehlt) f.geraetArt.value = artRaten(f.beschreibung.value);
+    const digital = !a.festId && !f.rhythmus?.value && f.kategorie.value === KAT_DIGITAL && toCents(f.betrag.value) > GWG_NETTO;
+    const art = digital ? f.geraetArt.value : '';
+    $('#artFeld').hidden = !digital;
+    if (!jahreGewaehlt) f.afaJahre.value = art === 'handy' ? HANDY_JAHRE : 8;
+    $('#afaSchnell').hidden = art === 'handy';
+    const t = steuerHinweis(f.kategorie.value, toCents(f.betrag.value), art || (digital ? '' : 'computer'));
     $('#steuerHint').hidden = !t;
     $('#steuerHint').textContent = t;
     const betrag = toCents(f.betrag.value);
     const pct = Number(f.privat.value) || 0;
     // Abschreibung: Vorschlag nach Preis, bis selbst gewählt wurde
-    const teuer = !a.festId && !f.rhythmus?.value && afaMoeglich(f.kategorie.value, betrag);
+    const teuer = !a.festId && !f.rhythmus?.value && afaMoeglich(f.kategorie.value, betrag, art);
     $('#afa').hidden = !teuer;
     if (!afaGewaehlt) f.afa.value = betrag > GWG_BRUTTO ? 'jahre' : 'sofort';
     const verteilt = teuer && f.afa.value === 'jahre';
@@ -212,8 +230,10 @@ async function ausgabeForm(a, q = {}) {
         : 'Sofort geht, wenn der Preis ohne MwSt. höchstens 800 € ist (952 € mit 19 % MwSt.). Hast du ohne MwSt. gekauft, z. B. gebraucht von privat, musst du verteilen.';
     $('#ausgabeInfo').innerHTML = `<b>${betrag ? money(betrag) : 'Betrag fehlt'}</b><small>${esc(f.kategorie.value)}${betrag ? (gueltig ? ` · ${money(abzugJahr(probe, kaufjahr))} in ${kaufjahr} absetzbar` : ` · ${money(Math.round((betrag * (100 - pct)) / 100))} absetzbar`) : ''}</small>`;
   };
-  $('#f').afa.addEventListener('change', () => { afaGewaehlt = true; });
-  $('#afaSchnell').addEventListener('click', (e) => { const b = e.target.closest('[data-jahre]'); if (b) { $('#f').afaJahre.value = b.dataset.jahre; hint(); } });
+  $('#f').afa.addEventListener('input', () => { afaGewaehlt = true; });
+  $('#f').geraetArt.addEventListener('input', () => { artGewaehlt = true; });
+  $('#f').afaJahre.addEventListener('input', () => { jahreGewaehlt = true; });
+  $('#afaSchnell').addEventListener('click', (e) => { const b = e.target.closest('[data-jahre]'); if (b) { jahreGewaehlt = true; $('#f').afaJahre.value = b.dataset.jahre; hint(); } });
   $('#f').addEventListener('input', hint);
   $('#f').addEventListener('change', hint);
   hint();
@@ -224,8 +244,11 @@ async function ausgabeForm(a, q = {}) {
     Object.assign(a, { betrag: toCents(fd.get('betrag')), datum: fd.get('datum'), kategorie: fd.get('kategorie'), beschreibung: fd.get('beschreibung').trim(), zahlung: fd.get('zahlung'), privat: Number(fd.get('privat')) || 0, objektId: fd.get('objektId') || '' });
     if (!a.betrag) return hinweis('Bitte einen Betrag eintragen.');
     if (!a.datum) return hinweis('Bitte das Datum eintragen.');
+    const einmalig = !a.festId && !fd.get('rhythmus');
+    a.geraetArt = einmalig && a.kategorie === KAT_DIGITAL && a.betrag > GWG_NETTO ? fd.get('geraetArt') || '' : '';
+    if (einmalig && artFehlt(a.kategorie, a.betrag, a.geraetArt)) return hinweis('Bitte bei „Was hast du gekauft?“ Handy oder Computer wählen. Ein teures Handy wird über mehrere Jahre abgesetzt, ein Computer sofort.');
     if ($('#save').disabled) return;
-    const teuer = !a.festId && !fd.get('rhythmus') && afaMoeglich(a.kategorie, a.betrag);
+    const teuer = einmalig && afaMoeglich(a.kategorie, a.betrag, a.geraetArt);
     a.afaJahre = teuer && fd.get('afa') === 'jahre' ? Math.round(Number(fd.get('afaJahre'))) : 0;
     a.afaSofort = teuer && !a.afaJahre;
     // Leer heißt bei festen Kosten: noch nicht entschieden. Eine frühere Wahl für den Zahlungstag bleibt stehen.
@@ -486,7 +509,7 @@ async function belegLesen(file, form) {
     const { uri } = await native('Filesystem', 'writeFile', { path: `bon-${Date.now()}.jpg`, data, directory: 'CACHE' });
     const { text } = await native('TextRecognition', 'processImage', { path: uri });
     const { betrag, datum } = parseBon(text);
-    if (betrag) form.betrag.value = (betrag / 100).toFixed(2).replace('.', ',');
+    if (betrag) form.betrag.value = (betrag / 100).toFixed(2); // Zahlenfeld: nur mit Punkt
     if (datum) form.datum.value = datum;
     form.dispatchEvent(new Event('input')); // Anzeige und Abschreibung mitziehen
     toast(betrag || datum ? '✓ Gelesen – bitte Betrag und Datum prüfen' : 'Nichts erkannt – bitte von Hand eintragen');
@@ -607,7 +630,7 @@ route('/buchhaltung/tipps', () => {
       ['Beispiel: Gerät für 1.200 € netto, Nutzungsdauer 5 Jahre', '<p>Jährliche AfA: 1.200 € : 5 = <b>240 € pro Jahr</b>.</p><p>Kaufst du es im März, rechnest du monatsgenau ab März, den Anschaffungsmonat voll mit: 10 Monate im ersten Jahr, also 200 €. Danach jeweils 240 €, im letzten Jahr der Rest.</p>'],
       ['Gilt die 800-€-Grenze auch als Kleinunternehmer?', '<p>Ja. Für die Grenze zählt immer der Preis <b>ohne MwSt.</b>, auch wenn du keine Vorsteuer abziehen kannst. Mit 19 % MwSt. sind das <b>952 €</b>. Abgesetzt wird bei dir aber der volle Preis mit MwSt. Kaufst du ohne MwSt., z. B. gebraucht von privat, liegt die Grenze bei 800 €.</p>'],
       ['Was ist ein GWG-Verzeichnis?', '<p>Bei GWG zwischen 250 und 800 € netto musst du die Anschaffungen in einem Verzeichnis festhalten: Gerät, Datum, Preis, Nutzung. In der EÜR gibt es dafür eine gemeinsame Zeile. Die Belegfotos in der App helfen dabei.</p>'],
-      ['Wie gehe ich mit Handy und Laptop um?', '<p>Liegt der Preis unter 800 € netto, kannst du das Gerät als GWG sofort absetzen, soweit du es beruflich nutzt. Bei privater Mitnutzung nur den beruflichen Anteil. Das kannst du bei der Ausgabe in der App mit dem privaten Anteil festhalten.</p>'],
+      ['Wie gehe ich mit Handy und Laptop um?', '<p>Liegt der Preis unter 800 € netto, kannst du das Gerät als GWG sofort absetzen, soweit du es beruflich nutzt. Bei privater Mitnutzung nur den beruflichen Anteil. Das kannst du bei der Ausgabe in der App mit dem privaten Anteil festhalten.</p><p>Darüber kommt es auf das Gerät an: Computer, Laptop und Tablet darfst du trotzdem im Kaufjahr komplett absetzen. Ein <b>Handy</b> verteilst du auf 5 Jahre.</p>'],
       ['Muss ich auch das Auto abschreiben?', '<p>Nein. Für deinen Privatwagen gilt die Kilometerpauschale von 0,30 € je km. Damit sind die Abschreibung und alle Kfz-Kosten abgegolten. Ein Auto gibst du in der App daher nicht als Anschaffung an.</p>'],
       ['Was passiert, wenn ich ein Gerät verkaufe?', '<p>Der ganze Verkaufspreis ist eine Betriebseinnahme, auch wenn du das Gerät teilweise privat genutzt hast. Ist es noch nicht vollständig abgeschrieben, ziehst du den Restwert gleichzeitig ab. Trag den Verkauf unter „Andere Einnahmen“ ein, dann rechnet die App das aus.</p>'],
       ['Gebrauchte Geräte: gilt das Gleiche?', '<p>Ja. Entscheidend ist der Kaufpreis, nicht ob das Gerät neu oder gebraucht ist. Für die Nutzungsdauer bei Gebrauchten gibt es Sonderregeln, die du beim Finanzamt nachschlagen kannst.</p>'],

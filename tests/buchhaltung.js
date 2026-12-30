@@ -89,6 +89,47 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   pruefe('Noch nicht entschieden: Hinweis mit Link', await pr(), [false, `#/ausgabe/${geraet.id}`]);
   await p.evaluate(async () => { for (const a of await DB.all('ausgaben')) await DB.del('ausgaben', a.id); });
 
+  // Teures Gerät: „Sofort“ bleibt beim ersten Antippen stehen
+  await geh('#/ausgabe/neu');
+  await p.selectOption('[name=kategorie]', 'Arbeitsmaterial & Geräte'); await p.fill('[name=betrag]', '1000');
+  await p.selectOption('[name=afa]', 'sofort');
+  pruefe('Sofort gewählt springt nicht zurück', await p.inputValue('[name=afa]'), 'sofort');
+
+  // Teures Handy: 5 Jahre, Computer sofort
+  const digital = async (name, betrag, privat = '0') => {
+    await geh('#/ausgaben'); await geh('#/ausgabe/neu');
+    await p.selectOption('[name=kategorie]', 'Computer, Handy & Software');
+    await p.fill('[name=betrag]', betrag); await p.fill('[name=datum]', '2027-01-10'); await p.fill('[name=beschreibung]', name);
+    await p.selectOption('[name=privat]', privat);
+  };
+  const letzte = (name) => p.evaluate(async (n) => { const a = (await DB.all('ausgaben')).find((x) => x.beschreibung === n); return a ? [a.geraetArt, a.afaJahre, abzugJahr(a, '2027'), afaOffen(a)] : null; }, name);
+  await digital('iPhone', '1200', '50');
+  pruefe('Handy erkannt, 5 Jahre', [await p.inputValue('[name=geraetArt]'), await p.inputValue('[name=afa]'), await p.inputValue('[name=afaJahre]'), await p.isVisible('#afaSchnell')], ['handy', 'jahre', '5', false]);
+  if (BILDER) await p.evaluate(() => document.querySelector('#artFeld').scrollIntoView({ block: 'center' }));
+  await bild('bu_handy');
+  await p.click('#save'); await p.waitForTimeout(400);
+  pruefe('Handy 1.200 €, halb privat: 120 € im Jahr', await letzte('iPhone'), ['handy', 5, 12000, false]);
+  await digital('Laptop', '1200');
+  pruefe('Laptop: keine Verteilung', [await p.inputValue('[name=geraetArt]'), await p.isVisible('#afa')], ['computer', false]);
+  await p.click('#save'); await p.waitForTimeout(400);
+  pruefe('Laptop sofort voll', await letzte('Laptop'), ['computer', 0, 120000, false]);
+  await digital('Media Markt', '1200');
+  await p.click('#save'); await p.waitForTimeout(400);
+  pruefe('Unklar: App fragt nach', [await letzte('Media Markt'), (await p.evaluate(() => document.body.textContent)).includes('Ein teures Handy wird')], [null, true]);
+  await p.evaluate(() => [...document.querySelectorAll('dialog button, .dialog button, [role=dialog] button, [role=alertdialog] button')].pop()?.click()); await p.waitForTimeout(400);
+  await p.selectOption('[name=geraetArt]', 'handy');
+  pruefe('Auswahl bleibt stehen', [await p.inputValue('[name=geraetArt]'), await p.inputValue('[name=afaJahre]')], ['handy', '5']);
+  await p.click('#save'); await p.waitForTimeout(400);
+  pruefe('Danach gespeichert', await letzte('Media Markt'), ['handy', 5, 24000, false]);
+  await digital('Galaxy', '900');
+  pruefe('Bis 952 €: sofort vorgeschlagen', [await p.inputValue('[name=geraetArt]'), await p.inputValue('[name=afa]')], ['handy', 'sofort']);
+  await digital('Handy klein', '500');
+  pruefe('Günstiges Handy: keine Frage', await p.isVisible('#artFeld'), false);
+  await p.click('#save'); await p.waitForTimeout(400);
+  pruefe('Günstiges Handy sofort', await letzte('Handy klein'), ['', 0, 50000, false]);
+  pruefe('Alt erfasst ohne Angabe: noch zu klären', await p.evaluate(() => [120000, 90000].map((betrag) => afaOffen({ kategorie: 'Computer, Handy & Software', betrag }))), [true, false]);
+  await p.evaluate(async () => { for (const a of await DB.all('ausgaben')) await DB.del('ausgaben', a.id); });
+
   // Feste Kosten: am 31. angelegt, kurze Monate, Nachholen
   pruefe('Termine am Monatsende', await p.evaluate(() => fkTermine({ start: '2026-01-31', ab: '2026-01-31', rhythmus: 1, fertig: ['2026-01-31'] }, '2026-04-30')), ['2026-02-28', '2026-03-31', '2026-04-30']);
   pruefe('Schaltjahr und jährlich', await p.evaluate(() => fkTermine({ start: '2024-02-29', ab: '2024-02-29', rhythmus: 12, fertig: [] }, '2028-03-01')), ['2024-02-29', '2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29']);
