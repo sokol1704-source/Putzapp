@@ -178,28 +178,6 @@ let lastSchedule = 0;
 // Schlägt der Dienst fehl, bleibt die feste Benachrichtigung mit Startzeit.
 const TIMER_NOTIFICATION_ID = 4001;
 let timerUpdate = null;
-/* ---------- QR-Check-in am Haus ---------- */
-// Aufkleber im Haus (Haus → Mehr → QR-Code) scannen: startet die Zeitmessung und markiert den Einsatz als vor Ort bestätigt
-const QR_PREFIX = 'PURETOTH:HAUS:';
-async function qrCheckin() {
-  if (!NATIVE) return toast('Scannen funktioniert in der Android-App');
-  try {
-    const { available } = await native('BarcodeScanner', 'isGoogleBarcodeScannerModuleAvailable', {});
-    if (!available) {
-      await native('BarcodeScanner', 'installGoogleBarcodeScannerModule', {});
-      return toast('Scanner wird installiert – bitte gleich nochmal tippen');
-    }
-    const { barcodes } = await native('BarcodeScanner', 'scan', {});
-    const code = barcodes?.[0]?.rawValue || '';
-    const haus = code.startsWith(QR_PREFIX) ? await DB.get('objects', code.slice(QR_PREFIX.length)) : null;
-    if (!haus) return toast('Kein Haus-Code von PURE TOTH erkannt');
-    await startTimer(haus.id, '', { qr: true });
-    go(`#/objekt/${haus.id}`);
-  } catch {
-    toast('Scannen nicht möglich');
-  }
-}
-
 /* ---------- Knöpfe in Benachrichtigungen ---------- */
 // „Starten“ in der Erinnerung kurz vor einem Einsatz, „Fertig“ in der laufenden Zeitmessung.
 const FERTIG_KNOPF = 1;

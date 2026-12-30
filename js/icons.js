@@ -74,7 +74,6 @@ const ICON_PFADE = {
   droplet: '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
   elevator: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 9.5l3-3 3 3M9 14.5l3 3 3-3"/>',
   archive: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/>',
-  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
 };
 
 // Emoji → Icon. Nicht aufgeführte Emojis werden entfernt.

@@ -541,9 +541,9 @@ function whenLabel(datum) {
 }
 
 /* ---------- Stoppuhr ---------- */
-async function startTimer(objektId, terminId = '', extra = {}) {
+async function startTimer(objektId, terminId = '') {
   if (S.timer && !await frage('Es läuft schon eine Zeitmessung. Neu starten?')) return;
-  S.timer = { objektId, terminId, start: new Date().toISOString(), ...extra };
+  S.timer = { objektId, terminId, start: new Date().toISOString() };
   await saveSettings();
   zeigeTimerBenachrichtigung(objektId);
   vibrate(20);
@@ -561,7 +561,7 @@ async function stopTimer() {
   updateTimerPill();
   vibrate([20, 60, 20]);
   const von = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
-  go(`#/einsatz/neu?objekt=${t.objektId}${t.terminId ? `&termin=${t.terminId}` : ''}&datum=${isoDate(start)}&von=${von}&bis=${nowTime()}${t.qr ? '&qr=1' : ''}`);
+  go(`#/einsatz/neu?objekt=${t.objektId}${t.terminId ? `&termin=${t.terminId}` : ''}&datum=${isoDate(start)}&von=${von}&bis=${nowTime()}`);
 }
 
 function timerText() {

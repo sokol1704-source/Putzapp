@@ -1080,10 +1080,6 @@ details.grp.gefahr { border-color: color-mix(in srgb, var(--danger) 45%, var(--b
 .inv-accent { height: 2px; border-radius: 0; background: #0f766e; }
 .qa[hidden] { display: none; }
 
-/* QR-Aufkleber */
-.qr-doc .qr-box { display: grid; place-items: center; margin: 18px 0 10px; }
-.qr-doc .qr-box img { width: 62%; max-width: 320px; image-rendering: pixelated; }
-.qr-doc .qr-text { text-align: center; font-weight: 700; color: #134e4a; margin: 6px 0 2px; }
 
 /* Abstand nach den Haus-Aktionen */
 .view .qa.qa-3 ~ .section { margin-top: 26px; }
@@ -1879,8 +1875,6 @@ button.knopf-zeile { width: 100%; border: 0; background: none; font: inherit; te
 .einsatz-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 800; color: #0b3b36 !important; background: #9ff0dc; }
 .einsatz-status .ic { width: 14px; height: 14px; }
 .einsatz-status.offen { color: #3a2c0c !important; background: linear-gradient(135deg, #f4e4bd, var(--gold)); }
-.einsatz-qr { margin-top: 10px; color: rgba(255, 255, 255, .8); }
-.einsatz-qr .ic { width: 15px; height: 15px; vertical-align: -2px; }
 .karten-kopf { margin-bottom: 8px; }
 .karten-kopf b { font-size: 16px; font-weight: 800; }
 .haken-liste { list-style: none; margin: 0; padding: 0; }

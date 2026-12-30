@@ -286,7 +286,6 @@ route('/objekt/:id', async ({ id }) => {
       <a href="#/objekt/${id}/vertrag"><span>📜</span>Vertrag</a>
       <a href="#/rechnung/neu?kunde=${o.kundeId}&objekt=${id}"><span>🧾</span>Rechnung</a>
       <a href="#/objekt/${id}/aushang"><span>📌</span>Aushang</a>
-      <a href="#/objekt/${id}/qr"><span>${icon('qr')}</span>QR</a>
       <a href="#/objekt/${id}/zaehler"><span>${icon('gauge')}</span>Zähler</a>
     </div>
     ${addr || o.zugang || o.vorOrtName || o.vorOrtTelefon || o.notizen || vertrag.warnung ? `<div class="card obj-head">
@@ -642,25 +641,3 @@ async function akquiseForm(a) {
     go('#/akquise', true);
   });
 }
-
-/* ---------- QR-Aufkleber für den Check-in am Haus ---------- */
-route('/objekt/:id/qr', async ({ id }) => {
-  const o = await DB.get('objects', id);
-  if (!o) return go('#/objekte', true);
-  await loadScript('js/vendor/qrcode.js');
-  const qr = window.qrcode(0, 'M');
-  qr.addData(QR_PREFIX + id);
-  qr.make();
-  render('QR-Code', `
-    ${docButtons()}
-    <div class="doc-wrap"><article class="invoice-doc qr-doc">
-      ${docHeader()}
-      <h2 class="inv-title">Check-in <span>${esc(objLabel(o))}</span></h2>
-      <div class="qr-box"><img src="${qr.createDataURL(10, 2)}" alt="QR-Code für ${esc(objLabel(o))}"></div>
-      <p class="qr-text">Reinigungsdienst ${esc(S.firma)} – bitte nicht entfernen.</p>
-      <p class="doc-muted center">${esc(objAddress(o))}</p>
-    </article></div>
-    <div class="card no-print"><p class="small">Ausdrucken und geschützt im Haus anbringen, z. B. im Hausflur oder am Kellerabgang. Beim Ankommen tippst du auf der Startseite auf „QR-Check-in“ und scannst den Code. Dann läuft die Zeitmessung, und der Einsatz wird als „vor Ort per QR-Code bestätigt“ gespeichert.</p></div>
-  `);
-  wireDocButtons(`QR-Code ${objLabel(o)}`);
-});

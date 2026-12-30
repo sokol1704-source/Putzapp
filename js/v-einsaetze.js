@@ -297,8 +297,6 @@ async function visitForm(v, q) {
       id: DB.uid(), objektId, datum, von: q.von || termin?.uhrzeit || '', bis: q.bis || '',
       stunden: q.von && q.bis ? hoursBetween(q.von, q.bis) : '',
       aufgaben: vorlage.map((text) => ({ text, erledigt: true })), extras: [], notiz: '', rechnungId: null,
-      // Beginn per QR-Code am Haus bestätigt
-      qrCheckin: q.qr === '1',
     };
   }
   const tasks = v.aufgaben.map((t) => ({ ...t }));
@@ -434,7 +432,7 @@ async function visitForm(v, q) {
       Object.assign(termin, { erledigt: true, visitId: v.id });
       await DB.put('appointments', termin);
     }
-    // Einsatz ohne Termin erfasst (Plus-Knopf, QR-Code): Der passende offene Termin ist damit meist auch erledigt
+    // Einsatz ohne Termin erfasst (z. B. Plus-Knopf): Der passende offene Termin ist damit meist auch erledigt
     if (isNew && !termin) {
       const passend = passendeTermine(await DB.by('appointments', 'objektId', o.id), v.datum, o.intervallTage);
       if (passend.length && (passend.every((a) => a.datum === v.datum) || await frage(passend.length === 1 ? `Ist damit auch der Termin vom ${fmtDateLong(passend[0].datum)} erledigt?` : `Sind damit auch die ${passend.length} offenen Termine seit ${fmtDateLong(passend[0].datum)} erledigt?`, { ja: 'Ja, erledigt', nein: 'Nein, offen lassen', gefahr: false }))) {
@@ -480,7 +478,6 @@ route('/einsatz/:id', async ({ id }) => {
         <div><small>Stunden</small><b>${v.stunden ? fmtNum(v.stunden) : '–'}</b></div>
         <div><small>Fotos</small><b>${photos.length}</b></div>
       </div>
-      ${v.qrCheckin ? `<div class="small einsatz-qr">${icon('qr')} Vor Ort per QR-Code bestätigt${v.von ? ` (Beginn ${esc(v.von)} Uhr)` : ''}</div>` : ''}
     </div>
     ${aufg.length ? `<div class="card">
       <div class="row between karten-kopf"><b>Aufgaben</b><span class="badge ${erledigt === aufg.length ? 'ok' : 'warn'}">${erledigt} von ${aufg.length}</span></div>
