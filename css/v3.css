@@ -486,5 +486,5 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 .elz-doc-titel { margin: 18px 0 0; font-size: 15px; } .elz-doc th:first-child, .elz-doc td:first-child { width: 58px; } .elz-doc td { overflow-wrap: anywhere; }
 .elz-posten .grow { flex: 1; } .elz-posten b { margin-left: auto; }
 .elz-haken svg { width: 24px; height: 24px; color: #fff; stroke-width: 3; visibility: hidden; }
-.elz.fertig .elz-haken svg { visibility: visible; }
+.elz.fertig .elz-haken svg { visibility: visible; color: #fff; }
 .elz-kopf .elz-nr small { color: var(--text); }
