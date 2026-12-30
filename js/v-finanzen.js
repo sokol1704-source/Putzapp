@@ -23,7 +23,8 @@ const AFA_NAME = 'Abschreibung (Geräte)';
 const REST_NAME = 'Restwert verkaufter Geräte';
 const AFA_JAHRE = [['Scheuersaugmaschine', 8], ['Hochdruckreiniger', 8], ['Industriesauger', 7], ['Kehrmaschine', 9]];
 const afaMoeglich = (kategorie, betrag) => AFA_KATEGORIEN.includes(kategorie) && betrag > GWG_NETTO;
-const afaOffen = (a) => afaMoeglich(a.kategorie, a.betrag) && a.betrag > GWG_BRUTTO && !a.afaJahre && !a.afaSofort;
+// Was regelmäßig wiederkommt (Miete, Versicherung), ist kein Gerät und wird nie verteilt
+const afaOffen = (a) => !a.festId && afaMoeglich(a.kategorie, a.betrag) && a.betrag > GWG_BRUTTO && !a.afaJahre && !a.afaSofort;
 // Bis Ende des Monats insgesamt abgeschrieben. Aus der Gesamtsumme gerechnet, damit am Ende kein Cent fehlt. Nach einem Verkauf kommt nichts mehr dazu.
 function afaBis(a, ym, summe = betrieblich(a)) {
   const [j, m] = (a.verkauft && ym > a.verkauft.slice(0, 7) ? a.verkauft : ym).split('-').map(Number);
@@ -186,7 +187,7 @@ async function ausgabeForm(a, q = {}) {
     const betrag = toCents(f.betrag.value);
     const pct = Number(f.privat.value) || 0;
     // Abschreibung: Vorschlag nach Preis, bis selbst gewählt wurde
-    const teuer = afaMoeglich(f.kategorie.value, betrag);
+    const teuer = !a.festId && !f.rhythmus?.value && afaMoeglich(f.kategorie.value, betrag);
     $('#afa').hidden = !teuer;
     if (!afaGewaehlt) f.afa.value = betrag > GWG_BRUTTO ? 'jahre' : 'sofort';
     const verteilt = teuer && f.afa.value === 'jahre';
@@ -224,7 +225,7 @@ async function ausgabeForm(a, q = {}) {
     if (!a.betrag) return hinweis('Bitte einen Betrag eintragen.');
     if (!a.datum) return hinweis('Bitte das Datum eintragen.');
     if ($('#save').disabled) return;
-    const teuer = afaMoeglich(a.kategorie, a.betrag);
+    const teuer = !a.festId && !fd.get('rhythmus') && afaMoeglich(a.kategorie, a.betrag);
     a.afaJahre = teuer && fd.get('afa') === 'jahre' ? Math.round(Number(fd.get('afaJahre'))) : 0;
     a.afaSofort = teuer && !a.afaJahre;
     // Leer heißt bei festen Kosten: noch nicht entschieden. Eine frühere Wahl für den Zahlungstag bleibt stehen.

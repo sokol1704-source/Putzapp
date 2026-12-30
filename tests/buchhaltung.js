@@ -144,6 +144,21 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   await p.waitForTimeout(500);
   pruefe('Beendet: Ausgaben bleiben', [await p.evaluate(() => S.festeKosten.length), (await ausgaben()).length], [1, 6]);
 
+  // Teure feste Kosten (z. B. Jahresmiete) sind kein Gerät und zählen jedes Jahr voll
+  await geh('#/ausgabe/neu');
+  await p.fill('[name=betrag]', '1200');
+  await p.selectOption('[name=kategorie]', 'Sonstiges');
+  pruefe('Einmalig 1.200 €: Abschreibung angeboten', await sichtbar('#afa'));
+  await p.selectOption('[name=rhythmus]', '12');
+  pruefe('Jährlich 1.200 €: keine Abschreibung', await sichtbar('#afa'), false);
+  await p.fill('[name=datum]', '2026-02-01');
+  await p.fill('[name=beschreibung]', 'Lagerraum');
+  await p.click('#save');
+  await p.waitForTimeout(500);
+  await p.evaluate(async () => { const f = S.festeKosten.find((x) => x.beschreibung === 'Lagerraum'); await festkostenBuchen(f, '2027-02-01'); });
+  pruefe('Jahresmiete zählt in beiden Jahren voll', await p.evaluate(async () => (await DB.all('ausgaben')).filter((x) => x.beschreibung === 'Lagerraum').map((x) => [abzugJahr(x, x.datum.slice(0, 4)), afaOffen(x)])), [[120000, false], [120000, false]]);
+  await p.evaluate(async () => { for (const x of await DB.all('ausgaben')) if (x.beschreibung === 'Lagerraum') await DB.del('ausgaben', x.id); S.festeKosten = S.festeKosten.filter((x) => x.beschreibung !== 'Lagerraum'); await saveSettings(); });
+
   // Neues Jahr: Vorjahr bleibt erreichbar
   await p.clock.setFixedTime(new Date('2027-01-02T09:00:00'));
   await p.reload();
