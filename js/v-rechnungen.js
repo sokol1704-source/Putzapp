@@ -157,6 +157,7 @@ route('/rechnungen', async (_, q) => {
     </div>`;
   render('Rechnungen', `
     <a class="btn block" href="#/rechnung/neu">+ Rechnung erstellen</a>
+    <a class="btn ghost block mt" href="#/jahresrechnung">${icon('calendar')} Jahresrechnung erstellen</a>
     <div class="kpi-grid mt inv-summen">
       <a class="kpi" href="#/rechnungen?filter=offen"><span class="kpi-ic c-gold">${icon('euro')}</span><span class="kpi-label">Offen</span><b>${money(offenSumme)}</b><small>${offenAlle.length} Rechnung${offenAlle.length === 1 ? '' : 'en'}</small></a>
       <a class="kpi ${overdue.length ? 'rot' : ''}" href="#/rechnungen?filter=offen"><span class="kpi-ic c-rot">${icon('alertCircle')}</span><span class="kpi-label">Überfällig</span><b>${money(ueberSumme)}</b><small>${overdue.length ? 'in der Rechnung „Erinnerung“ tippen' : 'alles im grünen Bereich'}</small></a>
@@ -465,6 +466,8 @@ route('/rechnung/neu', async (_, q) => {
       summe: positionen.reduce((s, p) => s + p.betrag, 0),
       arbeitskosten: positionen.filter((p) => p.art !== 'material').reduce((s, p) => s + p.betrag, 0),
       notiz: fd.get('notiz').trim(),
+      // Bei mehreren Häusern nur, wenn es für alle gilt
+      winterInklusive: !!monat && positionen.filter((p) => p.pauschale).every((p) => data.omap[p.objektId]?.winterAbrechnung === 'pauschal'),
       status: 'offen',
       erstellt: new Date().toISOString(),
     };
@@ -494,7 +497,7 @@ function itemsTable(positionen, summe) {
         <td>${i + 1}</td><td class="nowrap">${p.datum ? fmtDate(p.datum) : ''}${p.datumBis && p.datumBis !== p.datum ? `&nbsp;–<br>${fmtDate(p.datumBis)}` : ''}</td><td>${nl2br(p.beschreibung)}</td>
         <td class="r">${fmtNum(p.menge)} ${esc(p.einheit)}</td><td class="r">${money(p.preis)}</td><td class="r">${money(p.betrag ?? positionTotal(p))}</td></tr>`).join('')}
       </tbody>
-      <tfoot><tr><td colspan="4"></td><td class="r inv-total-label">Gesamtbetrag</td><td class="r inv-total">${money(summe)}</td></tr></tfoot>
+      <tfoot><tr><td colspan="4" class="r inv-total-label">Gesamtbetrag</td><td colspan="2" class="r inv-total">${money(summe)}</td></tr></tfoot>
     </table>`;
 }
 
@@ -531,6 +534,7 @@ function invoiceDoc(inv) {
     ${inv.objekte?.length ? `<p class="inv-object">🏢 <b>Objekt${inv.objekte.length > 1 ? 'e' : ''}:</b> ${esc(inv.objekte.map((o) => o.adresse || o.name).join(' · '))}</p>` : ''}
     <p>${inv.vorauszahlung ? 'für die Reinigung im genannten Leistungszeitraum stelle ich Ihnen vorab folgende Beträge in Rechnung:' : 'für die erbrachten Leistungen stelle ich Ihnen folgende Beträge in Rechnung:'}</p>
     ${itemsTable(inv.positionen, inv.summe)}
+    ${inv.winterInklusive ? '<p class="inv-note"><b>Winterdienst inklusive:</b> Räumen und Streuen bei Schnee und Glätte ist in der Monatspauschale enthalten.</p>' : ''}
     <p class="inv-note">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).</p>
     ${k.privat
       ? `<p class="inv-note">Im Rechnungsbetrag sind Arbeits- und Fahrtkosten in Höhe von <b>${money(inv.arbeitskosten)}</b> enthalten (haushaltsnahe Dienstleistung, § 35a EStG). Die Steuerermäßigung setzt eine Zahlung per Überweisung voraus.</p>
@@ -1188,25 +1192,54 @@ route('/angebot/:id', async ({ id }) => {
   });
 });
 
+/* ---------- Jahresrechnung: Haus und Jahr wählen ---------- */
+route('/jahresrechnung', async (_, q) => {
+  const [data, heute] = [await loadAll(), new Date()];
+  const j = heute.getFullYear();
+  // Zum Jahresende geht es meist schon ums neue Jahr
+  const jahr = Number(q.jahr) || (heute.getMonth() >= 9 ? j + 1 : j);
+  const modus = (o) => (jahr < j || !isMonthly(o) || (jahr === j && (zyklusOf(o) === 'jahr' || heute.getMonth() >= 9)) ? 'nach' : 'voraus');
+  const haeuser = data.objects.filter((o) => o.aktiv !== false).sort((a, b) => objLabel(a).localeCompare(objLabel(b), 'de'));
+  const zeile = (o) => {
+    const da = data.invoices.find((i) => i.zeitraum === String(jahr) && i.status !== 'storniert' && i.objekte?.some((x) => x.id === o.id));
+    const unter = `${esc(kundeName(data.kmap, o.kundeId))} · ${priceLabel(o)}`;
+    if (da) return menueZeile(`#/rechnung/${da.id}`, 'check', 'c-gruen', esc(objLabel(o)), `Schon erstellt: ${esc(da.nummer)}`);
+    const start = o.vertrag?.beginn || o.startdatum || '';
+    const gehtNicht = start > `${jahr}-12-31` && !data.visits.some((v) => v.objektId === o.id && v.datum.startsWith(String(jahr))) ? `Beginnt erst am ${fmtDate(start)}`
+      : !isMonthly(o) && jahr > j ? 'Wird nach Stunden bezahlt, geht erst nach Ablauf des Jahres' : '';
+    if (gehtNicht) return `<div class="info-zeile"><span class="liste-av c-gold">${icon('building')}</span><span class="grow"><b>${esc(objLabel(o))}</b><small>${gehtNicht}</small></span></div>`;
+    return menueZeile(`#/objekt/${o.id}/jahresrechnung?jahr=${jahr}&modus=${modus(o)}`, 'building', 'c-blau', esc(objLabel(o)), unter);
+  };
+  render('Jahresrechnung', `
+    <p class="muted">Eine Rechnung fürs ganze Jahr, auf Wunsch mit Monatsraten. Für welches Jahr und welches Haus?</p>
+    ${yearSeg('#/jahresrechnung', jahr, [j - 1, j, j + 1])}
+    ${haeuser.length ? `<div class="card mt">${haeuser.map(zeile).join('')}</div>` : '<div class="empty">Noch kein Haus angelegt.<br><a class="btn mt" href="#/objekt/neu">+ Haus anlegen</a></div>'}
+  `, { tab: 'rechnungen', back: true });
+});
+
 /* ---------- Jahresrechnung: Reinigung eines Hauses für ein ganzes Jahr ---------- */
 // nachträglich: Pauschale je Monat plus Einsätze (bei Stundenabrechnung) des Jahres
 // im Voraus: Pauschale für das Folgejahr (nur bei Monatspauschale)
-// Winterdienst bleibt monatlich, er wird hier nicht abgerechnet.
+// Winterdienst: „in Pauschale enthalten“ steht als Hinweis auf der Rechnung, „pro Einsatz“ wird weiter monatlich abgerechnet.
 route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
   const o = await DB.get('objects', id);
   if (!o) return go('#/objekte', true);
   const k = (await DB.get('customers', o.kundeId)) || { name: '' };
   const modus = q.modus === 'voraus' ? 'voraus' : 'nach';
   const jahr = String(Number(q.jahr) || (modus === 'voraus' ? new Date().getFullYear() + 1 : new Date().getFullYear() - 1));
-  const vorhanden = (await DB.all('invoices')).find((i) => i.zeitraum === jahr && i.status !== 'storniert' && i.objekte?.some((x) => x.id === o.id));
+  const rechnungen = await DB.all('invoices');
+  const vorhanden = rechnungen.find((i) => i.zeitraum === jahr && i.status !== 'storniert' && i.objekte?.some((x) => x.id === o.id));
   const positionen = [];
   const hinweise = [];
   // Leistungsbeginn im Jahr: Monate davor entfallen, der erste Monat wird taggenau anteilig berechnet
   const vorschlag = [o.vertrag?.beginn, o.startdatum].find((dt) => dt && dt.startsWith(jahr)) || `${jahr}-01-01`;
   const beginn = q.beginn && q.beginn.startsWith(jahr) ? q.beginn : vorschlag;
   if (isMonthly(o)) {
+    const schon = [];
     for (let mm = Number(beginn.slice(5, 7)); mm <= 12; mm++) {
       const m = `${jahr}-${String(mm).padStart(2, '0')}`;
+      // Monate, die schon auf einer Monatsrechnung stehen, nicht noch einmal berechnen
+      if (pauschaleBerechnet(rechnungen.filter((i) => !i.zeitraum), o, m)) { schon.push(monthLabel(m)); continue; }
       const tageImMonat = Number(lastOfMonth(m).slice(8, 10));
       const abTag = m === beginn.slice(0, 7) ? Number(beginn.slice(8, 10)) : 1;
       const tage = tageImMonat - abTag + 1;
@@ -1217,6 +1250,7 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
         preis: anteilig ? Math.round((priceFor(o, m) * tage) / tageImMonat) : priceFor(o, m), art: 'arbeit', objektId: o.id,
       });
     }
+    if (schon.length) hinweise.push(`Schon auf einer Monatsrechnung und deshalb hier nicht dabei: ${schon.join(', ')}.`);
   }
   const monatsRaten = positionen.length;
   if (modus === 'nach') {
@@ -1252,7 +1286,8 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
       <div class="label">Positionen</div>
       ${positionen.length ? `<table class="inv-items"><thead><tr><th>Leistung</th><th class="r">Betrag</th></tr></thead><tbody>${positionen.map((p) => `<tr><td>${esc(p.beschreibung)}</td><td class="r">${money(Math.round((p.preis || 0) * (p.menge || 0)))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty small">Im Zeitraum gibt es nichts abzurechnen.</div>'}
       <div class="total">Gesamt: <b>${money(summe)}</b> <span class="muted small">(ohne Umsatzsteuer, Kleinunternehmer)</span></div>
-      <p class="muted small">Winterdienst wird weiterhin monatlich abgerechnet.</p>
+      ${o.winterAbrechnung === 'pauschal' && isMonthly(o) ? `<div class="card ok-note small">${icon('snow')} Winterdienst ist im Preis enthalten. Das steht auch auf der Rechnung.</div>`
+        : `<p class="muted small">${o.winterAbrechnung === 'einsatz' ? 'Winterdienst wird pro Einsatz extra abgerechnet.' : 'Beim Haus ist kein Winterdienst eingetragen.'}${isMonthly(o) ? ` Ist er im Preis enthalten? Dann <a href="#/objekt/${id}/bearbeiten">beim Haus ändern</a>.` : ''}</p>`}
       <button class="btn block" type="submit" id="jsave" ${gesperrt ? 'disabled' : ''}>Jahresrechnung erstellen</button>
     </form>
   `, { tab: '', back: true });
@@ -1286,6 +1321,7 @@ route('/objekt/:id/jahresrechnung', async ({ id }, q) => {
       monat: null,
       zeitraum: jahr,
       vorauszahlung: modus === 'voraus',
+      winterInklusive: isMonthly(o) && o.winterAbrechnung === 'pauschal',
       kundeId: o.kundeId,
       kunde: { name: k.name, ansprechpartner: k.ansprechpartner || '', strasse: k.strasse || '', plzOrt: k.plzOrt || '', privat: !!k.privat },
       objekte: [{ id: o.id, name: objLabel(o), adresse: objAddress(o) }],
