@@ -47,6 +47,15 @@ const pruefe = (name, ist, soll) => { if (JSON.stringify(ist) === JSON.stringify
   await p.waitForTimeout(300);
   pruefe('Zurück geht zur vorigen Seite', await hash(), '#/rechnungen');
 
+  // Schnell hintereinander tippen: Die langsamere Seite darf die zuletzt gewählte nicht überschreiben
+  let daneben = 0;
+  for (const ziel of ['/einstellungen', '/ausgabe/neu', '/leistungen', '/papierkorb', '/aufgaben']) {
+    await p.evaluate(async (z) => { location.hash = '#/'; await new Promise((r) => { setTimeout(r, 8); }); location.hash = `#${z}`; }, ziel);
+    await p.waitForTimeout(400);
+    if (await p.evaluate(() => document.body.dataset.seite === 'start' || document.querySelector('main .gruss'))) daneben++;
+  }
+  pruefe('Schneller Wechsel zeigt die letzte Seite', daneben, 0);
+
   // Gleiche Seite schon offen: Eingaben bleiben stehen
   await warm('neu-aufgabe');
   await p.fill('[name=titel]', 'halb getippt');

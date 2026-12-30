@@ -628,6 +628,7 @@ function render(title, html, { tab = '', back = true } = {}) {
   $$(ANIMATED, view).forEach((el, i) => el.style.setProperty('--i', Math.min(i, 12)));
   $$('[data-count]', view).forEach(countUp);
   belebe(view);
+  seiteGezeigt();
 }
 
 // Mehr Leben auf jeder Seite: Zahlen zählen hoch, Karten weiter unten erscheinen beim Scrollen,
@@ -694,7 +695,25 @@ function onView(type, fn) {
   viewListeners.push([type, fn]);
 }
 
+// Lädt noch eine Seite, wartet die nächste, bis diese gezeichnet ist. Sonst überschreibt die langsamere Seite die zuletzt gewählte.
+// Höchstens 3 Sekunden, damit nichts hängen bleibt. Bei mehreren Wechseln zählt nur der letzte.
+let seiteLaedt = null;
+let seiteGezeigt = () => {};
+let routerNr = 0;
 async function router() {
+  const nr = ++routerNr;
+  if (seiteLaedt) await Promise.race([seiteLaedt, new Promise((r) => { setTimeout(r, 3000); })]);
+  if (nr !== routerNr) return;
+  const laden = new Promise((r) => { seiteGezeigt = () => { r(); if (seiteLaedt === laden) seiteLaedt = null; }; });
+  seiteLaedt = laden;
+  const fertig = seiteGezeigt;
+  try {
+    await zeigeSeite(nr);
+  } finally {
+    fertig();
+  }
+}
+async function zeigeSeite(nr) {
   viewListeners.forEach(([type, fn]) => $('#view').removeEventListener(type, fn));
   viewListeners = [];
   objectUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -711,7 +730,7 @@ async function router() {
       console.error(e);
       render('Fehler', `<div class="card">Es ist ein Fehler aufgetreten: ${esc(e.message)}</div>`);
     }
-    window.scrollTo(0, 0);
+    if (nr === routerNr) window.scrollTo(0, 0);
     return;
   }
   go('#/', true);
