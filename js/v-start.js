@@ -128,6 +128,7 @@ route('/', async () => {
     fastLeer.length && ['🛒', `Fast leer: ${esc(fastLeer.map((m) => m.name).join(', '))}`, '#/material?tab=einkauf'],
     S.cloud?.fehler && ['💾', 'Sicherung hat nicht geklappt – bitte prüfen', '#/einstellungen'],
     backupDue && ['💾', 'Zeit für eine Datensicherung', '#/einstellungen'],
+    fragebogenOffen(t) && ['📝', `Fragebogen fürs Finanzamt${S.betriebsstart ? ` bis ${fmtDate(fragebogenFrist(S.betriebsstart))}` : ''} abschicken`, '#/fragebogen'],
     !settingsComplete() && ['⚠️', 'Firmendaten fehlen für korrekte Rechnungen', '#/einstellungen'],
   ].filter(Boolean);
   const hinweisZeile = ([ic, text, href]) => `<a class="hinweis" href="${href}"><span>${ic}</span><span class="grow">${text}</span><span class="muted">›</span></a>`;

@@ -468,7 +468,7 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 .elz { padding: 14px 0; border-top: 1px solid var(--border); }
 .elz-karte > .elz:first-child, .elz-karte > .label + .elz { border-top: 0; }
 .elz-kopf { display: flex; align-items: center; gap: 12px; }
-.elz-kopf .grow { min-width: 0; } .elz-kopf .grow b { display: block; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.elz-kopf .grow { flex: 1; min-width: 0; } .elz-kopf .grow b { display: block; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
 .elz-kopf small, .elz-posten small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
 .elz-nr { flex: none; width: 56px; height: 56px; display: grid; place-content: center; text-align: center; border-radius: 18px; background: color-mix(in srgb, var(--sonne) 30%, var(--card)); color: var(--text); }
 .elz-nr small { margin: 0; font-size: 11px; line-height: 1; } .elz-nr b { font-size: 21px; line-height: 1.15; font-weight: 800; }
@@ -488,3 +488,5 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 .elz-haken svg { width: 24px; height: 24px; color: #fff; stroke-width: 3; visibility: hidden; }
 .elz.fertig .elz-haken svg { visibility: visible; color: #fff; }
 .elz-kopf .elz-nr small { color: var(--text); }
+.fb-doc td, .fb-doc th { width: 50%; overflow-wrap: anywhere; } .fb-doc small { color: #4b5563; }
+div.elz-wert { background: none; box-shadow: inset 0 0 0 2px var(--border); }

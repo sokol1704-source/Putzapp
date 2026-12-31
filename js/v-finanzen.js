@@ -569,6 +569,7 @@ route('/buchhaltung', async (_, q) => {
     <div class="card menue">
       ${menueZeile(`#/jahresabschluss${q.jahr ? `?jahr=${jahr}` : ''}`, 'checkCircle', 'c-gruen', 'Jahresabschluss', 'Schritt für Schritt zur EÜR')}
       ${menueZeile(`#/elster?jahr=${vorjahr && !q.jahr ? vj : jahr}`, 'fileEdit', 'c-gold', 'ELSTER-Hilfe', 'Zeile für Zeile, was du einträgst')}
+      ${menueZeile('#/fragebogen', 'bank', 'c-blau', 'Fragebogen Finanzamt', fbErledigt() ? `Abgeschickt am ${fmtDate(S.fragebogen.gesendet)}` : 'Anmeldung beim Finanzamt ausfüllen', fbErledigt() || S.steuernummer ? '' : 'offen')}
       ${menueZeile(`#/finanzen?jahr=${jahr}`, 'book', 'c-indigo', 'Finanzen & Steuer', 'Gewinn, EÜR-Export, Belege')}
       ${menueZeile(`#/auswertung?jahr=${jahr}`, 'barChart', 'c-lila', 'Auswertung', 'Was bringt welches Haus?')}
       ${menueZeile('#/buchhaltung/tipps', 'bulb', 'c-orange', 'Tipps & Infos', 'Was du als Kleingewerbe beachten musst')}

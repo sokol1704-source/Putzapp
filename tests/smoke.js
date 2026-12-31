@@ -16,7 +16,7 @@ const ROUTES = [
   '/kunde/neu', '/kunden', '/leistungen', '/maengel', '/mangel/:id', '/mangel/:id/bearbeiten', '/mangel/neu', '/material',
   '/material/:id', '/material/neu', '/mehr', '/monatsabschluss', '/nachweise', '/objekt/:id', '/objekt/:id/aushang',
   '/objekt/:id/bearbeiten', '/objekt/:id/jahr', '/objekt/:id/nachweis', '/objekt/:id/plan', '/objekt/:id/vertrag', '/objekt/:id/zusatz', '/objekt/:id/jahresrechnung', '/jahresabschluss', '/leistungsverzeichnis',
-  '/objekt/neu', '/objekte', '/preise', '/preise/schreiben/:kid', '/rechnung/:id', '/rechnung/neu', '/jahresrechnung', '/elster', '/elster/liste', '/rechnungen',
+  '/objekt/neu', '/objekte', '/preise', '/preise/schreiben/:kid', '/rechnung/:id', '/rechnung/neu', '/jahresrechnung', '/elster', '/elster/liste', '/fragebogen', '/fragebogen/liste', '/rechnungen',
   '/suche', '/fotos', '/akquise', '/akquise/:id', '/akquise/neu', '/termin/:id', '/termin/neu', '/termine', '/tour', '/winter', '/winter/:id', '/winter/:id/bearbeiten',
   '/winter/neu', '/winter/protokoll/:id', '/papierkorb', '/schluessel', '/schluessel/neu', '/schluessel/:id', '/objekt/:id/schluesselprotokoll', '/rechnung/:id/mahnung', '/vertraege', '/objekt/:id/fristen', '/kunde/:id/monatsbericht',
   '/aufgaben', '/aufgabe/neu', '/aufgabe/:id',
@@ -40,6 +40,7 @@ async function seed(p) {
     for (const s of DB.stores) await DB.clear(s);
     const d = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
     await DB.put('settings', { id: 'main', firma: 'PURE TOTH', inhaber: 'Tobias Toth', strasse: 'X 1', plzOrt: '1 A', steuernummer: '1/2/3', iban: 'DE02120300000000202051', bank: 'Sparkasse', kalkV3: true, einfuehrung: true, einfuehrungVersion: 99, festeKosten: [{ id: 'fk', start: d(-40), ab: d(-40), rhythmus: 1, beschreibung: 'Handyvertrag', kategorie: 'Telefon & Internet', betrag: 1999, privat: 0, objektId: '', zahlung: 'Karte', fertig: [d(-40)] }] });
+    await loadSettings(); // sonst überschreibt ein noch laufendes Speichern beim ersten Start die Testdaten
     const k = await DB.put('customers', { name: 'Hausverwaltung Test', ansprechpartner: 'Frau Meier', strasse: 'A 1', plzOrt: '1 B', privat: false, notizen: '' });
     const o = await DB.put('objects', { kundeId: k.id, name: '', strasse: 'Musterweg 5', plzOrt: '12345 Musterstadt', etagen: 3, eingaenge: 1, aufzug: false, abrechnung: 'monat', monatspauschale: 25000, stundensatz: 2500, aufgaben: [{ text: 'Treppenaufgang', alleTage: 14 }], aktiv: true, winterAbrechnung: 'einsatz', winterPreis: 2500, fotoPflicht: 2, uhrzeit: '09:00', wochentag: 6, intervallTage: 14, vorOrtName: 'Hausmeister', zugang: 'Schlüsselbox 1234', neuerPreis: { ab: d(40), betrag: 27000, alt: 25000 } });
     const v = await DB.put('visits', { objektId: o.id, kundeId: k.id, datum: d(-7), von: '09:00', bis: '11:00', stunden: 2, aufgaben: [{ text: 'Treppenaufgang', erledigt: true }], extras: [], rechnungId: null, notiz: 'ok' });
