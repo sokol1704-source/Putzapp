@@ -375,9 +375,11 @@ const KU_GRENZE_LAUFEND = 10000000; // 100.000 € Einnahmen im laufenden Jahr
 // Rechnung eines Auftraggebers für einen Monat. Bei Abrechnung nach Stunden steht kein Monat darauf, dann zählen die Einsätze.
 const rechnungFuer = (data, kundeId, m) => data.invoices.find((i) => i.kundeId === kundeId && i.status !== 'storniert' && i.monat === m)
   || data.invoices.find((i) => i.kundeId === kundeId && i.status !== 'storniert' && !i.zeitraum && data.visits.some((v) => v.rechnungId === i.id && v.datum.startsWith(m)));
+// Ab wann wird das Haus betreut? Startdatum oder Vertrag, sonst der Start des Betriebs
+const hausBeginn = (o) => [o.startdatum, o.vertrag?.beginn].filter(Boolean).sort()[0] || S.betriebsstart || '';
 // Lief der Vertrag in diesem Monat schon und noch? Ohne Angaben gilt: ja.
 function betreutIm(o, m) {
-  const beginn = [o.startdatum, o.vertrag?.beginn].filter(Boolean).sort()[0] || S.betriebsstart;
+  const beginn = hausBeginn(o);
   const ende = o.kuendigung?.zum || (o.vertrag?.laufzeit === '0' && o.vertrag.ende) || '';
   return !(beginn && beginn > lastOfMonth(m)) && !(ende && ende < `${m}-01`);
 }
@@ -440,6 +442,17 @@ function rhythmLabel(o) {
   return every + day + (o.uhrzeit ? ` · ${o.uhrzeit} Uhr` : '');
 }
 
+// Kalenderwoche nach ISO: Die Woche gehört zu dem Jahr, in dem ihr Donnerstag liegt
+const wochenMontag = (d) => addDays(d, -((parseISO(d).getDay() + 6) % 7));
+function kalenderwoche(d) {
+  const donnerstag = addDays(wochenMontag(d), 3);
+  return 1 + Math.floor(daysBetween(`${donnerstag.slice(0, 4)}-01-01`, donnerstag) / 7);
+}
+
+// Einzelne verschobene Termine: o.verschoben merkt sich Tag laut Rhythmus -> neuer Tag. Der Rhythmus selbst bleibt.
+const neuerTag = (o, d) => o.verschoben?.[d] || d;
+const rhythmusTag = (o, d) => Object.keys(o.verschoben || {}).find((k) => o.verschoben[k] === d) || d;
+
 // Termine im Rhythmus, jeweils auf den Wunsch-Wochentag geschoben
 function planDates(o, from, count) {
   const dates = [];
@@ -455,10 +468,12 @@ function lastVisit(visits, objektId) {
   return visits.filter((v) => v.objektId === objektId).sort((a, b) => b.datum.localeCompare(a.datum))[0];
 }
 
-// Nächster Termin laut Rhythmus: letzter Einsatz + Intervall, frühestens heute
+// Nächster Termin laut Rhythmus: letzter Einsatz + Intervall, vor dem ersten Einsatz der Beginn. Frühestens heute
 function nextPlanStart(o, visits) {
   const last = lastVisit(visits, o.id);
-  const base = last ? addDays(last.datum, planStep(o)) : today();
+  const base = last ? addDays(rhythmusTag(o, last.datum), planStep(o)) : o.ersterTermin || hausBeginn(o) || today();
+  // Der Tag laut Rhythmus ist vorbei, der verschobene Termin kommt aber noch
+  if (base < today() && neuerTag(o, snapWeekday(base, o.wochentag)) >= today()) return base;
   return base < today() ? today() : base;
 }
 
@@ -466,7 +481,7 @@ function lastDone(o, visits) {
   const last = {};
   for (const v of visits) {
     if (v.objektId !== o.id) continue;
-    for (const t of v.aufgaben || []) if (t.erledigt && !(last[t.text] >= v.datum)) last[t.text] = v.datum;
+    for (const t of v.aufgaben || []) if (t.erledigt && !(last[t.text] >= rhythmusTag(o, v.datum))) last[t.text] = rhythmusTag(o, v.datum);
   }
   return last;
 }
@@ -499,6 +514,49 @@ function assignStarts(o, visits, oldTasks) {
   }
 }
 
+// Erste Reinigung festlegen: Plan, verteilte Aufgaben und schon eingetragene Plan-Termine ziehen mit. Eigene Termine bleiben.
+async function setzeErstenTermin(o, datum) {
+  const visits = await DB.by('visits', 'objektId', o.id);
+  if (visits.length) return '';
+  o.ersterTermin = snapWeekday(datum < today() ? today() : datum, o.wochentag);
+  o.verschoben = {};
+  o.aufgaben = (o.aufgaben || []).map(({ start, ...t }) => t);
+  assignStarts(o, visits, []);
+  await DB.put('objects', o);
+  const offen = (await DB.by('appointments', 'objektId', o.id)).filter((a) => !a.erledigt);
+  const plan = offen.filter((a) => a.ausPlan).sort((a, b) => a.datum.localeCompare(b.datum));
+  const eigene = offen.filter((a) => !a.ausPlan && isReinigung(a));
+  const tage = planDates(o, o.ersterTermin, plan.length + eigene.length)
+    .filter((d) => !eigene.some((a) => Math.abs(daysBetween(a.datum, d)) < 3) && !(o.kuendigung?.zum && d > o.kuendigung.zum)).slice(0, plan.length);
+  const neu = buildPlan(o, visits, tage);
+  for (const [i, a] of plan.entries()) {
+    if (neu[i]) await DB.put('appointments', { ...a, datum: neu[i].datum, aufgaben: neu[i].aufgaben.map((t) => t.text) });
+    else await DB.del('appointments', a.id);
+  }
+  scheduleNotifications(true);
+  return o.ersterTermin;
+}
+// Einen einzelnen Termin auf einen anderen Tag legen. von = Tag laut Rhythmus.
+async function verschiebeTermin(o, von, nach) {
+  const bisher = neuerTag(o, von);
+  const alt = addDays(today(), -90);
+  o.verschoben = Object.fromEntries(Object.entries({ ...o.verschoben, [von]: nach }).filter(([k, v]) => k !== v && k > alt));
+  await DB.put('objects', o);
+  const a = (await DB.by('appointments', 'objektId', o.id)).find((x) => !x.erledigt && isReinigung(x) && x.datum === bisher);
+  if (a) await DB.put('appointments', { ...a, datum: nach });
+  scheduleNotifications(true);
+}
+// Karte dazu, nur solange das Haus noch nie gereinigt wurde
+const ersterTerminKarte = (o, datum) => `<div class="card mt"><label class="erster-termin">Erste Reinigung<input type="date" id="ersterTermin" min="${today()}" value="${esc(datum)}"></label><p class="muted small">Alle weiteren Termine richten sich danach, auch im Plan und unter „Termine“.</p></div>`;
+function wireErsterTermin(o) {
+  $('#ersterTermin')?.addEventListener('change', async (e) => {
+    if (!e.target.value) return;
+    const d = await setzeErstenTermin(o, e.target.value);
+    if (d) toast(`✓ Erste Reinigung am ${fmtDateLong(d)}`);
+    router();
+  });
+}
+
 // Offene Termine + automatisch berechnete Fälligkeiten aus dem Rhythmus
 // Termin-Arten: Dauer in Minuten (0 = automatisch aus den letzten Einsätzen) und Standard-Fahrzeit
 const TERMIN_TYPEN = {
@@ -520,14 +578,15 @@ function planning({ objects, visits, appointments }) {
     if (o.aktiv === false || !(o.intervallTage > 0)) continue;
     if (items.some((i) => i.objektId === o.id)) continue;
     const last = lastVisit(visits, o.id);
-    if (!last && !o.startdatum) continue;
+    const start = o.ersterTermin || o.startdatum;
+    if (!last && !start) continue;
     // Ein übersprungener Termin (Abwesenheit) setzt den Zyklus neu auf dieses Datum
-    const basis = [last?.datum, ...(o.uebersprungen || [])].filter(Boolean).sort().pop();
-    let datum = basis ? snapWeekday(addDays(basis, o.intervallTage), o.wochentag) : snapWeekday(o.startdatum, o.wochentag);
+    const basis = [last && rhythmusTag(o, last.datum), ...(o.uebersprungen || [])].filter(Boolean).sort().pop();
+    let datum = basis ? snapWeekday(addDays(basis, o.intervallTage), o.wochentag) : snapWeekday(start, o.wochentag);
     if (o.kuendigung?.zum && datum > o.kuendigung.zum) continue; // nach Vertragsende nichts mehr planen
     // Vor dem Startdatum des Hauses wird nichts geplant
     if (o.startdatum && datum < o.startdatum) datum = snapWeekday(o.startdatum, o.wochentag);
-    items.push({ type: 'faellig', datum, uhrzeit: o.uhrzeit, objektId: o.id, aufgaben: dueTasks(o, visits, datum) });
+    items.push({ type: 'faellig', datum: neuerTag(o, datum), uhrzeit: o.uhrzeit, objektId: o.id, aufgaben: dueTasks(o, visits, datum) });
   }
   return items.sort((a, b) => (a.datum + (a.uhrzeit || '')).localeCompare(b.datum + (b.uhrzeit || '')));
 }

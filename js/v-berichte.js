@@ -98,23 +98,41 @@ route('/objekt/:id/nachweis', async ({ id }, q) => {
 });
 
 /* ---------- Aushang fürs Treppenhaus ---------- */
+const tagKurz = (d) => `${WEEKDAYS[parseISO(d).getDay()].slice(0, 2)}., ${fmtDay(d)}`;
+let schiebenOffen = false;
 route('/objekt/:id/aushang', async ({ id }) => {
   const [o, visits, appts] = await Promise.all([DB.get('objects', id), DB.all('visits'), DB.by('appointments', 'objektId', id)]);
   if (!o) return go('#/objekte', true);
-  const planned = appts.filter((a) => !a.erledigt && a.datum >= today()).map((a) => a.datum).sort();
-  const dates = planned.length >= 4 ? planned.slice(0, 8) : (o.intervallTage > 0 ? planDates(o, nextPlanStart(o, visits), 8).filter((d) => !(o.kuendigung?.zum && d > o.kuendigung.zum)) : planned);
+  // Vor der ersten Reinigung zählen nur Termine ab dem Beginn
+  const neu = !visits.some((v) => v.objektId === id);
+  const ab = neu ? nextPlanStart(o, visits) : today();
+  const planned = appts.filter((a) => !a.erledigt && isReinigung(a) && a.datum >= ab).map((a) => a.datum).sort();
+  const dates = planned.length >= 4 ? planned.slice(0, 8) : (o.intervallTage > 0 ? planDates(o, nextPlanStart(o, visits), 9).filter((d) => !(o.kuendigung?.zum && d > o.kuendigung.zum)).map((d) => neuerTag(o, d)).filter((d) => d >= today()).sort().slice(0, 8) : planned);
   const tl = taskList(o);
   const every = { 7: 'jede Woche', 14: 'alle zwei Wochen', 21: 'alle drei Wochen', 28: 'alle vier Wochen' }[o.intervallTage];
-  const day = o.wochentag !== '' && o.wochentag != null ? ` am ${WEEKDAYS[o.wochentag]}` : '';
+  // Der Aushang nennt die Kalenderwoche oder den genauen Tag. Die Tage im Satz sind frei wählbar (z. B. Freitag oder Samstag).
+  const woche = o.aushangArt !== 'tag';
+  const tage = woche ? (o.aushangTage || (o.wochentag !== '' && o.wochentag != null ? [Number(o.wochentag)] : [])) : [];
+  const tagNamen = tage.map((t) => WEEKDAYS[t]);
+  const day = woche ? (tagNamen.length ? ` am ${tagNamen.length > 1 ? `${tagNamen.slice(0, -1).join(', ')} oder ${tagNamen[tagNamen.length - 1]}` : tagNamen[0]}` : '')
+    : o.wochentag !== '' && o.wochentag != null ? ` am ${WEEKDAYS[o.wochentag]}` : '';
+  const wochen = [...new Map(dates.map((d) => [wochenMontag(d), d])).entries()];
 
+  const erster = neu && dates[0] > today() ? dates[0] : '';
   render('Aushang', `
+    <div class="seg" id="aushangArt"><button type="button" data-art="woche" class="${woche ? 'active' : ''}">Kalenderwoche</button><button type="button" data-art="tag" class="${woche ? '' : 'active'}">Genauer Tag</button></div>
+    ${woche && every ? `<div class="card mt"><b>An welchen Tagen kommst du?</b><div class="tage-wahl" id="aushangTage">${[1, 2, 3, 4, 5, 6, 0].map((t) => `<button type="button" data-tag="${t}" class="${tage.includes(t) ? 'active' : ''}" aria-pressed="${tage.includes(t)}" aria-label="${WEEKDAYS[t]}">${WEEKDAYS[t].slice(0, 2)}</button>`).join('')}</div></div>` : ''}
+    ${neu && o.intervallTage > 0 ? ersterTerminKarte(o, dates[0] || '') : ''}
+    ${dates.length ? `<details class="card mt schieben" ${schiebenOffen ? 'open' : ''}><summary>${icon('calendar')}<span class="grow">Termin verschieben</span></summary>
+      <p class="muted small">Du hast Urlaub? Tippe auf das Datum und wähle einen anderen Tag. Die übrigen Termine bleiben.</p>
+      ${dates.map((d) => { const roh = rhythmusTag(o, d); return `<div class="schieb-zeile"><span class="grow"><b>${WEEKDAYS[parseISO(d).getDay()]}</b>${roh !== d ? `<small>statt ${tagKurz(roh)}</small>` : ''}</span>${roh !== d ? `<button type="button" class="btn ghost" data-zurueck="${roh}" aria-label="Zurück auf ${tagKurz(roh)}">Zurück</button>` : ''}<input type="date" data-von="${roh}" min="${today()}" value="${d}" aria-label="Termin am ${tagKurz(d)} verschieben"></div>`; }).join('')}</details>` : ''}
     ${docButtons()}
     <div class="doc-wrap"><article class="invoice-doc aushang">
       ${docHeader()}
       <h1 class="aushang-title">Treppenhausreinigung</h1>
       <p class="aushang-sub">${esc(objAddress(o) || objLabel(o))}</p>
-      ${every ? `<p class="aushang-big">Dieses Haus wird <b>${every}${day}</b>${o.uhrzeit ? ` ab ca. <b>${esc(o.uhrzeit)} Uhr</b>` : ''} gereinigt.</p>` : ''}
-      ${dates.length ? `<h3 class="doc-h3">📅 Die nächsten Termine</h3><div class="aushang-dates">${dates.map((d) => `<span>${fmtDateLong(d)}</span>`).join('')}</div>` : ''}
+      ${every ? `<p class="aushang-big">${erster && woche ? `Ab <b>Kalenderwoche ${kalenderwoche(erster)}</b> wird dieses Haus` : erster ? `Ab <b>${parseISO(erster).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}</b> wird dieses Haus` : 'Dieses Haus wird'} <b>${every}${day}</b>${o.uhrzeit ? ` ab ca. <b>${esc(o.uhrzeit)} Uhr</b>` : ''} gereinigt.</p>` : ''}
+      ${dates.length && woche ? `<h3 class="doc-h3">📅 In diesen Wochen reinigen wir</h3><div class="aushang-dates">${wochen.map(([mo, d]) => { const alt = wochenMontag(rhythmusTag(o, d)); return `<span${alt !== mo ? ' class="neu"' : ''}>KW ${kalenderwoche(mo)}<small>${fmtDay(mo)} – ${fmtDate(addDays(mo, 6))}</small>${alt !== mo ? `<small>statt KW ${kalenderwoche(alt)}</small>` : ''}</span>`; }).join('')}</div>` : dates.length ? `<h3 class="doc-h3">📅 Die nächsten Termine</h3><div class="aushang-dates">${dates.map((d) => { const roh = rhythmusTag(o, d); return `<span${roh !== d ? ' class="neu"' : ''}>${fmtDateLong(d)}${roh !== d ? `<small>statt ${tagKurz(roh)}</small>` : ''}</span>`; }).join('')}</div>` : ''}
       <h3 class="doc-h3">✨ Unsere Leistungen</h3>
       <ul class="doc-list two-col">${tl.map((t) => `<li>${esc(t.text)}${t.alleTage > 0 ? ` <span class="doc-muted">(${freqLabel(t.alleTage)})</span>` : ''}</li>`).join('')}</ul>
       ${o.winterAbrechnung && o.winterAbrechnung !== 'keiner' ? '<p class="inv-note">❄️ <b>Winterdienst:</b> Bei Schnee und Glätte räumen und streuen wir die Zugänge und den Gehweg.</p>' : ''}
@@ -122,6 +140,34 @@ route('/objekt/:id/aushang', async ({ id }) => {
       <div class="aushang-contact">Fragen, Lob oder Hinweise?<br><b>${esc(S.firma)}</b> · ${esc(S.inhaber)}${S.telefon ? `<br>📞 ${esc(S.telefon)}` : ''}${S.email ? ` · ✉️ ${esc(S.email)}` : ''}</div>
     </article></div>
   `);
+  wireErsterTermin(o);
+  $('#aushangArt').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-art]');
+    if (!b) return;
+    o.aushangArt = b.dataset.art;
+    await DB.put('objects', o);
+    router();
+  });
+  $('#aushangTage')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-tag]');
+    if (!b) return;
+    const t = Number(b.dataset.tag);
+    o.aushangTage = (tage.includes(t) ? tage.filter((x) => x !== t) : [...tage, t]).sort((x, y) => ((x + 6) % 7) - ((y + 6) % 7));
+    await DB.put('objects', o);
+    router();
+  });
+  const box = $('.schieben');
+  box?.addEventListener('toggle', () => { schiebenOffen = box.open; });
+  const schiebe = async (von, nach) => {
+    if (nach < today()) { await hinweis('Bitte einen Tag ab heute wählen.'); return router(); }
+    if (dates.some((d) => d === nach && rhythmusTag(o, d) !== von)) { await hinweis('An diesem Tag ist schon ein Termin für dieses Haus.'); return router(); }
+    await verschiebeTermin(o, von, nach);
+    schiebenOffen = true;
+    toast(`✓ Termin am ${fmtDateLong(nach)}`);
+    router();
+  };
+  box?.addEventListener('change', (e) => { if (e.target.dataset.von && e.target.value) schiebe(e.target.dataset.von, e.target.value); });
+  box?.addEventListener('click', (e) => { const b = e.target.closest('[data-zurueck]'); if (b) schiebe(b.dataset.zurueck, b.dataset.zurueck); });
   wireDocButtons(`Aushang ${objLabel(o)}`, `Aushang Treppenhausreinigung ${objLabel(o)}`);
 });
 

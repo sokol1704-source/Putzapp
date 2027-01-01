@@ -177,6 +177,7 @@ async function objectForm(o, q) {
     }
     // Preis von Hand geändert? Dann gilt er ab heute als neu (für die jährliche Erinnerung)
     if (!isNew && o.monatspauschale && toCents(fd.get('monatspauschale')) !== o.monatspauschale) o.preisSeit = today();
+    const altStart = o.startdatum || '';
     Object.assign(o, {
       kundeId,
       name: fd.get('name').trim(),
@@ -201,6 +202,7 @@ async function objectForm(o, q) {
       notizen: fd.get('notizen').trim(),
       aktiv: fd.has('aktiv'),
     });
+    if ((o.startdatum || '') !== altStart) o.ersterTermin = '';
     assignStarts(o, isNew ? [] : await DB.by('visits', 'objektId', o.id), oldTasks);
     await DB.put('objects', o);
     toast('✓ Haus gespeichert');
@@ -347,7 +349,7 @@ route('/objekt/:id/plan', async ({ id }, q) => {
   const start = nextPlanStart(o, visits);
   const end = addDays(start, Math.round(monate * 30.4));
   const dates = planDates(o, start, 400).filter((d) => d <= end && !(o.kuendigung?.zum && d > o.kuendigung.zum));
-  const entries = buildPlan(o, visits, dates);
+  const entries = buildPlan(o, visits, dates).map((e) => ({ ...e, roh: e.datum, datum: neuerTag(o, e.datum) })).filter((e) => e.datum >= today()).sort((a, b) => a.datum.localeCompare(b.datum));
   const manual = appts.filter((a) => !a.erledigt && !a.ausPlan);
   const immer = taskList(o).filter((t) => !(t.alleTage > 0)).map((t) => t.text);
   const counts = {};
@@ -369,7 +371,8 @@ route('/objekt/:id/plan', async ({ id }, q) => {
         <div><small>Eingetragen</small><b>${schonDrin}</b></div>
       </div>
     </div>
-    <div class="seg">${[1, 3, 6, 12].map((m) => `<a href="#/objekt/${id}/plan?monate=${m}" class="${m === monate ? 'active' : ''}">${m} ${m === 1 ? 'Monat' : 'Monate'}</a>`).join('')}</div>
+    ${visits.some((v) => v.objektId === id) ? '' : ersterTerminKarte(o, dates[0] || '')}
+    <div class="seg mt">${[1, 3, 6, 12].map((m) => `<a href="#/objekt/${id}/plan?monate=${m}" class="${m === monate ? 'active' : ''}">${m} ${m === 1 ? 'Monat' : 'Monate'}</a>`).join('')}</div>
     <div class="card mt">
       ${immer.length ? `<div class="karten-kopf"><b>Jedes Mal</b></div><p class="plan-immer">${esc(immer.join(' · '))}</p>` : ''}
       ${sonder ? `<div class="karten-kopf ${immer.length ? 'mt' : ''}"><b>Extras im Zeitraum</b></div><div class="plan-extras">${Object.entries(counts).map(([t, n]) => `<span class="chip static">${esc(t)} <span>${n}×</span></span>`).join('')}</div>` : ''}
@@ -383,7 +386,7 @@ route('/objekt/:id/plan', async ({ id }, q) => {
         const eigen = eigene(e);
         return `<div class="plan-zeile ${eigen ? 'eigen' : ''}">${datumKachel(e.datum)}
           <span class="grow"><b>${per.length ? per.map((t) => esc(t.text)).join(', ') : 'Normale Reinigung'}</b>
-          <small>${eigen ? `Eigener Termin am ${fmtDate(eigen.datum)}, wird nicht doppelt eingetragen` : `${o.uhrzeit ? `${esc(o.uhrzeit)} Uhr · ` : ''}${daysBetween(today(), e.datum) === 0 ? 'heute' : daysBetween(today(), e.datum) === 1 ? 'morgen' : `in ${daysBetween(today(), e.datum)} Tagen`}`}</small></span>
+          <small>${eigen ? `Eigener Termin am ${fmtDate(eigen.datum)}, wird nicht doppelt eingetragen` : `${e.roh !== e.datum ? `Verschoben, statt ${tagKurz(e.roh)} · ` : ''}${o.uhrzeit ? `${esc(o.uhrzeit)} Uhr · ` : ''}${daysBetween(today(), e.datum) === 0 ? 'heute' : daysBetween(today(), e.datum) === 1 ? 'morgen' : `in ${daysBetween(today(), e.datum)} Tagen`}`}</small></span>
           ${per.length ? `<span class="plan-stern">${icon('spark')}</span>` : ''}</div>`;
       }).join('')}</div>`;
     }).join('')}
@@ -397,6 +400,7 @@ route('/objekt/:id/plan', async ({ id }, q) => {
   `);
   $('#planInfo').innerHTML = `<b>${neu} Termin${neu === 1 ? '' : 'e'}</b><small>${schonDrin ? `ersetzt ${schonDrin} aus dem alten Plan` : `bis ${fmtDate(end)}`}</small>`;
 
+  wireErsterTermin(o);
   $('#create').addEventListener('click', async () => {
     if (!await frage(`${neu} Termin${neu === 1 ? '' : 'e'} eintragen?`, { text: `${objLabel(o)}, bis ${fmtDate(end)}.${schonDrin ? ` ${schonDrin} Termin${schonDrin === 1 ? '' : 'e'} aus dem alten Plan ${schonDrin === 1 ? 'wird' : 'werden'} ersetzt.` : ''}`, ja: 'Eintragen' })) return;
     for (const a of appts) if (a.ausPlan && !a.erledigt) await DB.del('appointments', a.id);

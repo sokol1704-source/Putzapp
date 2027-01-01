@@ -97,7 +97,7 @@ async function appointmentForm(a, q) {
   if (!a) {
     const o = omap[q.objekt];
     const typ = q.typ || 'reinigung';
-    const datum = q.datum || (o ? snapWeekday(nextPlanStart(o, visits), o.wochentag) : addDays(today(), 1));
+    const datum = q.datum || (o ? neuerTag(o, snapWeekday(nextPlanStart(o, visits), o.wochentag)) : addDays(today(), 1));
     a = { objektId: q.objekt || '', typ, ort: '', dauer: 0, fahrzeit: 20, datum, uhrzeit: o?.uhrzeit || '', aufgaben: typ === 'reinigung' ? dueTasks(o, visits, datum) : [], notiz: '', erledigt: false };
   }
   a.typ ||= 'reinigung';
