@@ -67,6 +67,18 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   await p.fill('[name=betrag]', '25'); await p.fill('[name=datum]', '2026-12-30'); await p.fill('[name=beschreibung]', 'Flyer'); await p.click('#save'); await p.waitForTimeout(500);
   pruefe('Gespeichert', await p.evaluate(async () => (await DB.all('ausgaben')).filter((a) => a.beschreibung === 'Flyer').map((a) => [a.kategorie, a.betrag, a.datum])), [['Werbung', 2500, '2026-12-30']]);
   pruefe('Danach das Jahr des Belegs', [await p.evaluate(() => location.hash), (await text()).includes('Flyer')], ['#/ausgaben?jahr=2026', true]);
+  // Handyvertrag: überwiegend privat, als feste Kosten jeden Monat
+  await geh('#/ausgabe/neu?fest=1');
+  await p.selectOption('[name=kategorie]', 'Telefon & Internet'); await p.fill('[name=betrag]', '30'); await p.fill('[name=datum]', '2027-02-10'); await p.fill('[name=beschreibung]', 'Mobilfunk');
+  await p.selectOption('[name=privat]', '80');
+  pruefe('80 % privat: 6 € absetzbar', (await text('#ausgabeInfo')).includes('6,00 € absetzbar'));
+  await p.click('#save'); await p.waitForTimeout(500);
+  await p.evaluate(async () => { await festkostenBuchen(S.festeKosten.find((x) => x.beschreibung === 'Mobilfunk'), '2027-03-10'); });
+  pruefe('Auch die nächste Zahlung zählt nur zu 20 %', await p.evaluate(async () => (await DB.all('ausgaben')).filter((a) => a.beschreibung === 'Mobilfunk').map((a) => [a.privat, abzugJahr(a, '2027')])), [[80, 600], [80, 600]]);
+  pruefe('ELSTER Zeile 44', await p.evaluate(async () => elsterWerte(await financeData('2027'), '2027').zeilen[44].betrag), 1500 + 1200);
+  await geh('#/mehr'); pruefe('Seite „Mehr“ zählt den beruflichen Teil mit', (await text('.mehr-hero')).replace(/\s+/g, ' ').includes(`Ausgaben ${(await geld(4550 + 120000 + 5000 + 600)).replace(',00', '')}`));
+  await geh('#/ausgabe/b'); await p.selectOption('[name=privat]', '90'); await p.click('#save'); await p.waitForTimeout(400);
+  await geh('#/ausgabe/b'); pruefe('90 % bleibt beim Öffnen', await p.inputValue('[name=privat]'), '90');
   await geh('#/ausgabe/k');
   pruefe('Alte Kategorie bleibt beim Bearbeiten', await p.inputValue('[name=kategorie]'), 'Fahrzeug (Tanken, Werkstatt)');
   await geh('#/finanzen'); await bild('finanzen'); await p.evaluate(() => document.querySelector('.ek-zeile').scrollIntoView({ block: 'center' })); await bild('euer');
