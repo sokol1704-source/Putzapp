@@ -108,6 +108,20 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   await schiebe('2027-02-20', '2027-02-24'); pruefe('Andere Woche', (await wochen())[2], 'KW 8 22.02. – 28.02.2027 statt KW 7');
   if (BILDER) { await p.waitForTimeout(3500); await p.evaluate(() => { document.querySelector('.schieben').open = false; }); await p.screenshot({ path: `${BILDER}/kw.png` }); await p.locator('.invoice-doc').screenshot({ path: `${BILDER}/kw_blatt.png` }); }
   await p.click('[data-art="tag"]'); await p.waitForTimeout(400); pruefe('Umschalten auf genaue Tage', (await liste())[0], 'Sa., 23.01.2027');
+
+  // Einsatz wirklich erfassen: am Mittwoch nachgeholt, oder am Freitag statt Samstag geputzt
+  for (const [n, heute, verschoben, plan, naechster] of [
+    ['Mittwoch nachgeholt', '2027-02-24', { '2027-02-20': '2027-02-24' }, [], '2027-03-06'],
+    ['Nächster auch verschoben', '2027-02-24', { '2027-02-20': '2027-02-24', '2027-03-06': '2027-03-10' }, [], '2027-03-10'],
+    ['Freitag statt Samstag', '2027-01-22', {}, [], '2027-02-06'],
+    ['Freitag statt Samstag mit Plan', '2027-01-22', {}, ['2027-01-23', '2027-02-06'], '2027-02-06'],
+  ]) {
+    await uhr(`${heute}T15:00:00`); await start({ startdatum: '2027-01-18', verschoben });
+    await p.evaluate(async (plan) => { for (const d of plan) await DB.put('appointments', { kundeId: 'k', objektId: 'o', datum: d, uhrzeit: '', aufgaben: ['Fegen'], notiz: '', erledigt: false, ausPlan: true }); }, plan);
+    await geh('#/einsatz/neu?objekt=o'); await p.evaluate(() => document.querySelector('#f').requestSubmit()); await p.waitForTimeout(500);
+    await p.click('.frage [data-act="ok"]'); await p.waitForTimeout(700);
+    pruefe(n, await p.evaluate(async () => [(await DB.all('visits')).length, (await DB.all('appointments')).filter((a) => !a.erledigt).map((a) => a.datum).sort()]), [1, [naechster]]);
+  }
   console.log(falsch ? `${falsch} falsch, ${gut} richtig` : `alles ok, ${gut} Prüfungen richtig`);
   await b.close(); process.exitCode = falsch ? 1 : 0;
 })().catch((e) => { console.log('ABBRUCH', e.message); process.exit(1); });

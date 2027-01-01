@@ -441,10 +441,12 @@ async function visitForm(v, q) {
     }
     if (isNew && o.intervallTage > 0) {
       const openAppts = (await DB.by('appointments', 'objektId', o.id)).filter((a) => !a.erledigt);
-      const nextDate = snapWeekday(addDays(v.datum, o.intervallTage), o.wochentag);
-      const vorbei = o.kuendigung?.zum && nextDate > o.kuendigung.zum;
+      // Nach einem verschobenen Termin geht es im alten Rhythmus weiter
+      const roh = snapWeekday(addDays(rhythmusTag(o, v.datum), o.intervallTage), o.wochentag);
+      const nextDate = neuerTag(o, roh);
+      const vorbei = o.kuendigung?.zum && roh > o.kuendigung.zum;
       if (!openAppts.length && !vorbei && await frage(`Nächste Reinigung in ${objLabel(o)} am ${fmtDateLong(nextDate)} als Termin eintragen?`)) {
-        await DB.put('appointments', { kundeId: o.kundeId, objektId: o.id, datum: nextDate, uhrzeit: o.uhrzeit || v.von || '', aufgaben: dueTasks(o, await DB.all('visits'), nextDate), notiz: '', erledigt: false });
+        await DB.put('appointments', { kundeId: o.kundeId, objektId: o.id, datum: nextDate, uhrzeit: o.uhrzeit || v.von || '', aufgaben: dueTasks(o, await DB.all('visits'), roh), notiz: '', erledigt: false });
       }
     }
     if (isNew) await consumeMaterial('reinigung');
