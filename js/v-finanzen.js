@@ -8,11 +8,12 @@ const KATEGORIEN = ['Reinigungsmittel', 'Streumittel', 'Arbeitsmaterial & Gerät
 // Nur der berufliche Anteil zählt (z. B. Laptop zu 50 % privat genutzt)
 // Alt erfasste Fahrzeug-Kosten (Tanken, Werkstatt) zählen nicht – die km-Pauschale deckt sie ab
 const KFZ_KATEGORIE = 'Fahrzeug (Tanken, Werkstatt)';
+const FAHRTEN_NAME = 'Fahrten';
 // Symbol und Farbe je Ausgaben-Kategorie
 const KAT_STIL = {
   Reinigungsmittel: ['droplet', 'c-gruen'], Streumittel: ['snow', 'c-cyan'], 'Arbeitsmaterial & Geräte': ['package', 'c-orange'],
   Arbeitskleidung: ['user', 'c-lila'], 'Computer, Handy & Software': ['smartphone', 'c-indigo'], 'Büromaterial & Porto': ['mail', 'c-blau'],
-  'Telefon & Internet': ['phone', 'c-blau'], Versicherungen: ['shield', 'c-gold'], Werbung: ['star', 'c-rot'], [KAT_REPARATUR]: ['settings', 'c-orange'], [KAT_MIETE]: ['building', 'c-gruen'], [KAT_FORTBILDUNG]: ['book', 'c-lila'], [KAT_BERATUNG]: ['bank', 'c-indigo'], [KFZ_KATEGORIE]: ['truck', 'c-blau'],
+  'Telefon & Internet': ['phone', 'c-blau'], Versicherungen: ['shield', 'c-gold'], Werbung: ['star', 'c-rot'], [KAT_REPARATUR]: ['settings', 'c-orange'], [KAT_MIETE]: ['building', 'c-gruen'], [KAT_FORTBILDUNG]: ['book', 'c-lila'], [KAT_BERATUNG]: ['bank', 'c-indigo'], [KFZ_KATEGORIE]: ['truck', 'c-blau'], [FAHRTEN_NAME]: ['truck', 'c-blau'],
 };
 const katSymbol = (k) => (KAT_STIL[k] || ['tag'])[0];
 const katFarbe = (k) => (KAT_STIL[k] || [0, 'c-gold'])[1];
@@ -93,34 +94,92 @@ const lastYears = () => {
   return jahre.length ? jahre : [y];
 };
 
+// Dunkle Karte oben auf den Geld-Seiten: Titel, großer Betrag, ein Satz darunter
+const geldKopf = (titel, wert, unter, chip = '', art = '') => `<div class="card profit profit-hero geld-kopf mt"><div class="ph-kopf"><span>${titel}</span>${chip ? `<span class="ph-chip ${art}">${chip}</span>` : ''}</div><div class="profit-value">${wert}</div><p>${unter}</p></div>`;
+const tagMonat = (d) => parseISO(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+const nachKategorie = (liste) => {
+  const k = {};
+  liste.forEach((a) => { k[a.kategorie] = (k[a.kategorie] || 0) + betrieblich(a); });
+  return Object.entries(k).sort((x, y) => y[1] - x[1]);
+};
+// Balken je Kategorie, der längste ist die größte Ausgabe
+const katBalken = (kats, link = null, aktiv = '', groesste = 0) => {
+  const max = Math.max(1, groesste, ...kats.map((k) => k[1]));
+  return kats.map(([k, v]) => {
+    const innen = `<span class="liste-av ${katFarbe(k)}">${icon(katSymbol(k))}</span><span class="grow"><span class="kb-kopf"><b>${esc(k)}</b><b class="geld">${money(v)}</b></span><i class="kb"><i class="${katFarbe(k)}" style="width:${Math.max(3, Math.round((v / max) * 100))}%"></i></i></span>`;
+    return link ? `<a class="info-zeile kat-zeile ${aktiv && aktiv !== k ? 'blass' : ''}" href="${link(k)}">${innen}</a>` : `<div class="info-zeile kat-zeile">${innen}</div>`;
+  }).join('');
+};
+// Was in die Kategorie gehört, steht unter der Auswahl
+const nachHaeufigkeit = (liste) => {
+  const n = {};
+  liste.forEach((k) => { n[k] = (n[k] || 0) + 1; });
+  return Object.keys(n).sort((x, y) => n[y] - n[x]);
+};
+const KAT_HILFE = {
+  Reinigungsmittel: 'Putzmittel, Tücher, Müllsäcke', Streumittel: 'Streusalz, Splitt', 'Arbeitsmaterial & Geräte': 'Sauger, Wischer, Eimer, Leiter', Arbeitskleidung: 'Handschuhe, Arbeitsschuhe, Arbeitshose',
+  'Computer, Handy & Software': 'Geräte, Zubehör, Programme', 'Büromaterial & Porto': 'Papier, Druckerpatronen, Briefmarken', 'Telefon & Internet': 'Handyvertrag, Internet', Versicherungen: 'Auch Handwerkskammer, Gewerbeanmeldung und andere Gebühren',
+  Werbung: 'Flyer, Visitenkarten, Anzeigen', [KAT_REPARATUR]: 'Reparatur und Wartung von Geräten', [KAT_MIETE]: 'Lager oder Garage für die Arbeit', [KAT_FORTBILDUNG]: 'Kurse und Schulungen', [KAT_BERATUNG]: 'Steuerprogramm, Beratung', Sonstiges: 'Alles, was sonst nirgends passt',
+};
+
 /* ---------- Ausgaben ---------- */
 route('/ausgaben', async (_, q) => {
   const jahr = q.jahr || String(new Date().getFullYear());
   const list = (await DB.all('ausgaben')).filter((a) => yearOf(a.datum) === jahr).sort((a, b) => b.datum.localeCompare(a.datum));
-  const sum = list.reduce((s, a) => s + a.betrag, 0);
-  const months = [...new Set(list.map((a) => a.datum.slice(0, 7)))];
+  const alleKats = nachKategorie(list);
+  const kat = alleKats.some(([k]) => k === q.kat) ? q.kat : '';
+  const [oben, rest] = [alleKats.slice(0, 3), alleKats.slice(3)];
+  const katLink = (k) => `#/ausgaben?jahr=${jahr}${k === kat ? '' : `&kat=${encodeURIComponent(k)}`}`;
+  const gezeigt = kat ? list.filter((a) => a.kategorie === kat) : list;
+  const sum = list.reduce((s, a) => s + betrieblich(a), 0);
+  const privat = list.reduce((s, a) => s + a.betrag - betrieblich(a), 0);
+  const months = [...new Set(gezeigt.map((a) => a.datum.slice(0, 7)))];
   const omapA = Object.fromEntries((await DB.all('objects')).map((o) => [o.id, o]));
   const ohneBeleg = list.filter((a) => !a.fotoAnzahl).length;
-  const proKat = {};
-  list.forEach((a) => { proKat[a.kategorie] = (proKat[a.kategorie] || 0) + betrieblich(a); });
-  const topKat = Object.entries(proKat).sort((x, y) => y[1] - x[1])[0];
   render('Ausgaben', `
-    <a class="btn block" href="#/ausgabe/neu">📷 Beleg fotografieren & erfassen</a>
+    ${yearSeg('#/ausgaben', jahr, lastYears())}
+    ${geldKopf(`Ausgaben ${jahr}`, money(sum), `${list.length === 1 ? '1 Ausgabe' : `${list.length} Ausgaben`}${privat ? `, dazu ${money(privat)} privat` : ''}`, !list.length ? '' : ohneBeleg ? `${ohneBeleg} ohne Beleg` : 'Alle Belege da', ohneBeleg ? 'warnt' : '')}
+    <a class="btn block mt" href="#/ausgabe/neu">${icon('camera')} Beleg fotografieren & erfassen</a>
     ${festkostenHinweis()}
-    <div class="card haus-stats mt">
-      <div><small>Summe</small><b>${money(sum).replace(',00', '')}</b></div>
-      <div class="${ohneBeleg ? 'rot' : ''}"><small>Ohne Beleg</small><b>${ohneBeleg}</b></div>
-      <div><small>Meiste</small><b>${topKat ? esc(topKat[0].split(/[ ,&(]/)[0]) : '–'}</b></div>
-    </div>
-    <div class="mt">${yearSeg('#/ausgaben', jahr, lastYears())}</div>
+    ${alleKats.length > 1 ? `<h3 class="section">Wofür</h3><div class="card">${katBalken(oben, katLink, kat)}${rest.length ? `<details class="kat-rest" ${rest.some(([k]) => k === kat) ? 'open' : ''}><summary>${rest.length === 1 ? 'Eine weitere Kategorie' : `${rest.length} weitere Kategorien`}</summary>${katBalken(rest, katLink, kat, alleKats[0][1])}</details>` : ''}</div>` : ''}
+    ${kat ? `<a class="btn ghost block mt" href="#/ausgaben?jahr=${jahr}">${icon('x')} Wieder alle zeigen</a>` : ''}
     ${months.map((m) => {
-      const items = list.filter((a) => a.datum.startsWith(m));
-      return `<h3 class="section monat-kopf">${esc(monthLabel(m))}<span>${money(items.reduce((s, a) => s + a.betrag, 0))}</span></h3>${items.map((a) => `<a class="card link obj-card aus-card ${katFarbe(a.kategorie)}" href="#/ausgabe/${a.id}">
-        <span class="liste-av">${icon(katSymbol(a.kategorie))}</span><div class="grow">
-        <div class="row between"><b>${esc(a.beschreibung || a.kategorie)}</b><b class="betrag">${money(betrieblich(a))}</b></div>
-        <div class="muted small">${fmtDate(a.datum)} · ${esc(a.kategorie)}${a.privat ? ` · ${a.privat} % privat (von ${money(a.betrag)})` : ''}${a.afaJahre ? ` · auf ${a.afaJahre} Jahre verteilt` : ausgabeJahr(a) !== yearOf(a.datum) ? ` · zählt ${ausgabeJahr(a)}` : ''}${a.objektId && omapA[a.objektId] ? ` · 🏢 ${esc(objLabel(omapA[a.objektId]))}` : ''}${a.fotoAnzahl ? ' · 🧾 Beleg' : ' · <span class="danger-text">kein Beleg</span>'}</div></div></a>`).join('')}`;
+      const items = gezeigt.filter((a) => a.datum.startsWith(m));
+      return `<h3 class="section monat-kopf">${esc(monthLabel(m))}<span>${money(items.reduce((s, a) => s + betrieblich(a), 0))}</span></h3><div class="card geld-liste">${items.map((a) => {
+        const zusatz = [a.privat ? `${a.privat} % privat, bezahlt ${money(a.betrag)}` : '', a.afaJahre ? `auf ${a.afaJahre} Jahre verteilt` : ausgabeJahr(a) !== yearOf(a.datum) ? `zählt ${ausgabeJahr(a)}` : '', a.objektId && omapA[a.objektId] ? esc(objLabel(omapA[a.objektId])) : ''].filter(Boolean);
+        return `<a class="info-zeile menue-zeile" href="#/ausgabe/${a.id}/ansicht"><span class="liste-av ${katFarbe(a.kategorie)}">${icon(katSymbol(a.kategorie))}</span><span class="grow"><b class="zwei-zeilen">${esc(a.beschreibung || a.kategorie)}</b><small>${tagMonat(a.datum)}${a.beschreibung ? ` · ${esc(a.kategorie)}` : ''}</small>${zusatz.length ? `<small>${zusatz.join(' · ')}</small>` : ''}${a.fotoAnzahl ? '' : '<small class="danger-text">Beleg fehlt</small>'}</span><b class="geld">${money(betrieblich(a))}</b></a>`;
+      }).join('')}</div>`;
     }).join('') || '<div class="empty">Noch keine Ausgaben.<br><span class="small">Putzmittel, Streusalz, Werkzeug … mit Foto vom Kassenzettel erfassen.</span></div>'}
   `);
+});
+
+// Eine Ausgabe zum Anschauen: Beleg groß, darunter alle Angaben. Ändern erst über „Bearbeiten“.
+route('/ausgabe/:id/ansicht', async ({ id }) => {
+  const a = await DB.get('ausgaben', id);
+  if (!a) return go('#/ausgaben', true);
+  const fotos = await DB.by('photos', 'visitId', id);
+  const haus = a.objektId ? await DB.get('objects', a.objektId) : null;
+  const zeile = (ic, farbe, name, wert, unter = '') => `<div class="info-zeile"><span class="liste-av ${farbe}">${icon(ic)}</span><span class="grow"><small>${name}</small><b>${wert}</b>${unter ? `<small>${unter}</small>` : ''}</span></div>`;
+  const nr = a.kategorie === KFZ_KATEGORIE ? 0 : a.afaJahre ? EUER_KATEGORIE[AFA_NAME] : euerZeile(a);
+  const jahr = a.afaJahre ? yearOf(a.datum) : ausgabeJahr(a);
+  render('Ausgabe', `
+    <div class="card profit profit-hero geld-kopf">
+      <div class="ph-kopf"><span class="ph-kat">${icon(katSymbol(a.kategorie))}${esc(a.kategorie)}</span></div>
+      <div class="profit-value">${money(a.betrag)}</div>
+      <p>${esc(a.beschreibung || 'Ohne Beschreibung')}</p>
+    </div>
+    ${fotos.length ? `<div class="beleg-bilder mt">${fotos.map((f) => `<button type="button" data-gross><img src="${objUrl(f.blob)}" alt="Beleg, antippen zum Vergrößern"></button>`).join('')}</div>`
+    : `<a class="card hint mt" href="#/ausgabe/${a.id}">🧾 <b>Beleg fehlt.</b> Tippe hier und fotografiere ihn.</a>`}
+    <div class="card mt">
+      ${zeile('calendar', 'c-blau', 'Bezahlt am', fmtDate(a.datum), a.zahlung ? `mit ${esc(a.zahlung)}`.replace('mit Überweisung', 'per Überweisung').replace('mit Bar', 'in bar') : '')}
+      ${a.kategorie === KFZ_KATEGORIE ? zeile('check', 'c-gold', 'Absetzbar', 'Zählt nicht extra', 'Die Kilometer im Fahrtenbuch decken das ab') : zeile('check', 'c-gruen', `Absetzbar in der Steuer ${jahr}`, money(abzugJahr(a, jahr)), [a.privat ? `${a.privat} % sind privat` : '', a.afaJahre ? `auf ${a.afaJahre} Jahre verteilt` : ''].filter(Boolean).join(', '))}
+      ${nr ? zeile('fileEdit', 'c-indigo', 'In ELSTER', `Zeile ${nr}`, esc(EUER_ZEILEN[nr])) : ''}
+      ${haus ? zeile('building', 'c-orange', 'Für das Haus', esc(objLabel(haus))) : ''}
+      ${a.festId ? zeile('repeat', 'c-lila', 'Feste Kosten', 'Kommt regelmäßig wieder') : ''}
+    </div>
+    <a class="btn block mt" href="#/ausgabe/${a.id}">${icon('edit')} Bearbeiten</a>
+  `, { back: true });
+  $$('[data-gross]').forEach((b) => b.addEventListener('click', () => lightbox(b.querySelector('img').src)));
 });
 
 route('/ausgabe/neu', (_, q) => ausgabeForm(null, q));
@@ -142,7 +201,9 @@ async function ausgabeForm(a, q = {}) {
         <label>Betrag (€) *<input name="betrag" type="number" step="0.01" min="0" inputmode="decimal" required value="${centsInput(a.betrag)}"></label>
         <label>Datum<input type="date" name="datum" value="${esc(a.datum)}"></label>
       </div>
-      <label>Kategorie<select name="kategorie">${KATEGORIEN.map((k) => `<option ${k === a.kategorie ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <div class="kat-wahl"><span class="feld-name">Kategorie</span><div class="kat-kacheln" id="katKacheln" role="group" aria-label="Kategorie"></div>
+        <select name="kategorie" class="kat-select" tabindex="-1" aria-hidden="true">${[...new Set([...KATEGORIEN, a.kategorie])].map((k) => `<option ${k === a.kategorie ? 'selected' : ''}>${k}</option>`).join('')}</select>
+        <p class="muted small" id="katHilfe"></p></div>
       <label>Was / wo gekauft?<input name="beschreibung" value="${esc(a.beschreibung)}" placeholder="z. B. Bodenreiniger, Mikrofasertücher – Großhandel"></label>
       <label>Bezahlt mit<select name="zahlung">${['Karte', 'Bar', 'Überweisung', 'PayPal'].map((z) => `<option ${z === a.zahlung ? 'selected' : ''}>${z}</option>`).join('')}</select></label>
       ${a.festId ? (fest ? `<p class="muted small">Gehört zu den festen Kosten „${esc(fkName(fest))}“ (${FK_RHYTHMEN[fest.rhythmus]}).</p>` : '') : `<label>Kommt das wieder?<select name="rhythmus"><option value="">Nein, einmalig</option>${Object.entries(FK_RHYTHMEN).map(([n, t]) => `<option value="${n}" ${q.fest === n ? 'selected' : ''}>Ja, ${t}</option>`).join('')}</select></label>`}`)}
@@ -159,7 +220,7 @@ async function ausgabeForm(a, q = {}) {
       <label id="neujahrFeld" hidden>Für welches Jahr ist die Zahlung? <span class="muted small">(Regelmäßige Zahlungen um Neujahr zählen im Jahr, für das sie sind)</span><select name="steuerJahr"></select></label>
       ${verkauf ? `<a class="card ok-note small" href="#/einnahme/${verkauf.id}">Verkauft am ${fmtDate(verkauf.datum)} für ${money(verkauf.betrag)}. Seitdem wird nichts mehr abgeschrieben.</a>` : a.afaJahre ? `<a class="btn ghost block" href="#/einnahme/neu?geraet=${a.id}">Gerät verkauft?</a>` : ''}
       <div class="card ok-note small" id="steuerHint" hidden></div>
-      <p class="muted small">Tipp: Fährst du mit dem eigenen Auto, trage die Kilometer im Fahrtenbuch ein (0,30 €/km) – dann Tankquittungen nicht zusätzlich als Ausgabe erfassen.</p>
+      ${isNew ? '<p class="muted small">Tanken trägst du nicht hier ein, sondern die Kilometer im Fahrtenbuch.</p>' : ''}
       ${isNew ? '' : '<button class="btn danger ghost block" type="button" id="del">Löschen</button>'}`)}
       ${speicherLeiste('ausgabeInfo', '<button class="btn" type="submit" id="save">Speichern</button>')}
     </form>
@@ -169,6 +230,30 @@ async function ausgabeForm(a, q = {}) {
     const datei = e.target.files?.[0];
     if (datei && e.target.dataset.typ === 'beleg') belegLesen(datei, $('#f'));
   });
+  // Kategorie als Kacheln: zuerst die meistgenutzten, der Rest klappt auf
+  const genutzt = nachHaeufigkeit((await DB.all('ausgaben')).map((x) => x.kategorie));
+  let katAlle = false;
+  let katGezeigt = '';
+  const kacheln = () => {
+    const aktiv = $('#f').kategorie.value;
+    const stand = `${aktiv}|${katAlle}`;
+    if (stand === katGezeigt) return;
+    katGezeigt = stand;
+    const alle = [...new Set([...KATEGORIEN, aktiv])];
+    const reihe = [...new Set([...genutzt.filter((k) => KATEGORIEN.includes(k)), ...KATEGORIEN])].slice(0, 5);
+    const zeige = katAlle ? alle : reihe.includes(aktiv) ? reihe : [aktiv, ...reihe.slice(0, 4)];
+    $('#katKacheln').innerHTML = zeige.map((k) => `<button type="button" class="${k === aktiv ? 'active' : ''}" aria-pressed="${k === aktiv}" data-kat="${esc(k)}"><span class="liste-av ${katFarbe(k)}">${icon(katSymbol(k))}</span>${esc(k.replace(/ \(.*/, ''))}</button>`).join('')
+      + (katAlle ? '' : `<button type="button" data-mehr><span class="liste-av">${icon('grid')}</span>Alle zeigen</button>`);
+    $('#katHilfe').textContent = KAT_HILFE[aktiv] || '';
+  };
+  $('#katKacheln').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('mehr' in b.dataset) { katAlle = true; return kacheln(); }
+    katAlle = false;
+    $('#f').kategorie.value = b.dataset.kat;
+    $('#f').kategorie.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   let afaGewaehlt = !!(a.afaJahre || a.afaSofort);
   if (afaGewaehlt) $('#f').afa.value = a.afaJahre ? 'jahre' : 'sofort';
   // Handy oder Computer: aus der Bezeichnung vorgeschlagen, bis selbst gewählt wurde
@@ -177,6 +262,7 @@ async function ausgabeForm(a, q = {}) {
   $('#f').geraetArt.value = a.geraetArt || '';
   const hint = () => {
     const f = $('#f');
+    kacheln();
     if (!artGewaehlt) f.geraetArt.value = artRaten(f.beschreibung.value);
     const digital = !a.festId && !f.rhythmus?.value && f.kategorie.value === KAT_DIGITAL && toCents(f.betrag.value) > GWG_NETTO;
     const art = digital ? f.geraetArt.value : '';
@@ -251,7 +337,8 @@ async function ausgabeForm(a, q = {}) {
       return go('#/festkosten', true);
     }
     toast('✓ Ausgabe gespeichert');
-    go('#/ausgaben', true);
+    // Gehört der Beleg in ein anderes Jahr, gleich dort zeigen
+    go(yearOf(a.datum) === yearOf(today()) || !lastYears().includes(Number(yearOf(a.datum))) ? '#/ausgaben' : `#/ausgaben?jahr=${yearOf(a.datum)}`, true);
   });
   $('#del')?.addEventListener('click', async () => {
     if (!await frage('Ausgabe inkl. Beleg löschen?')) return;
@@ -270,17 +357,13 @@ route('/fahrten', async (_, q) => {
   const letzte = all.slice().sort((a, b) => b.datum.localeCompare(a.datum))[0];
   const wiederholen = letzte ? `#/fahrt/neu?km=${encodeURIComponent(String(letzte.km || ''))}&objekte=${(letzte.objektIds || []).join(',')}&zweck=${encodeURIComponent(letzte.zweck || '')}&ziel=${encodeURIComponent(letzte.ziel || '')}` : '';
   render('Fahrtenbuch', `
-    <div class="quick">
+    ${yearSeg('#/fahrten', jahr, lastYears())}
+    ${geldKopf(`Gefahren ${jahr}`, `${fmtNum(Math.round(km))} km`, `${list.length === 1 ? '1 Fahrt' : `${list.length} Fahrten`}, ${money(Math.round(km * KM_SATZ))} absetzbar`)}
+    <div class="quick mt">
       <a class="btn" href="#/fahrt/neu">+ Fahrt eintragen</a>
       ${letzte ? `<a class="btn ghost" href="${wiederholen}">↻ Letzte wiederholen</a>` : ''}
     </div>
-    <div class="card haus-stats mt">
-      <div><small>Kilometer</small><b>${fmtNum(Math.round(km))}</b></div>
-      <div><small>Absetzbar</small><b>${money(Math.round(km * KM_SATZ)).replace(',00', '')}</b></div>
-      <div><small>Fahrten</small><b>${list.length}</b></div>
-    </div>
-    <div class="mt">${yearSeg('#/fahrten', jahr, lastYears())}</div>
-    ${list.some((f) => fahrtMaengel(f).length) ? `<div class="card hint mt">⚠️ <b>${list.filter((f) => fahrtMaengel(f).length).length} von ${list.length} Fahrten sind unvollständig.</b> Das Finanzamt verlangt Datum, km-Stand, Strecke, Zweck und Ziel.</div>` : (list.length ? `<div class="card ok-note mt">✓ Alle ${list.length} Fahrten in ${jahr} sind vollständig.</div>` : '')}
+    ${list.some((f) => fahrtMaengel(f).length) ? `<div class="card hint mt">⚠️ <b>${(() => { const n = list.filter((f) => fahrtMaengel(f).length).length; return n === 1 ? 'Eine Fahrt ist' : `${n} Fahrten sind`; })()} unvollständig.</b> Das Finanzamt verlangt Datum, km-Stand, Strecke, Zweck und Ziel.</div>` : (list.length ? `<div class="card ok-note mt">✓ Alle ${list.length} Fahrten in ${jahr} sind vollständig.</div>` : '')}
     <div class="mt">${list.map((f) => `<a class="card link mit-datum" href="#/fahrt/${f.id}">${datumKachel(f.datum, fahrtMaengel(f).length ? 'rot' : 'blau')}<div class="grow">
       <div class="row between"><b>${esc(f.zweck || 'Fahrt')}</b><b class="betrag">${fmtNum(f.km)} km</b></div>
       <div class="muted small">${money(Math.round(num(f.km) * KM_SATZ))}${f.objektIds?.length ? ` · 🏢 ${esc(f.objektIds.map((id) => objLabel(omap[id])).join(', '))}` : f.ziel ? ` · ${esc(f.ziel)}` : ''}</div>${fahrtMaengel(f).length ? `<div class="danger-text small">⚠️ ${esc(fahrtMaengel(f).join(' · '))}</div>` : ''}</div></a>`).join('') || '<div class="empty">Noch keine Fahrten.<br><span class="small">Tipp: In der Tagestour mit einem Tipp eintragen.</span></div>'}</div>
@@ -391,23 +474,22 @@ route('/finanzen', async (_, q) => {
   const kats = Object.entries(d.byKat).sort((a, b) => b[1] - a[1]);
   render('Finanzen', `
     ${yearSeg('#/finanzen', jahr, lastYears())}
-    <div class="card profit mt">
-      <div class="muted small">Gewinn ${jahr} (vorläufig)</div>
+    <div class="card profit profit-hero mt">
+      <div class="ph-kopf"><span>Gewinn ${jahr}</span><span class="ph-chip">${S.jahresabschluss?.[jahr] ? 'abgeschlossen' : 'vorläufig'}</span></div>
       <div class="profit-value ${d.gewinn < 0 ? 'neg' : ''}" ${d.gewinn > 0 ? `data-count="${d.gewinn}" data-money` : ''}>${money(d.gewinn)}</div>
-      <div class="row between small"><span>Einnahmen (bezahlt)</span><b>${money(d.sumE)}</b></div>
-      ${d.andere.length ? `<div class="row between small muted"><span>davon andere Einnahmen</span><span>${money(d.andere.reduce((s, z) => s + z.betrag, 0))}</span></div>` : ''}
-      <div class="row between small"><span>Ausgaben inkl. Fahrten</span><b>− ${money(d.sumA)}</b></div>
-      ${d.offen ? `<div class="row between small muted"><span>Noch offen (nicht im Gewinn)</span><span>${money(d.offen)}</span></div>` : ''}
+      <div class="geld-rechnung">
+        <div><span>Einnahmen (bezahlt)</span><b>${money(d.sumE)}</b></div>
+        ${d.andere.length ? `<div class="leise"><span>davon andere Einnahmen</span><span>${money(d.andere.reduce((s, z) => s + z.betrag, 0))}</span></div>` : ''}
+        <div><span>Ausgaben mit Fahrten</span><b>− ${money(d.sumA)}</b></div>
+        ${d.offen ? `<div class="leise"><span>Noch offen, nicht im Gewinn</span><span>${money(d.offen)}</span></div>` : ''}
+      </div>
+      ${d.ruecklage ? `<div class="ph-ruecklage">${icon('bank')}<span class="grow">Für die Steuer zurücklegen (${S.steuerRuecklage ?? 25} %)</span><b>${money(d.ruecklage)}</b></div>` : ''}
     </div>
-    <div class="card mt">
-      <div class="row between"><b>🏦 Steuer-Rücklage</b><b>${money(d.ruecklage)}</b></div>
-      <div class="muted small">${S.steuerRuecklage ?? 25} % vom Gewinn ${jahr} – das ist ein Richtwert, keine Steuerberechnung. Pro Monat ca. ${money(Math.round(d.ruecklage / 12))} zur Seite legen. Den Satz änderst du in den Einstellungen.</div>
-    </div>
+    ${d.ruecklage ? `<p class="muted small">Die Rücklage ist ein Richtwert, etwa ${money(Math.round(d.ruecklage / 12))} im Monat. Den Satz änderst du in den Einstellungen.</p>` : ''}
     <h3 class="section">Ausgaben nach Kategorie</h3>
     <div class="card">
-      ${kats.map(([k, v]) => `<div class="row between small"><span>${esc(k)}</span><b>${money(v)}</b></div>`).join('')}
-      <div class="row between small"><span>Fahrten (${fmtNum(d.km)} km × 0,30 €)</span><b>${money(d.fahrtkosten)}</b></div>
-      ${!kats.length && !d.km ? '<div class="muted small">Noch keine Ausgaben erfasst.</div>' : ''}
+      ${kats.length || d.km ? katBalken([...kats, ...(d.fahrtkosten ? [[FAHRTEN_NAME, d.fahrtkosten]] : [])].sort((x, y) => y[1] - x[1])) : '<div class="muted small">Noch keine Ausgaben erfasst.</div>'}
+      ${d.km ? `<p class="muted small">Fahrten: ${fmtNum(d.km)} km × 0,30 €</p>` : ''}
     </div>
     <div class="quick">
       <a class="btn ghost" href="#/ausgabe/neu">🧾 Ausgabe</a>

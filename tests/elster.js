@@ -83,7 +83,7 @@ const pruefe = (name, ist, soll = true) => { const ok = JSON.stringify(ist) === 
   await geh('#/elster?jahr=2027'); t = await text();
   pruefe('2027: vorläufig, Nummern mit Hinweis', [t.includes('2027 läuft noch'), t.includes('nach dem Namen der Zeile')], [true, true]);
   await geh('#/jahresabschluss?jahr=2026'); t = await text();
-  pruefe('Jahresabschluss zeigt Zeilen', [t.includes('Zeile 12 ·'), t.includes('Schritt für Schritt in ELSTER')], [true, true]);
+  pruefe('Jahresabschluss zeigt Zeilen', [t.replace(/\s+/g, ' ').includes('Zeile 12 Betriebseinnahmen'), t.includes('Schritt für Schritt in ELSTER')], [true, true]);
   // Leeres Jahr und fehlende Steuernummer
   await p.evaluate(async () => { for (const s of ['invoices', 'ausgaben', 'einnahmen', 'fahrten']) await DB.clear(s); S.steuernummer = ''; await saveSettings(); });
   await geh('#/elster?jahr=2026'); t = await text();

@@ -71,7 +71,7 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   pruefe('2031: Rest', (await fin('2031'))[0], 22000);
   await geh('#/finanzen?jahr=2027');
   let t = await text();
-  for (const s of ['Geräteliste', 'Scheuersaugmaschine', 'Rest Ende 2027: 940,00', 'Zeile 34 · AfA auf bewegliche Wirtschaftsgüter']) pruefe(`Finanzen 2027: ${s}`, t.includes(s));
+  for (const s of ['Geräteliste', 'Scheuersaugmaschine', 'Rest Ende 2027: 940,00', 'Zeile 34 AfA auf bewegliche Wirtschaftsgüter']) pruefe(`Finanzen 2027: ${s}`, t.replace(/\s+/g, ' ').includes(s));
   const csv = await p.evaluate(async () => { let inhalt; window.saveFile = async (x) => { inhalt = await x.text(); }; document.querySelector('#csv').click(); await new Promise((r) => { setTimeout(r, 200); }); return inhalt; });
   pruefe('Excel-Datei: Abschreibung und Geräteliste', [csv.includes('"-240,00"'), csv.includes('Geräteliste (Anlage AVEÜR)'), csv.includes('"940,00"')], [true, true, true]);
   pruefe('Auswertung rechnet gleich', await p.evaluate(async () => [(await analyticsData('2026')).kosten, (await analyticsData('2027')).kosten]), [2000, 24000]);

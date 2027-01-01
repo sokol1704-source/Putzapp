@@ -69,7 +69,7 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   pruefe('Voll abgeschrieben verkauft: Rest 0', await p.evaluate(() => restBeimVerkauf({ datum: '2020-01-10', betrag: 99999, afaJahre: 3, kategorie: 'Sonstiges', verkauft: '2027-01-05' })), 0);
   await geh('#/finanzen?jahr=2027');
   let t = await text();
-  for (const s of ['davon andere Einnahmen', 'Zeile 19 · Veräußerung oder Entnahme von Anlagevermögen', 'Restbuchwerte der ausgeschiedenen Anlagegüter', 'verkauft am 05.01.2027, Restwert 500,00 € abgezogen']) pruefe(`Finanzen: ${s}`, t.includes(s));
+  for (const s of ['davon andere Einnahmen', 'Zeile 19 Veräußerung oder Entnahme von Anlagevermögen', 'Restbuchwerte der ausgeschiedenen Anlagegüter', 'verkauft am 05.01.2027, Restwert 500,00 € abgezogen']) pruefe(`Finanzen: ${s}`, t.replace(/\s+/g, ' ').includes(s));
   const csv = await p.evaluate(async () => { let x; window.saveFile = async (d) => { x = await d.text(); }; document.querySelector('#csv').click(); await new Promise((r) => { setTimeout(r, 200); }); return x; });
   pruefe('Excel-Datei', [csv.includes('"Verkauf von Anlagevermögen"'), csv.includes('"-500,00"'), csv.includes('"05.01.2027";"500,00"')], [true, true, true]);
   pruefe('Auswertung: gleiches Ergebnis, Stundenlohn ohne Verkauf', await p.evaluate(async () => { const a = await analyticsData('2027'); return [a.umsatz, a.andere, a.kosten, a.kuUmsatz]; }), [0, 60000, 52000, 0]);
@@ -94,7 +94,7 @@ const pruefe = (name, ist, soll = true) => { if (JSON.stringify(ist) === JSON.st
   pruefe('Nur Sonstiges zählt zur Kleinunternehmergrenze', [f.e, f.ku], [68000, 5000]);
   await geh('#/einnahmen?jahr=2027');
   t = await text();
-  pruefe('Liste', [t.includes('Rückgabe <b>'), t.includes('Zusammen 680,00 €')], [true, true]);
+  pruefe('Liste', [t.includes('Rückgabe <b>'), (await p.innerText('.geld-kopf .profit-value')).replace(/\u00a0/g, ' ') === '680,00 €'], [true, true]);
   await p.evaluate(async () => { for (const s of ['einnahmen', 'ausgaben', 'papierkorb']) await DB.clear(s); });
 
   // Neujahr: Fälle wie bei Haufe (Fälligkeit muss auch im Zeitraum liegen)

@@ -104,12 +104,15 @@ function abgabeTag(jahr) {
   return isoDate(d);
 }
 // Übersicht für Finanzen und Jahresabschluss
-const elsterKurz = (w) => `
-      ${Object.entries(w.zeilen).filter(([z]) => z < 24).map(([z, x]) => `<div class="row between small"><span>Zeile ${z} · ${esc(EUER_ZEILEN[z])}</span><span>${money(x.betrag)}</span></div>`).join('')}
-      <div class="row between small"><b>Summe Betriebseinnahmen</b><b>${money(w.einnahmen)}</b></div>
-      ${Object.entries(w.zeilen).filter(([z]) => z >= 24).map(([z, x]) => `<div class="row between small"><span>Zeile ${z} · ${esc(EUER_ZEILEN[z])}</span><span>${money(x.betrag)}</span></div>`).join('') || '<div class="muted small">Noch keine Ausgaben in diesem Jahr.</div>'}
-      <div class="row between small"><b>Summe Betriebsausgaben</b><b>${money(w.ausgaben)}</b></div>
-      <div class="row between"><b>Gewinn</b><b>${money(w.gewinn)}</b></div>`;
+const elsterKurz = (w) => {
+  const zeilen = (wahl) => Object.entries(w.zeilen).filter(([z]) => wahl(Number(z))).map(([z, x]) => `<div class="ek-zeile"><span class="ek-nr"><small>Zeile</small> ${z}</span> <span class="grow">${esc(EUER_ZEILEN[z])}</span> <b>${money(x.betrag)}</b></div>`).join('');
+  return `
+      ${zeilen((z) => z < 24)}
+      <div class="ek-zeile summe"><span class="grow">Summe Betriebseinnahmen</span><b>${money(w.einnahmen)}</b></div>
+      ${zeilen((z) => z >= 24) || '<div class="muted small">Noch keine Ausgaben in diesem Jahr.</div>'}
+      <div class="ek-zeile summe"><span class="grow">Summe Betriebsausgaben</span><b>${money(w.ausgaben)}</b></div>
+      <div class="ek-zeile summe gewinn"><span class="grow">Gewinn</span><b>${money(w.gewinn)}</b></div>`;
+};
 const formularHinweis = (jahr) => (Number(jahr) === EUER_JAHR ? `Zeilennummern aus dem amtlichen Formular ${EUER_JAHR}.`
   : `Die Zeilennummern sind aus dem Formular ${EUER_JAHR}. Für ${jahr} können sie um ein, zwei Zeilen verschoben sein. Richte dich dann nach dem Namen der Zeile.`);
 const zahlElster = (cents) => (cents / 100).toFixed(2).replace('.', ',');

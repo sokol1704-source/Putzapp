@@ -490,3 +490,46 @@ form .inv-items tbody tr:nth-child(even) td { background: var(--feld); }
 .elz-kopf .elz-nr small { color: var(--text); }
 .fb-doc td, .fb-doc th { width: 50%; overflow-wrap: anywhere; } .fb-doc small { color: #4b5563; }
 div.elz-wert { background: none; box-shadow: inset 0 0 0 2px var(--border); }
+
+/* Buchhaltung 4.6: dunkle Kopfkarte, ruhige Listen, Balken je Kategorie, Kacheln statt langer Auswahlliste */
+.geld-kopf p { margin: 0; color: var(--auf-tief); font-size: 16px; overflow-wrap: anywhere; }
+.geld-kopf .profit-value { margin-bottom: 8px; }
+.ph-chip.warnt { background: var(--sonne); color: #2b2205; }
+.ph-kat { display: inline-flex; align-items: center; gap: 10px; }
+.ph-kat .ic { width: 22px; height: 22px; color: var(--sonne); }
+.geld-rechnung { display: grid; gap: 8px; margin-top: 14px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .14); font-size: 16px; }
+.geld-rechnung > div { display: flex; justify-content: space-between; gap: 12px; }
+.geld-rechnung b, .geld, .ek-zeile b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.geld-rechnung .leise { color: var(--auf-tief); font-size: 14.5px; }
+.geld-liste { padding-top: 8px; padding-bottom: 8px; }
+.geld-liste .info-zeile { align-items: flex-start; }
+.geld-liste .geld { padding-top: 2px; }
+.zwei-zeilen { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.kat-zeile { transition: opacity .2s; }
+.kat-zeile.blass { opacity: .4; }
+.kb-kopf { display: flex; justify-content: space-between; gap: 12px; }
+.kat-zeile .kb-kopf b { font-size: 16px; }
+.kb { display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--feld); overflow: hidden; }
+.kb i { display: block; height: 100%; border-radius: 4px; background: var(--c, var(--brand)); }
+.beleg-bilder { display: grid; gap: 12px; }
+.beleg-bilder button { padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: var(--card); }
+.beleg-bilder img { display: block; width: 100%; height: 260px; object-fit: cover; object-position: top; }
+.kat-wahl { position: relative; margin: 14px 0; }
+.feld-name { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.kat-kacheln { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kat-kacheln button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 104px; padding: 12px 2px; border: 2px solid transparent; border-radius: 20px; background: var(--feld); color: var(--text); font: inherit; font-size: 12.5px; letter-spacing: -.02em; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+.kat-kacheln button.active { border-color: var(--brand); background: var(--brand-soft); }
+.kat-kacheln .liste-av { width: 42px; height: 42px; border-radius: 14px; }
+.kat-select { position: absolute !important; bottom: 0; left: 0; width: 2px !important; height: 2px !important; min-height: 0 !important; padding: 0 !important; margin: 0; border: 0; opacity: 0; pointer-events: none; }
+#katHilfe { margin: 10px 2px 0; }
+.ek-zeile { display: flex; align-items: center; gap: 12px; padding: 11px 0; font-size: 15px; line-height: 1.35; }
+.ek-zeile + .ek-zeile { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.ek-zeile .grow { min-width: 0; }
+.ek-nr small { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.ek-nr { flex: none; min-width: 46px; padding: 6px 0; border-radius: 11px; background: var(--feld); font-weight: 700; text-align: center; }
+.ek-zeile.summe { font-weight: 700; }
+.ek-zeile.gewinn { font-size: 18px; }
+.ek-zeile .grow { flex: 1; }
+.info-zeile small.danger-text { font-weight: 700; color: color-mix(in srgb, var(--c-rot) 78%, var(--text)); }
+.kat-rest { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.kat-rest > summary { display: flex; align-items: center; min-height: 52px; font-size: 15px; font-weight: 700; color: var(--brand); cursor: pointer; }

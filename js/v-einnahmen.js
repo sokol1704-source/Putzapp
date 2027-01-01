@@ -21,11 +21,10 @@ route('/einnahmen', async (_, q) => {
   const jahr = q.jahr || String(new Date().getFullYear());
   const liste = (await DB.all('einnahmen')).filter((e) => yearOf(e.datum) === jahr).sort((a, b) => b.datum.localeCompare(a.datum));
   render('Andere Einnahmen', `
-    <p class="muted small">Geld, das nicht über eine Rechnung kommt. Bezahlte Rechnungen zählt die App von selbst.</p>
-    <a class="btn block" href="#/einnahme/neu">${icon('plus')} Einnahme eintragen</a>
-    <div class="mt">${yearSeg('#/einnahmen', jahr, lastYears())}</div>
-    ${liste.length ? `<div class="card mt">${liste.map((e) => `<a class="info-zeile menue-zeile" href="#/einnahme/${e.id}"><span class="liste-av ${einnahmeArt(e).farbe}">${icon(einnahmeArt(e).symbol)}</span><span class="grow"><b>${esc(e.beschreibung || einnahmeArt(e).name)}</b><small>${fmtDate(e.datum)}, ${einnahmeArt(e).name}</small></span><b>${money(e.betrag)}</b></a>`).join('')}</div>
-    <p class="muted small center">Zusammen ${money(liste.reduce((s, e) => s + e.betrag, 0))}</p>`
+    ${yearSeg('#/einnahmen', jahr, lastYears())}
+    ${geldKopf(`Andere Einnahmen ${jahr}`, money(liste.reduce((s, e) => s + e.betrag, 0)), 'Geld, das nicht über eine Rechnung kommt. Bezahlte Rechnungen zählt die App von selbst.')}
+    <a class="btn block mt" href="#/einnahme/neu">${icon('plus')} Einnahme eintragen</a>
+    ${liste.length ? `<div class="card geld-liste mt">${liste.map((e) => `<a class="info-zeile menue-zeile" href="#/einnahme/${e.id}"><span class="liste-av ${einnahmeArt(e).farbe}">${icon(einnahmeArt(e).symbol)}</span><span class="grow"><b class="zwei-zeilen">${esc(e.beschreibung || einnahmeArt(e).name)}</b><small>${tagMonat(e.datum)} · ${einnahmeArt(e).name}</small></span><b class="geld">${money(e.betrag)}</b></a>`).join('')}</div>`
     : `<div class="empty">Keine anderen Einnahmen in ${jahr}.<br><span class="small">Zum Beispiel, wenn du ein altes Gerät verkaufst oder Geld erstattet bekommst.</span></div>`}
   `, { tab: '', back: true });
 });
